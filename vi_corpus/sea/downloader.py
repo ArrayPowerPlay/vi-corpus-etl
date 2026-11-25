@@ -11,7 +11,7 @@ Quy trình run_dataset():
     5. In tổng kết. File lỗi sẽ được thử lại khi chạy lại đúng lệnh cũ.
 
 Cấu trúc thư mục dưới data_root:
-    raw/sea_vi/<ds>/<đường dẫn gốc trên HF>   bản gốc
+    raw/sea_vi/<ds>/<đường dẫn gốc trên HF>   bản gốc (3 bộ SEA; bộ khác có `raw_root` riêng, vd raw/phap_luat/)
     state/<ds>/*.json                         checkpoint (state chỉ lưu đường dẫn tương đối trong repo HF,
                                               nên di chuyển thư mục raw không làm mất checkpoint)
     logs/<ds>_<thời-gian>.log                 log
@@ -39,7 +39,6 @@ from .hub import RemoteFile, download_file, list_remote_files, load_token, resol
 logger = logging.getLogger("vi_corpus")
 
 GB = 1000**3  # dùng GB thập phân, khớp với số liệu trên HF
-SEA_RAW = "raw/sea_vi"  # thư mục gốc của 3 bộ SEA dưới data_root
 
 
 @dataclass
@@ -54,7 +53,7 @@ class DatasetPaths:
     def for_dataset(cls, data_root: Path, key: str) -> "DatasetPaths":
         """Tính các thư mục raw/state/logs cho bộ dữ liệu `key`."""
         root = Path(data_root)
-        return cls(raw=root / SEA_RAW / key, state=root / "state" / key, logs=root / "logs")
+        return cls(raw=root / get_spec(key).raw_root / key, state=root / "state" / key, logs=root / "logs")
 
 
 @dataclass

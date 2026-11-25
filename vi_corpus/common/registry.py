@@ -18,7 +18,7 @@ class SourceSpec:
     Attributes:
         key:      Mã nguồn (vd "sea_pile_v2").
         fmt:      Định dạng file: "parquet", "jsonl.gz", "pdf", "stbook_pdf" (thư mục của stbook-crawler), "giao_trinh"
-                  "vjol" (PDF theo thư mục năm + metadata jsonl) hoặc "vista" (PDF theo thư mục năm đặt tên theo mã bài + metadata jsonl).
+                  "vjol" (PDF theo thư mục năm + metadata jsonl), "vbpl" (JSON gateway nén gzip), "phap_luat" (bảng gộp) / "phap_luat_legacy" (parquet HF) hoặc "vista" (PDF theo thư mục năm đặt tên theo mã bài + metadata jsonl).
         path:     Thư mục chứa dữ liệu, tương đối so với data_root (hoặc tuyệt đối).
         owner:    Chủ sở hữu dữ liệu.
         license:  Giấy phép / điều khoản sử dụng.
@@ -57,6 +57,18 @@ SOURCES: dict[str, SourceSpec] = {
         # vjol: raw/vjol/<năm>/<article_id>_<galley_id>.pdf + raw/vjol/metadata/*.jsonl (J-01, J-02)
         SourceSpec("vjol", "vjol", "raw/vjol", "các tạp chí / tác giả (vjol.info.vn)",
                    "chưa rõ (bản quyền thuộc tạp chí / tác giả)", "bài báo khoa học", text_col=""),
+        # vbpl: raw/vbpl/doc/<2 ký tự>/<id>.json.gz (JSON gateway nguyên byte) + manifest.jsonl, crawl bằng scripts/vbpl/crawl.py (NS-24).
+        # Không có adapter ingest riêng: pipeline đọc bảng đã gộp qua nguồn `phap_luat` (V-26, vi_corpus/vbpl/records.py).
+        SourceSpec("vbpl", "vbpl", "raw/vbpl", "Bộ Tư pháp (CSDL quốc gia về văn bản pháp luật, vbpl.vn)",
+                   "văn bản quy phạm pháp luật (NS-01: Điều 15 Luật SHTT, không được bảo hộ); metadata / bản dịch tiếng Anh chưa xem điều khoản",
+                   "pháp luật", text_col="", rights_status="open"),
+        # phap_luat: bảng đã gộp site vbpl + dataset HF (NS-31), ghi bởi scripts/vbpl/merge_phap_luat.py; adapter vi_corpus/vbpl/records.py (V-26).
+        # Raw gốc của dataset HF (V-21) nằm ở raw/phap_luat/data/{metadata,content,relationships}.parquet.
+        SourceSpec("phap_luat", "phap_luat", "processed/phap_luat", "Bộ Tư pháp (vbpl.vn) + Thịnh Ngô (dataset HF, DOI 10.57967/hf/8598)",
+                   "văn bản quy phạm pháp luật (NS-01); điều khoản của dataset chưa xem", "pháp luật", text_col="content_html", rights_status="open"),
+        # phap_luat_legacy: legacy_content của dataset HF (NS-38: lấy hết, dedup lọc sau); chữ thuần, ID không cùng hệ với phap_luat.
+        SourceSpec("phap_luat_legacy", "phap_luat_legacy", "raw/phap_luat_legacy/legacy", "Thịnh Ngô (dataset HF, DOI 10.57967/hf/8598; legacy_content)",
+                   "văn bản quy phạm pháp luật (NS-01); điều khoản của dataset chưa xem", "pháp luật", text_col="content", rights_status="open"),
     )
 }
 

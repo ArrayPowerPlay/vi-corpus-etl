@@ -87,6 +87,9 @@ def sample_text_source(spec: SourceSpec, data_root: Path, n: int, cfg: RunConfig
     if not files:
         logger.warning("Nguồn %s: không thấy file dữ liệu ở %s", spec.key, spec.path)
         return []
+    if spec.fmt in ("phap_luat", "phap_luat_legacy"):  # V-26: bảng gộp / legacy, đổi HTML sang chữ có giữ đoạn
+        from vi_corpus.vbpl.records import sample_records
+        return sample_records(spec, data_root, n, cfg.seed)
     rng = random.Random(f"{cfg.seed}:{spec.key}")
     rng.shuffle(files)
     records: list[dict] = []

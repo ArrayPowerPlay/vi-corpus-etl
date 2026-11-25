@@ -69,6 +69,10 @@ PROFILES: dict[str, SourceProfile] = {
 }
 # VISTA là bài báo khoa học như VJOL (VS-02): cùng bộ xử lý, cùng hồ sơ ngưỡng (điểm khởi đầu, chưa kiểm trên bài VISTA thật, bước V3).
 PROFILES["vista"] = PROFILES["vjol"]
+# Văn bản pháp luật (V-26, NS-38): chữ đã có sẵn (không chunk theo trang), giữ cả khối dài; điều luật lặp khuôn mẫu là nội dung nên không
+# xoá dòng lặp liên văn bản. Ngưỡng là điểm khởi đầu, chưa kiểm trên dữ liệu thật.
+PROFILES["phap_luat"] = SourceProfile(min_words=30, cross_line_clean=False)
+PROFILES["phap_luat_legacy"] = PROFILES["phap_luat"]
 
 # Cơ cấu mặc định khi không chỉ định --mix (tỷ lệ, sẽ được quy về --total).
 DEFAULT_MIX: dict[str, int] = {"sea_pile_v2": 30, "sea_lion_pile_v1": 30, "sea_instruct_2602": 15, "stbook": 25}
@@ -81,7 +85,7 @@ OPEN_RIGHTS = frozenset({"open", "cleared"})
 # cao. Cùng mức thì xét điểm chất lượng rule (R-19). Thứ tự trong nhóm SEA (v2 / v1) và trong nhóm "các dataset khác"
 # chưa chốt (R-15 a, b) nên để cùng mức. Nguồn không có ở đây dùng DEFAULT_PRIORITY.
 SOURCE_PRIORITY: dict[str, int] = {"vjol": 0, "sea_pile_v2": 1, "sea_lion_pile_v1": 1, "sea_instruct_2602": 1,
-                                   "stbook": 2}
+                                   "stbook": 2, "phap_luat": 3, "phap_luat_legacy": 4}  # legacy sau bản hiện tại khi trùng (NS-38)
 DEFAULT_PRIORITY = 3
 
 DEFAULT_TOKENIZER = "hf:Qwen/Qwen3-0.6B"  # tokenizer chính thức để đếm KPI và cắt đoạn (D-01, R-35)

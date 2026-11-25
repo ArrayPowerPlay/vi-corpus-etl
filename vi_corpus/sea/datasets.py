@@ -18,12 +18,14 @@ class DatasetSpec:
         repo_id:     Tên repo dataset trên Hugging Face.
         vi_dir:      Thư mục trong repo chứa phần tiếng Việt (chỉ tải thư mục này).
         description: Mô tả ngắn để in ra log.
+        raw_root:    Thư mục gốc (dưới data_root) chứa thư mục `<key>`; mặc định `raw/sea_vi` cho 3 bộ SEA.
     """
 
     key: str
     repo_id: str
     vi_dir: str
     description: str
+    raw_root: str = "raw/sea_vi"
 
 
 # Thứ tự trong dict cũng là thứ tự download_all.py chạy:
@@ -53,13 +55,38 @@ DATASETS: dict[str, DatasetSpec] = {
 }
 
 
+# Bộ HF ngoài SEA: dùng chung downloader nhưng KHÔNG nằm trong DATASETS, để download_all.py (3 bộ SEA)
+# không tải nhầm. Mỗi bộ có script riêng trong scripts/<tên>/download.py.
+OTHER_DATASETS: dict[str, DatasetSpec] = {
+    spec.key: spec
+    for spec in (
+        DatasetSpec(
+            key="phap_luat",
+            repo_id="th1nhng0/vietnamese-legal-documents",
+            vi_dir="data",
+            description="phap_luat: văn bản pháp luật (metadata + content + relationships, ~0,8 GB; legacy/ là khoá phap_luat_legacy)",
+            raw_root="raw",
+        ),
+        DatasetSpec(
+            key="phap_luat_legacy",
+            repo_id="th1nhng0/vietnamese-legal-documents",
+            vi_dir="legacy",
+            description="phap_luat_legacy: legacy_content (518.235 văn bản chữ thuần) + metadata cũ, ~3,5 GB (K-30)",
+            raw_root="raw",
+        ),
+    )
+}
+
+
 def get_spec(key: str) -> DatasetSpec:
     """
-    Trả về DatasetSpec theo mã.
+    Trả về DatasetSpec theo mã (tìm trong DATASETS rồi OTHER_DATASETS).
 
     Raises:
-        KeyError: nếu mã không có trong DATASETS (kèm danh sách mã hợp lệ).
+        KeyError: nếu mã không có (kèm danh sách mã hợp lệ).
     """
-    if key not in DATASETS:
-        raise KeyError(f"Không có bộ dữ liệu '{key}'. Các mã hợp lệ: {', '.join(DATASETS)}")
-    return DATASETS[key]
+    if key in DATASETS:
+        return DATASETS[key]
+    if key in OTHER_DATASETS:
+        return OTHER_DATASETS[key]
+    raise KeyError(f"Không có bộ dữ liệu '{key}'. Các mã hợp lệ: {', '.join([*DATASETS, *OTHER_DATASETS])}")
