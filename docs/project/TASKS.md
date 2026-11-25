@@ -133,7 +133,42 @@ Quy tắc chung cho E-07…E-11: thu nhỏ bằng lấy mẫu con mọi nguồn 
 
 > Thêm 2026-11-20. Căn cứ: `docs/sources/VBPL_CRAWL_REPORT.html` (khảo sát + số đo), quyết định NS-23 / NS-24 trong `DECISION_LOG.md`. Chủ dự án chốt: **dùng JSON gateway, không tuân thủ `robots.txt` để tối ưu thời gian**, viết một script tải toàn bộ raw. Phiên sau chạy crawl. Mã V-xx là mã việc, không trùng mã quyết định.
 >
-> Số liệu cần nhớ: 174.674 văn bản (sitemap 36 file); ≈ 0,6 tỷ token (CI 95%: 0,49–0,73); toàn văn ≈ 6 giờ ở 8 req/s; ≈ 11,1 nghìn văn bản chỉ có PDF; ≈ 63% trang PDF là bản quét (mẫu 22 file, chỉ tin bậc độ lớn).
+> Cập nhật 2026-11-25 (NS-31): thêm kế hoạch gộp với dataset HF ở mục E0 và việc V-20…V-26 ở E5. Sitemap hôm nay có **174.777** ID (khảo sát 11-20 đo 174.674; site thêm ~900 văn bản/tháng).
+>
+> Số liệu cần nhớ: 174.674 văn bản (sitemap 36 file, đo 11-20); ≈ 0,6 tỷ token (CI 95%: 0,49–0,73); toàn văn ≈ 6 giờ ở 8 req/s; ≈ 11,1 nghìn văn bản chỉ có PDF; ≈ 63% trang PDF là bản quét (mẫu 22 file, chỉ tin bậc độ lớn).
+
+### E0. Kế hoạch gộp `phap_luat` (HF) với `vbpl` (site), chốt 2026-11-25 (NS-31)
+
+**Mục tiêu:** một bản văn bản pháp luật đầy đủ nhất, lấy dataset `th1nhng0/vietnamese-legal-documents` làm nền, crawl toàn bộ site rồi đắp lên (ID thiếu, nội dung thiếu, nội dung lệch). Chủ dự án chấp nhận crawl 6–8 giờ, không vội.
+
+**Số đo đã có (ngày 2026-11-25, dataset cập nhật 2026-07-23, snapshot 8977887f):**
+
+| Nhóm | Số văn bản | Xử lý |
+|---|---|---|
+| Sitemap vbpl.vn | 174.777 ID (155.454 số, 7.444 UUID, 10.953 `vbpqta_`, 746 `hhtquyetdinh_`, 180 `vbpqdinhchinh_`) | crawl hết |
+| Dataset `metadata` | 171.556 ID (`content` có 170.824 dòng) | nền |
+| Trùng ID | 170.795 | site đắp lên nếu có chữ |
+| Chỉ có trên site | 3.982 (3.981 UUID + 1 số `140985`), tất cả 200, có toàn văn, ~552 triệu ký tự HTML, 3.771 cái ban hành 2026 | lấy site |
+| Chỉ có trong dataset | 761 (733 số, 19 UUID, 9 `hhtquyetdinh_`); gateway trả 400 (759) hoặc 500 (2); dataset có content cho 739, có chữ thật ≥ 200 ký tự cho 667 | giữ dataset |
+| Trùng ID nhưng dataset không có chữ (< 200 ký tự sau khi bỏ thẻ) | 13.939 (732 không có dòng content, ~12.200 khung HTML rỗng) | gọi lại site; còn rỗng thì PDF + OCR (mẫu: ~7.900 có PDF) |
+| Trùng ID, chữ lệch từ 5% trở lên | ước ~3.300 (khoảng 2.300–4.700), từ mẫu 1.500; ~86% là site nhiều chữ hơn; ~450 là site ít chữ hơn | site đắp lên; xem quy tắc "site ngắn hơn" |
+
+**Quy tắc gộp theo ID (đầu ra: một bảng `phap_luat_merged`, mỗi dòng ghi `source_used` = `site` / `hf` / `pdf_ocr` / `none`, kèm sha256 của cả hai bản):**
+
+1. Site trả 200 và có chữ thật (≥ 200 ký tự sau khi bỏ thẻ, `<style>`, `<script>`, `<head>`) → dùng site.
+2. Site lỗi 400/500 hoặc đã gỡ → dùng dataset nếu dataset có chữ thật.
+3. Cả hai không có chữ, `hasOriginalPdf = true` → tải PDF (V-05) rồi OCR (V-17).
+4. **Đề xuất của Claude, chủ dự án chưa xác nhận ngưỡng:** nếu chữ site ngắn hơn chữ dataset hơn 20% thì giữ bản dài hơn, gắn cờ `review_shorter_site`, lấy ~30 văn bản xem tay trước khi chốt.
+5. Raw hai nguồn giữ nguyên (`data/raw/phap_luat/`, `data/raw/vbpl/`); gộp ở bước xử lý, không sửa raw.
+
+**Bài học từ khảo sát 11-25 (đưa vào code):**
+- Gateway có lúc đứng vài phút rồi chạy lại (nghi giới hạn tốc độ): cần backoff + checkpoint, không coi đứng là lỗi (V-06).
+- Gateway 500 ở ~0,5% ID trong mẫu (ổn định, dataset vẫn có các ID đó). 400 `invalid.document.entity.not...` = văn bản đã gỡ, ghi `gone`, không thử lại.
+- `updatedDate`, `lastmod` không dùng được để phát hiện đổi; chỉ so nội dung.
+- So nội dung bằng **chữ đã chuẩn hóa**, không bằng HTML thô: HTML thô lệch ở ~21% văn bản, nhưng chỉ ~1,9% lệch chữ đáng kể (còn lại chỉ khác thẻ, dấu cách, xuống dòng, `&nbsp;`).
+- Tiêu đề của dataset đã bỏ xuống dòng; so `title` bằng chuỗi đã gộp khoảng trắng.
+- Không gọi catalog POST (`Next-Action`) của vbpl.vn: bị `robots.txt` cấm và hệ thống chặn (NS-32).
+- Script thăm dò tạm đã dùng nằm ở thư mục scratchpad của phiên (có thể mất); V-20 viết lại thành script lưu trong repo.
 
 ### E1. Code crawler (làm trước khi chạy)
 
@@ -155,7 +190,7 @@ Quy tắc chung cho E-07…E-11: thu nhỏ bằng lấy mẫu con mọi nguồn 
 | Mã | Việc | Ước lượng | TT |
 |---|---|---|---|
 | V-11 | Chụp sitemap vào `raw/vbpl/sitemap/<ngày>/{1..36}.xml.gz` (nguyên bản), dựng danh sách ID | vài phút | ☐ |
-| V-12 | Lượt 1: JSON toàn bộ 174.674 văn bản (chạy bằng `nohup`/`tmux`, theo dõi bằng `--status`) | ≈ 6 giờ ở 8 req/s; ≈ 1,9 GB gzip | ☐ |
+| V-12 | Lượt 1: JSON toàn bộ 174.777 văn bản (sitemap 2026-11-25; NS-31 chốt crawl toàn bộ) (chạy bằng `nohup`/`tmux`, theo dõi bằng `--status`) | ≈ 6 giờ ở 8 req/s; ≈ 1,9 GB gzip | ☐ |
 | V-13 | Lượt 2: PDF của ≈ 11,1 nghìn văn bản chỉ có PDF | ≈ 1–2 giờ; dung lượng chưa đo chắc | ☐ |
 | V-14 | Kiểm sau crawl: đếm thành công / `persistent_error` / thiếu so với sitemap; thử lại phần lỗi; đối chiếu SSR 1% | — | ☐ |
 
@@ -163,11 +198,23 @@ Quy tắc chung cho E-07…E-11: thu nhỏ bằng lấy mẫu con mọi nguồn 
 
 | Mã | Việc | Phụ thuộc | TT |
 |---|---|---|---|
-| V-15 | Đối chiếu với HF `phap_luat` (NS-01: 170.824 `content` + 518.235 `legacy_content`) theo `so_ky_hieu`/số ký hiệu: phần nào chỉ có ở một bên, quyết định gộp | V-12 | ☐ |
+| V-15 | Gộp `phap_luat` (HF `content`, 170.824 văn bản) với `vbpl` theo **ID** (NS-31): site có chữ thì lấy site; site lỗi/đã gỡ thì lấy dataset; site ngắn hơn dataset nhiều thì giữ bản dài và gắn cờ; cả hai rỗng thì OCR PDF. Ghi nguồn đã chọn vào lineage. Phần `legacy_content` (400.211 ID không có trên site hiện tại) là quyết định riêng, chưa chốt | V-12 | ☐ |
 | V-16 | Adapter ingest `vbpl` (HTML → văn bản, lineage URL + sha256, `lang`) + `PROFILES["vbpl"]` trong pipeline | V-12, V-15 | ☐ |
 | V-17 | OCR các PDF không có toàn văn bằng cascade VLM (≈ 63% trang là bản quét; ≈ 3–4 giờ GPU, ước lượng thô) | V-13; GPU | ☐ |
 | V-18 | Đo những điều khảo sát chưa kiểm chứng: chặn theo vùng địa lý (server chạy từ IP nào), ngưỡng riêng endpoint PDF, SSR chạy bền | V-10 | ☐ |
 | V-19 | Cập nhật định kỳ: tải lại sitemap, so tập ID, phát hiện đổi nội dung bằng sha256 (`lastmod`/`updatedDate` không đáng tin) | V-12 | ☐ |
+
+### E5. Việc thêm cho kế hoạch gộp (NS-31)
+
+| Mã | Việc | Phụ thuộc | TT |
+|---|---|---|---|
+| V-20 | `scripts/vbpl/compare_hf.py` (code ở `vi_corpus/vbpl/compare.py`): đọc sitemap + `metadata.parquet` + `content.parquet` (theo lô `iter_batches`, không nạp hết RAM), ra đúng các số ở bảng E0 và `processed/vbpl_compare/{summary.json, sitemap_only.txt, hf_only.txt, hf_thin.txt}`; test không cần mạng bằng dữ liệu giả nhỏ | V-01 | ☐ |
+| V-21 | Tải HF `th1nhng0/vietnamese-legal-documents` về `data/raw/phap_luat/` (cấu hình `metadata`, `content`, `relationships`; **chưa tải** `legacy_*` vì K-30 chưa chốt). Theo mẫu `scripts/sea/*.py`: ghim revision, kiểm kích thước + sha256, `--status`. Thêm khoá `phap_luat` vào `registry.py` | — | ☐ |
+| V-22 | Lượt crawl theo thứ tự ưu tiên để có kết quả sớm: (1) 3.982 ID chỉ có trên site, (2) 13.939 ID dataset không có chữ, (3) phần còn lại (~157.000). Dùng cùng crawler V-12, chỉ khác danh sách ID đầu vào (`--ids-file`) | V-12, V-20 | ☐ |
+| V-23 | Bước gộp `scripts/vbpl/merge_phap_luat.py` theo quy tắc E0, ghi `processed/phap_luat/phap_luat_merged.parquet` (cột `id`, `source_used`, `text`/`content_html`, `site_sha256`, `hf_sha256`, `site_chars`, `hf_chars`, `flag`) kèm báo cáo số liệu; test với cặp (site, dataset) giả cho cả 5 quy tắc | V-12, V-21 | ☐ |
+| V-24 | Kiểm tay ~30 văn bản `review_shorter_site` và ~30 văn bản lệch ≥ 20% (site nhiều chữ hơn): xem đúng bản nào, chốt ngưỡng quy tắc 4 | V-23 | ☐ |
+| V-25 | Sau khi gộp, đếm lại: số ID mỗi `source_used`, số văn bản còn rỗng (không PDF), so với bảng E0; cập nhật `docs/project/PROGRESS.md` và `docs/sources/SOURCES.md` (dòng `phap_luat`: 174.777 site + 761 chỉ dataset) | V-23 | ☐ |
+| V-26 | Ingest: một adapter `phap_luat` dùng bảng đã gộp (thay cho hai adapter riêng); lineage ghi `source_used` + URL site hoặc revision HF; xử lý HTML → văn bản bằng trafilatura | V-23; V-16 | ☐ |
 
 ### E4. Còn chờ chủ dự án
 
@@ -175,4 +222,6 @@ Quy tắc chung cho E-07…E-11: thu nhỏ bằng lấy mẫu con mọi nguồn 
 |---|---|---|---|
 | K-28 | **Có gửi thư thông báo Bộ Tư pháp không** (mẫu ở `docs/sources/PERMISSION_EMAILS.md`) | Nên gửi (không chặn việc crawl) để có kênh liên hệ nếu bị chặn IP; ghi NS-24 | ☐ |
 | K-29 | **Giữ hay lọc bản dịch tiếng Anh `vbpqta_*`** (10.953 văn bản, 0% ký tự tiếng Việt) | Vẫn tải raw (raw là bản gốc); lọc ở giai đoạn `language` của pipeline | ☐ |
+| K-30 | **`legacy_content` của dataset HF** (518.235 văn bản chữ thuần; 400.211 ID không có trên site hiện tại, trong đó chỉ 1 ID có trên sitemap): lấy hay bỏ | Chưa kiểm. Đo trước: so `document_number` với `so_ky_hieu` đã gộp, đọc ~30 văn bản xem là văn bản cũ hết hiệu lực hay rác, so trùng chữ với bản mới (dedup vòng 2 sẽ xử lý phần trùng) | ☐ |
+| K-31 | **Ngưỡng "site ngắn hơn dataset"** của quy tắc 4 (đề xuất: 20%, giữ bản dài hơn + gắn cờ) | Chốt sau V-24 khi đã xem tay ~30 văn bản | ☐ |
 
