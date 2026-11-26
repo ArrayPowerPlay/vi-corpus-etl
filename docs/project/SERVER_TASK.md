@@ -44,7 +44,7 @@
 | S-27 | VJOL + VISTA: đếm số file và số trang cần OCR bằng `make count-ocr` (CPU; đổi mã từ S-26 trùng) | yêu cầu 2026-11-06, 2026-11-13 | CHẠY NGAY khi không có lượt GPU nào của VJOL / VISTA đang chạy | trích `--no-ocr` vài giờ CPU, đếm vài phút | không |
 | S-28 | VJOL + VISTA: pipeline chung chỉ bằng CPU, chia 128 phần (`make pipeline-cpu`) và xem tiến độ (`make pipeline-progress`) | PP-01, PP-03 | CHẠY NGAY (cần checkpoint `--no-ocr` của S-27); là bản thử, sau OCR GPU phải chạy lại từ ingest | chưa đo (đo trong chính lần chạy này) | không |
 | S-29 | Chạy thử OCR nội bộ VNPT trên 30 PDF VJOL + 30 PDF VISTA và dựng trang duyệt tay | OI-01 | CẦN khoá API trong `.env` | vài giờ (tuỳ hạn mức API) | không |
-| S-30 | Giáo trình: OCR GPU ~49.200 trang (scan + lỗi font + scan bị lọt, GT-07 / GT-08) bằng chuỗi VLM (`run_extract_vlm.sh`), xuất lại Parquet | GT-01 | CHẠY SAU khi `git pull` bản có GT-01; thử `LIMIT_FILES=5` trước (chưa chạy thật trên GPU) | chưa đo (đo trong chính lần chạy này) | 4 |
+| S-30 | Giáo trình: OCR GPU ~49.200 trang (scan + lỗi font + scan bị lọt, GT-07 / GT-08) bằng chuỗi VLM (`run_extract_vlm.sh`), xuất lại Parquet | GT-01 | **XONG 2026-11-23 (GT-09)** | ~16,4 giờ trên 4 GPU (~0,85 trang/giây cả 4 GPU) | 4 |
 
 Thứ tự khuyến nghị: S-10 (VJOL ưu tiên cao nhất, R-15) → S-0 → S-1 → S-2 → S-3 (có đủ số để tính giờ OCR) → S-4 → S-5. S-6 đến S-9 và S-11 làm sau phiên code (S-11 cần script `scripts/dedup_pairs_sample.py`, viết ở gói G-05 bước 2).
 
@@ -1022,7 +1022,7 @@ uv run python scripts/ocr_internal/review_report.py --data-root $SEA_DATA_ROOT  
 ```
 Kết quả ở `processed/ocr_internal_trial/<run>/`: `report.md` (kết luận OK / KHÔNG ĐẠT, danh sách file lỗi kèm session_id để gửi bên cung cấp), `report.csv`, `results/<sha256>.json`. Code đã kiểm bằng máy chủ giả, **chưa chạy thật** (OI-01).
 
-## S-30. Giáo trình: OCR GPU các trang scan  [CHẠY SAU khi pull bản có GT-01; không chạy chung GPU với OCR VJOL / VISTA]
+## S-30. Giáo trình: OCR GPU các trang scan  [XONG 2026-11-23, kết quả ở GT-09 và bảng cuối file]
 
 **Mục đích**: GT-01. 35.663 trang `needs_ocr` của giáo trình (ước lượng 2026-11-20) hiện bị bỏ khỏi bản ghi; chạy chuỗi VLM (O-20) cho các trang đó. Chuỗi: `qwen3vl_8b_mt4k` -> trang bị bộ kiểm báo thì `rp110` -> vẫn bị báo thì Paddle + VietOCR -> vẫn bị báo thì bỏ trang (giữ `rejected_text`). Server vLLM chỉ được dựng khi gặp trang scan đầu tiên.
 
@@ -1067,4 +1067,4 @@ Biến tuỳ chọn: `GPUS` (mặc định `0 1 2 3`), `CONCURRENCY` (32), `LIMI
 | S-26 | | mẫu: giờ trích 3.000 PDF, trang OCR %, RAM đỉnh pipeline mẫu; cả kho: giờ trích, `summary` (đoạn / token giữ / RAM từng phần): | |
 | S-28 | | giờ từng bước; RAM đỉnh mỗi phần; `summary` (đoạn / token giữ); phần lỗi: | |
 | S-29 | | số file OK / lỗi; kết luận `report.md`; kết luận duyệt tay (Tốt / Tạm được / Kém): | |
-| S-30 | | giờ; trang/giây mỗi GPU; trang `ocr_vlm` theo trạng thái / engine; flagged %; `needs_ocr` còn lại; bản ghi Parquet trước / sau: | |
+| S-30 | 2026-11-23 | thử `LIMIT_FILES` 01:10 → 02:41 (3.512 trang, flagged 0,03%); lượt đủ 02:47 → 19:13, ~16,4 giờ, ~0,85 trang/giây cả 4 GPU (~0,21 trang/giây mỗi GPU); `ocr_vlm` 49.223 trang: ok 49.047 / blank 173 / flagged 3 (0,01%); engine `mt4k` 47.585, `rp110` 1.075, baseline 563; `needs_ocr` còn 0; xoay thử 948 trang, 437 đọc được; Parquet 1.497 → 1.662 bản ghi | `gpu0` thoát mã 1 chỉ vì PDF cắt cụt đã biết (GT-04), không phải lỗi OCR; chưa đọc tay trang của cuốn scan dài; pipeline CPU sau OCR ở GT-10 |

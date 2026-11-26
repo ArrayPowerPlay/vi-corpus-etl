@@ -12,6 +12,9 @@ Bố cục đầu ra:
     <out>/data/cpt_segments/<nguồn>-XXXXX-of-NNNNN.parquet   đoạn liền mạch cho CPT (cả hai nguồn, cùng schema)
     <out>/README.md                                   dataset card (YAML configs + mô tả + số liệu thật)
     <out>/export_stats.json                           số dòng / token từng file, dùng để kiểm lại sau khi đẩy
+
+Giáo trình (GT-11): `giao_trinh` dùng cùng hàm ghi file nhưng chỉ có một lần chạy (không chia phần), đi qua
+`scripts/hf/export_giao_trinh.py`; `patch_card_giao_trinh` thêm config và mục mô tả vào dataset card đã có trên Hugging Face.
 """
 
 import json
@@ -54,6 +57,12 @@ META_COLS = {
         ("publication_ids", pa.list_(pa.string()), "publication_ids"), ("shared_pdf", pa.bool_(), "shared_pdf"),
         ("metadata_found", pa.bool_(), "metadata_found"), ("pdf_pages", pa.int64(), "pages"),
         ("garbled_pages", pa.int64(), "garbled_pages"), ("no_text_layer_pages", pa.int64(), "no_text_layer_pages"),
+    ],
+    "giao_trinh": [
+        ("format", pa.string(), "format"), ("nganh", pa.string(), "nganh"), ("mon", pa.string(), "mon"),
+        ("pages", pa.int64(), "pages"), ("ocr_pages", pa.int64(), "ocr_pages"),
+        ("ocr_flagged_pages", pa.int64(), "ocr_flagged_pages"),
+        ("no_text_layer_pages", pa.int64(), "needs_ocr_pages"),
     ],
 }
 # Cột của config cpt_segments (cùng schema cho mọi nguồn); `year` và `journal_title` lấy từ meta_json.
@@ -168,9 +177,13 @@ def write_group(dirs: list[Path], fname: str, out_path: Path, kind: str, source:
             "tokens": tokens, "bytes": out_path.stat().st_size}
 
 
-def plan_tasks(runs: Path, out: Path, source: str, shards: int, files: int, cpt_files: int) -> list[tuple]:
-    """Chia các phần của một nguồn thành nhóm, mỗi nhóm một file đầu ra; trả về danh sách đối số cho `write_group`."""
-    dirs = shard_dirs(runs, source, shards)
+def plan_tasks(runs: Path, out: Path, source: str, shards: int, files: int, cpt_files: int,
+               dirs: list[Path] | None = None) -> list[tuple]:
+    """Chia các phần của một nguồn thành nhóm, mỗi nhóm một file đầu ra; trả về danh sách đối số cho `write_group`.
+
+    `dirs` (tuỳ chọn) là danh sách thư mục run cho nguồn không chia phần (giáo trình: một run); khi đó bỏ qua `runs` và `shards`.
+    """
+    dirs = dirs or shard_dirs(runs, source, shards)
     tasks = []
     for kind, fname, n_files in (("clean", "clean.parquet", files), ("cpt_segments", "cpt_segments.parquet", cpt_files)):
         per = -(-len(dirs) // n_files)
@@ -217,6 +230,200 @@ def collect_stats(out: Path) -> dict:
         cpt_tokens += sum(x or 0 for x in t.column("token_count").to_pylist())
     res["cpt_segments"] = {"segments": cpt_rows, "tokens": cpt_tokens}
     return res
+
+
+def collect_source_stats(out: Path, source: str) -> dict:
+    """
+    Số liệu thật của một nguồn đã xuất không qua `collect_stats` (giáo trình): đoạn, bài, token, ngôn ngữ, band, segment CPT.
+
+    Nếu file có cột `nganh` / `format` thì thêm bảng theo ngành và theo định dạng (số tài liệu, đoạn, token, token tiếng Việt).
+    """
+    rows = tokens = 0
+    lang: dict = {}
+    band: dict = {}
+    docs: set = set()
+    missing: dict = {}
+    ocr_pages: dict = {}
+    groups: dict = {"nganh": {}, "format": {}}
+    files = sorted((out / "data" / source).glob("*.parquet"))
+    for f in files:
+        names = pq.ParquetFile(f).schema_arrow.names
+        cols = ["parent_doc_id", "language", "quality_band", "token_count", "no_text_layer_pages", "ocr_pages"]
+        cols += [c for c in ("nganh", "format") if c in names]
+        t = pq.read_table(f, columns=cols)
+        data = {c: t.column(c).to_pylist() for c in cols}
+        for i in range(t.num_rows):
+            doc, lg, tk = data["parent_doc_id"][i], data["language"][i], data["token_count"][i] or 0
+            rows += 1
+            tokens += tk
+            lang[lg] = lang.get(lg, 0) + tk
+            b = data["quality_band"][i]
+            band[b] = band.get(b, 0) + 1
+            docs.add(doc)
+            missing[doc] = max(missing.get(doc, 0), data["no_text_layer_pages"][i] or 0)  # mọi đoạn của một tài liệu cùng số trang: tính một lần
+            ocr_pages[doc] = max(ocr_pages.get(doc, 0), data["ocr_pages"][i] or 0)
+            for key, store in groups.items():
+                if key in data:
+                    e = store.setdefault(data[key][i] or _GT_UNKNOWN, {"docs": set(), "chunks": 0, "tokens": 0, "tokens_vi": 0})
+                    e["docs"].add(doc)
+                    e["chunks"] += 1
+                    e["tokens"] += tk
+                    e["tokens_vi"] += tk if lg == "vi" else 0
+    seg = seg_tokens = 0
+    for f in sorted((out / "data" / "cpt_segments").glob(f"{source}-*.parquet")):
+        t = pq.read_table(f, columns=["token_count"])
+        seg += t.num_rows
+        seg_tokens += sum(x or 0 for x in t.column("token_count").to_pylist())
+    to_json = {k: {name: {**e, "docs": len(e["docs"])} for name, e in store.items()} for k, store in groups.items()}
+    return {"files": len(files), "chunks": rows, "docs": len(docs), "tokens": tokens, "tokens_by_language": lang,
+            "chunks_by_band": band, "segments": seg, "segment_tokens": seg_tokens,
+            "docs_with_missing_pages": sum(1 for v in missing.values() if v), "missing_pages": sum(missing.values()),
+            "ocr_pages": sum(ocr_pages.values()), "by_nganh": to_json["nganh"], "by_format": to_json["format"],
+            "bytes": sum(f.stat().st_size for f in files)}
+
+
+HF_REPO_ID = "vi-corpus-etl/vi-scientific-corpus"
+_GT_UNKNOWN = "(không rõ)"  # nhãn gán cho tài liệu không có cột `nganh` (collect_source_stats)
+_GT_START, _GT_END = "<!-- giao_trinh:start -->", "<!-- giao_trinh:end -->"
+_GT_CONFIG = "- config_name: giao_trinh\n  data_files: data/giao_trinh/*.parquet\n"
+_VISTA_CONFIG = "- config_name: vista\n  data_files: data/vista/*.parquet\n"
+
+
+def _gt_totals_note(stats: dict) -> str:
+    """
+    Câu về tổng thể giáo trình khi export có `total_files` / `total_needs_ocr_pages` (đo ở lần trích lớp chữ, trước OCR).
+
+    Con số "trang thiếu" trong dữ liệu chỉ tính tài liệu CÓ mặt; file scan hoàn toàn không có đoạn nào nên không nằm trong đó,
+    vì vậy phải nói rõ để người đọc không hiểu nhầm là toàn bộ phần thiếu. Không có hai số này thì trả chuỗi rỗng.
+    """
+    files, pages = stats.get("total_files"), stats.get("total_needs_ocr_pages")
+    if not files or not pages:
+        return ""
+    return (f"Con số này chỉ tính tài liệu có mặt trong dữ liệu; toàn bộ giáo trình có {_fmt(files)} file đã trích lớp chữ và "
+            f"{_fmt(pages)} trang chưa có chữ (scan); các trang còn lại thuộc tài liệu không có đoạn nào trong dữ liệu "
+            "(file scan hoàn toàn, hoặc bị loại ở bước lọc chất lượng / trùng lặp). ")
+
+
+def _gt_table(store: dict, label: str) -> str:
+    """Bảng markdown theo ngành hoặc định dạng, xếp theo token giảm dần; rỗng nếu không có số liệu."""
+    if not store:
+        return ""
+    lines = [f"| {label} | tài liệu | đoạn | token (Qwen3) | % token tiếng Việt |", "|---|---:|---:|---:|---:|"]
+    for name, e in sorted(store.items(), key=lambda kv: -kv[1]["tokens"]):
+        lines.append(f"| {name} | {_fmt(e['docs'])} | {_fmt(e['chunks'])} | {_fmt(e['tokens'])} | {e['tokens_vi'] / max(e['tokens'], 1):.0%} |")
+    return "\n".join(lines) + "\n"
+
+
+def render_giao_trinh_section(stats: dict, run_name: str, repo_id: str = HF_REPO_ID) -> str:
+    """
+    Mục giới thiệu giáo trình (giữa hai dấu `<!-- giao_trinh:start/end -->`) cho dataset card; số liệu lấy từ `stats`.
+
+    `stats["text_layer_only"]` đúng: bản chỉ lớp chữ, chưa OCR bằng GPU (giống VJOL / VISTA trên repo); sai: bản đã OCR GPU.
+    Bảng theo ngành / định dạng chỉ có khi `stats` có `by_nganh` / `by_format`.
+    """
+    langs = ", ".join(f"{k}: {_fmt(x)}" for k, x in sorted(stats["tokens_by_language"].items(), key=lambda kv: -kv[1]))
+    bands = ", ".join(f"{k}: {_fmt(v)}" for k, v in sorted(stats["chunks_by_band"].items())) if stats.get("chunks_by_band") else ""
+    tok_vi = stats["tokens_by_language"].get("vi", 0)
+    share_vi = f"{tok_vi / max(stats['tokens'], 1):.0%}"
+    if stats.get("text_layer_only"):
+        status = ("> **Bản xem trước (v0, chỉ lớp chữ, chạy CPU), giống VJOL / VISTA.** Chưa OCR bằng GPU, chưa có bộ dò chữ hỏng do font "
+                  "ở mức trang; bản cuối sẽ chạy lại nên số dòng, id đoạn và số token sẽ thay đổi.")
+        ocr_line = (f"- **Trang scan không có lớp chữ bị bỏ qua** (chưa OCR bằng GPU): {_fmt(stats.get('docs_with_missing_pages', 0))} tài liệu "
+                    f"thiếu ít nhất một trang, tổng {_fmt(stats.get('missing_pages', 0))} trang (cột `no_text_layer_pages`); văn bản của các tài "
+                    f"liệu đó thiếu các trang này. {_gt_totals_note(stats).rstrip()}\n"
+                    "- **Chữ sai dấu do font cũ chưa được dò ở mức trang**: chỉ có mã chất lượng `garbled_font` ở mức đoạn, nên còn trang có lớp chữ "
+                    "nhưng sai dấu (ví dụ `ñ` thay cho `đ`).")
+    else:
+        status = ("> **Bản xem trước.** Trang scan và trang lỗi font đã được OCR bằng chuỗi Qwen3-VL-8B (GPU), khác VJOL / VISTA trên repo "
+                  "đang là bản chỉ lớp chữ.")
+        ocr_line = ("- Trang scan và trang lỗi font đã được OCR bằng chuỗi Qwen3-VL-8B (GPU); `ocr_pages` / `ocr_flagged_pages` là số trang OCR "
+                    "và số trang OCR bị bộ kiểm loại.")
+    nganh_tbl, fmt_tbl = _gt_table(stats.get("by_nganh", {}), "ngành"), _gt_table(stats.get("by_format", {}), "định dạng")
+    first_nganh = next(iter(sorted(stats.get("by_nganh", {}).items(), key=lambda kv: -kv[1]["tokens"])), ("Công nghệ thông tin",))[0]
+    known = [k for k in stats.get("by_nganh", {}) if k != _GT_UNKNOWN]  # nhóm "(không rõ)" không phải một ngành
+    unknown_note = (f"\nDòng `{_GT_UNKNOWN}` là tài liệu không xác định được ngành (cột `nganh` để trống).\n"
+                    if _GT_UNKNOWN in stats.get("by_nganh", {}) else "")
+    by_nganh_block = f"\n**Theo ngành** ({len(known)} ngành):\n\n{nganh_tbl}{unknown_note}" if nganh_tbl else ""
+    by_fmt_block = f"\n**Theo định dạng tệp gốc:**\n\n{fmt_tbl}" if fmt_tbl else ""
+    return f"""{_GT_START}
+## Giáo trình đại học (`giao_trinh`)
+
+{status}
+
+Config `giao_trinh` là văn bản sạch từ **giáo trình và slide bài giảng đại học** tiếng Việt và tiếng Anh, thuộc {str(len(known)) + ' ' if known else 'nhiều '}ngành, thu từ một thư mục tổng hợp giáo trình trên Google Drive. Tệp gốc chủ yếu là PDF, ngoài ra có pptx, docx, ppt và djvu. Đây là ngữ liệu
+học thuật có cấu trúc (chương, mục, định nghĩa, ví dụ, bài tập) bổ sung cho hai nguồn bài báo khoa học VJOL và VISTA; chưa gắn nhãn tác vụ.
+
+### Số liệu
+
+| | |
+|---|---|
+| số đoạn / số tài liệu | {_fmt(stats['chunks'])} đoạn / {_fmt(stats['docs'])} tài liệu |
+| token (Qwen3) | {_fmt(stats['tokens'])} (tiếng Việt chiếm {share_vi}; theo ngôn ngữ: {langs}) |
+| band chất lượng (số đoạn) | {bands} (band D đã bị loại) |
+| segment CPT | {_fmt(stats['segments'])} segment, {_fmt(stats['segment_tokens'])} token, nằm trong config `cpt_segments` (`source_key = giao_trinh`) |
+| bản chạy | `{run_name}` |
+
+Số liệu giáo trình **không** có trong bảng "Các config" và phần tóm tắt ở đầu README (chỉ tính VJOL và VISTA). Cũng như `vjol` / `vista`,
+`cpt_segments` chứa lại cùng văn bản của config `giao_trinh` ở dạng nối liền: chỉ dùng một trong hai, đừng cộng token.
+{by_nganh_block}{by_fmt_block}
+### Cột
+
+Dùng chung với `vjol` / `vista`: `doc_id`, `parent_doc_id`, `chunk_index`, `text`, `language`, `lang_score`, `token_count`, `char_count`,
+`word_count`, `quality_band`, `quality_score`, `reason_codes`, `dedup_family_id`, `split_bucket`, `domain`, `rights_status`, `license`,
+`source_path` (đường dẫn tệp gốc trong thư mục giáo trình), `source_sha256`, `source_key`.
+
+Riêng giáo trình: `format` (định dạng tệp gốc), `nganh`, `mon` (môn, lấy từ cấu trúc thư mục), `pages` (số trang hoặc slide), `ocr_pages`,
+`ocr_flagged_pages`, `no_text_layer_pages`. Không có `year`, `journal_title`, `doi`, `title`: trong `cpt_segments` hai cột `year` và
+`journal_title` để trống cho nguồn này.
+
+```python
+from datasets import load_dataset
+ds = load_dataset("{repo_id}", "giao_trinh", split="train", streaming=True)
+vi = ds.filter(lambda r: r["language"] == "vi" and r["nganh"] == "{first_nganh}")
+
+cpt = load_dataset("{repo_id}", "cpt_segments", split="train", streaming=True)
+cpt_gt = cpt.filter(lambda r: r["source_key"] == "giao_trinh")
+```
+
+### Cách tạo
+
+Cùng pipeline với VJOL / VISTA (mã trong repo `vi-corpus-etl`): tách chữ theo từng định dạng (PDF bằng PyMuPDF; pptx, docx, djvu qua
+bộ chuyển đổi tương ứng); đổi chữ bảng mã TCVN3 cũ về Unicode theo từng trang khi có bằng chứng; bỏ tiêu đề / số trang lặp; chuẩn hoá Unicode,
+xoá dòng lặp; cắt đoạn theo token Qwen3 (mục tiêu khoảng 1.024, tối đa 2.048 token); nhận diện ngôn ngữ theo đoạn (fastText lid.176);
+chấm chất lượng (band A tốt nhất, rồi B, C; band D bị loại); khử trùng lặp chính xác + gần trùng + bao hàm giữa các tài liệu.
+
+### Hạn chế riêng của giáo trình
+
+{ocr_line}
+- **Sách tiếng Anh được giữ** (`language = en`, khoảng {1 - tok_vi / max(stats['tokens'], 1):.0%} số token); lọc theo `language` nếu chỉ cần tiếng Việt.
+- **Công thức, bảng, sơ đồ và slide** thường ra dạng chữ rời rạc hoặc thứ tự đọc bị đảo; đoạn quá nhiều ký hiệu đã bị lọc theo chất lượng nhưng vẫn còn sót.
+- **Chưa che email / số điện thoại** (khác VJOL / VISTA): một phần đoạn có email giảng viên. Chưa xử lý.
+- Nhiều giáo trình nằm ở nhiều tệp trùng hoặc gần trùng; khử trùng lặp đã loại các đoạn trùng chính xác / gần trùng nhưng không triệt để (xem `dedup_family_id`).
+- **Bản quyền chưa được làm rõ** (`rights_status` quarantine): nội dung thuộc tác giả và nhà trường, nguồn Drive là các tệp do nhiều người chia sẻ. Chỉ dùng
+  cho nghiên cứu nội bộ; không giả định được phép phân phối lại hay dùng thương mại. Chủ sở hữu muốn gỡ tài liệu: mở thảo luận (Community)
+  của repo này kèm `source_path` hoặc `doc_id`.
+{_GT_END}
+"""
+
+
+def patch_card_giao_trinh(card: str, stats: dict, run_name: str, repo_id: str = HF_REPO_ID) -> str:
+    """
+    Thêm config `giao_trinh` và mục mô tả vào dataset card đang có; chạy lại thì thay mục cũ (giữa hai dấu) bằng số liệu mới.
+
+    Không đụng phần VJOL / VISTA. Báo lỗi (ValueError) nếu không tìm thấy chỗ chèn config, để không đẩy card hỏng.
+    """
+    if "config_name: giao_trinh" not in card:
+        if _VISTA_CONFIG not in card:
+            raise ValueError("Không thấy config vista trong README: sửa tay phần YAML rồi chạy lại.")
+        card = card.replace(_VISTA_CONFIG, _VISTA_CONFIG + _GT_CONFIG, 1)
+    section = render_giao_trinh_section(stats, run_name, repo_id)
+    if _GT_START in card and _GT_END in card:
+        head, rest = card.split(_GT_START, 1)
+        return head + section.rstrip("\n") + rest.split(_GT_END, 1)[1]
+    anchor = "## Hạn chế đã biết"
+    if anchor in card:
+        return card.replace(anchor, section + "\n" + anchor, 1)
+    return card.rstrip("\n") + "\n\n" + section
 
 
 def _fmt(n: int) -> str:

@@ -11,6 +11,11 @@
 > `scripts/giao_trinh/run_extract_vlm.sh` (4 GPU, chia file bằng khoá); **chưa chạy thật trên GPU** (việc S-30 trong `docs/project/SERVER_TASK.md`).
 > Nhận diện font TCVN3 nay quyết ở mức trang (`page_has_tcvn3_evidence`): một span `.Vn*` đạt ngưỡng thì mọi span `.Vn*` của trang được đổi; font có
 > tên `VNI-` không bật chế độ đổi cả tài liệu. Pipeline chung đã chạy trên toàn bộ phần có lớp chữ (GT-05, run `giao_trinh_full_20261120`): 43.700 chunk, giữ 38.618 (44,3 triệu token Qwen3); chưa gồm trang `needs_ocr`.
+> **Cập nhật 2026-11-26 (GT-09..GT-13, đoạn trên là trạng thái cũ)**: OCR GPU đã chạy xong 2026-11-23 (4 GPU, ~16,4 giờ): 49.223 trang `ocr_vlm`
+> (scan 35.663 + `hidden_scan` 7.228 + `garbled_text_layer` 5.331 + `garbled_doc` 522 + `forced_doc` 479), flagged 0,01%, không còn trang `needs_ocr`,
+> `giao_trinh.parquet` 1.662 bản ghi. Pipeline chung trên cả kho (run `giao_trinh_full_20261125b`, có sửa `ñ` → `đ`): 58.662 chunk, giữ 53.720
+> (62,15 triệu token Qwen3: tiếng Việt 33,94 triệu, tiếng Anh 28,21 triệu). Bản đang đăng trên Hugging Face vẫn là bản chỉ lớp chữ (GT-11).
+> Việc còn lại: `docs/project/PROGRESS.md` mục 1c.
 > Chưa làm (theo yêu cầu "chỉ xử lý thô"): phân loại `doc_type`/`language`
 > (mục 5), quality, dedup ngoài sha256 file (mục 6). **2026-10-08 (D-05, R-14)**: đã thêm parser docx, doc / ppt (LibreOffice), djvu
 > (djvulibre), html, epub ở `vi_corpus/common/parsers/`, nhận định dạng theo nội dung đầu file; máy thiếu LibreOffice / djvulibre thì file bị
@@ -116,4 +121,4 @@ Không dùng `get_text(sort=True)`: một số PDF là 2 trang sách trên 1 tra
 3. (Xong) Viết `vi_corpus/giao_trinh/` (inventory + extract có checkpoint + `iter_records`) và `scripts/giao_trinh/extract.py`;
    bước clean trang đặt trong `vi_corpus/common/pdf_text.py` để VISTA/VJOL dùng lại.
 4. (Xong) Thêm `giao_trinh` vào `vi_corpus/common/registry.py`.
-5. (Xong, D-05) ppt/docx qua LibreOffice, djvu, html, epub. OCR giáo trình bằng chuỗi VLM: đã code (GT-01), chờ chạy GPU (S-30). Để sau: công thức toán (Nougat/Marker trên GPU) cho nhóm Toán nếu cần chất lượng cao.
+5. (Xong, D-05) ppt/docx qua LibreOffice, djvu, html, epub. OCR giáo trình bằng chuỗi VLM: đã code (GT-01), **đã chạy GPU xong 2026-11-23** (GT-09: 49.223 trang, không còn trang `needs_ocr`); pipeline chung trên cả kho đã chạy bằng CPU (GT-10: giữ 53.720 đoạn, 62,15 triệu token Qwen3). Việc còn lại: `docs/project/PROGRESS.md` mục 1c. Để sau: công thức toán (Nougat/Marker trên GPU) cho nhóm Toán nếu cần chất lượng cao.
