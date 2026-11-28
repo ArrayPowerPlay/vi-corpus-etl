@@ -16,6 +16,8 @@ class SourceProfile:
 
     Attributes:
         chunked:          Nguồn là sách / tài liệu dài: luôn cắt thành đoạn ở stage prepare và lấy mẫu theo số đoạn.
+        take_all:         Nguồn không chunked nhưng cho phép `--take-all` (V-27, lấy hết văn bản, không lấy mẫu) và `--shard` theo băm `id`
+                          (V-28); nguồn chunked luôn cho phép. Hiện chỉ `phap_luat*`.
         split_long:       Nguồn không chunked: văn bản dài hơn chunk_max_tokens vẫn được cắt theo cùng quy tắc (D-10).
                           Tắt với hội thoại (SEA-Instruct) vì cắt sẽ làm vỡ cặp hỏi - đáp.
         min_words:        Số từ tối thiểu; ít hơn thì loại (too_short).
@@ -33,10 +35,21 @@ class SourceProfile:
                           RunConfig.perplexity_model. Mới dùng cho bài báo khoa học.
         odd_words:        Bật chỉ số "từ lạ" (J-22 (3) C, vi_corpus.pipeline.quality.annotate_odd_words): đoạn tiếng Việt có tỷ lệ từ
                           lạ cao bị loại (odd_words). Cần tập âm tiết (RunConfig.syllables); mới dùng cho bài báo khoa học.
+        rep_soft:         Ngưỡng mềm rep_trigram của mã `repetitive` (trừ 20 điểm). Mặc định 0,3 (văn xuôi web); văn bản pháp luật có
+                          câu khuôn ("Căn cứ ... số ...") nên nâng lên (V-32). Ngưỡng cứng `repeated_ngrams` (0,5) không đổi.
+        rep_hard:         Ngưỡng cứng rep_trigram của mã `repeated_ngrams` (loại cả đoạn). Mặc định 0,5; pháp luật 0,9: đo vòng 1,
+                          đoạn văn xuôi pháp luật ở 0,5-0,8 (danh sách "Căn cứ", ghi chú sửa đổi, danh mục TTHC) là nội dung thật.
+        rep_raw_hard:     Ngưỡng cứng rep_trigram_raw (văn bản gốc kể cả bảng / công thức). Mặc định 0,8.
+        digit_soft:       Ngưỡng mềm tỷ lệ chữ số của `digit_heavy` (trừ 15 điểm). Mặc định 0,3; bảng mức phạt / biểu thuế nâng lên.
+        symbol_soft:      Ngưỡng mềm tỷ lệ ký hiệu của `symbol_heavy` (trừ 15 điểm). Mặc định 0,35.
         dedup_group:      Nhóm dedup: "cpt" dedup toàn cục giữa mọi nguồn, "sft" (hỏi - đáp) chỉ dedup trong nhóm của mình (Q4).
+        dedup_ident:      Dedup mờ theo định danh (V-33, văn bản pháp luật): mỗi văn bản mang ident = số hiệu + năm + ngày ban hành (`vi_corpus.pipeline.dedup.doc_ident`)
+                          và ngưỡng gộp mờ phụ thuộc quan hệ ident của hai văn bản (`RunConfig.ident_thresholds`), vì văn bản pháp luật khác nhau cùng khuôn
+                          ("Lệnh công bố Luật X", "quyết định chức năng Trường THPT X") có Jaccard 0,8-0,98 mà không phải bản trùng.
     """
 
     chunked: bool = False
+    take_all: bool = False
     split_long: bool = True
     min_words: int = 50
     max_words: int = 100_000
@@ -49,7 +62,13 @@ class SourceProfile:
     min_lang_score: float = 0.65
     odd_words: bool = False
     perplexity: bool = False
+    rep_soft: float = 0.3
+    rep_hard: float = 0.5
+    rep_raw_hard: float = 0.8
+    digit_soft: float = 0.3
+    symbol_soft: float = 0.35
     dedup_group: str = "cpt"
+    dedup_ident: bool = False
 
 
 PROFILES: dict[str, SourceProfile] = {
@@ -71,7 +90,10 @@ PROFILES: dict[str, SourceProfile] = {
 PROFILES["vista"] = PROFILES["vjol"]
 # Văn bản pháp luật (V-26, NS-38): chữ đã có sẵn (không chunk theo trang), giữ cả khối dài; điều luật lặp khuôn mẫu là nội dung nên không
 # xoá dòng lặp liên văn bản. Ngưỡng là điểm khởi đầu, chưa kiểm trên dữ liệu thật.
-PROFILES["phap_luat"] = SourceProfile(min_words=30, cross_line_clean=False)
+# Vòng 2 (TASKS.md E6, NS-43): ngưỡng nới theo mẫu đọc tay vòng 1 (văn xuôi pháp luật lặp khuôn là thật; bảng số liệu là nội dung).
+# V-33 (NS-44): dedup mờ theo định danh (dedup_ident), vì ở ngưỡng 0,8 chung ~58% văn bản bị gộp trong riêng bảng site là văn bản khác nhau cùng khuôn.
+PROFILES["phap_luat"] = SourceProfile(min_words=30, cross_line_clean=False, min_alpha=0.35, rep_soft=0.5, rep_hard=0.9,
+                                      rep_raw_hard=0.9, digit_soft=0.45, dedup_ident=True, take_all=True)
 PROFILES["phap_luat_legacy"] = PROFILES["phap_luat"]
 
 # Cơ cấu mặc định khi không chỉ định --mix (tỷ lệ, sẽ được quy về --total).
@@ -156,6 +178,10 @@ class RunConfig:
         rights_gate:          "tag" chỉ gắn nhãn quarantine (mặc định, R-01); "enforce" thì loại luôn (dùng lúc phát hành).
         fuzzy_threshold:      Ngưỡng Jaccard (ước lượng từ MinHash) để coi hai văn bản là gần trùng (R-34: giữ cấu hình A).
         source_priority:      Mức ưu tiên giữ bản khi trùng giữa nguồn (xem SOURCE_PRIORITY).
+        ident_thresholds:     (cùng số hiệu + năm + ngày, cùng số hiệu + năm nhưng lệch ngày, khác số hiệu hoặc năm): ngưỡng Jaccard gộp mờ của hai văn bản đều thuộc nguồn có
+                              SourceProfile.dedup_ident (V-33); cặp có văn bản ngoài các nguồn đó vẫn dùng fuzzy_threshold.
+        ident_contained_frac: Ngưỡng bao hàm L1 riêng cho cặp văn bản cùng số hiệu + năm + ngày (V-33): bản site cụt chỉ khớp một phần đoạn với bản legacy đầy đủ vì đoạn bìa khác
+                              định dạng, nên 0,8 chung bỏ sót; cùng ident thì 0,5 vẫn là bằng chứng mạnh.
         contained_frac:       L1 (D-03, G-05 bước 3): văn bản có >= tỉ lệ này số đoạn văn dài nằm trong một văn bản lớn
                               hơn thì bị coi là trùng bao hàm (dup_kind "contained").
         contained_min_paras:  Chỉ xét bao hàm cho văn bản có ít nhất chừng này đoạn văn dài.
@@ -185,6 +211,7 @@ class RunConfig:
         hyphen_lm_device:     "cuda" | "cpu" | "auto" cho mô hình trên.
         shard:                (I, N): chỉ đọc các PDF có sha256 thuộc phần I trong N phần (băm ổn định) của nguồn sách VJOL / VISTA (VS-06), để chạy cả kho thành N lần chạy
                               nhỏ vừa RAM; dedup vòng 2 (scripts/dedup_global.py) gộp các phần. None = đọc hết.
+        ids_file:             File danh sách ID (mỗi dòng `<nguồn>:<id>`) để lấy ĐÚNG các văn bản đó thay cho lấy mẫu ngẫu nhiên; chỉ nguồn phap_luat / phap_luat_legacy (V-33). None = lấy mẫu.
         global_verdict:       Đường dẫn verdict.parquet của dedup vòng 2 (D-09); có thì áp vào trước khi sinh knowledge unit.
         profiles:             Hồ sơ theo nguồn.
     """
@@ -206,6 +233,8 @@ class RunConfig:
     keep_bands: tuple[str, ...] = ("A", "B", "C")
     rights_gate: str = "tag"
     fuzzy_threshold: float = 0.8
+    ident_thresholds: tuple[float, float, float] = (0.7, 0.85, 0.99)
+    ident_contained_frac: float = 0.5
     source_priority: dict[str, int] = field(default_factory=lambda: dict(SOURCE_PRIORITY))
     contained_frac: float = 0.8
     contained_min_paras: int = 3
@@ -223,6 +252,7 @@ class RunConfig:
     hdbscan_min_samples: int | None = None
     benchmarks_dir: str | None = "configs/benchmarks"
     shard: tuple[int, int] | None = None
+    ids_file: str | None = None
     global_verdict: str | None = None
     syllables: str | None = None
     unaccented: str | None = None

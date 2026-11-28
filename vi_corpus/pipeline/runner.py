@@ -28,6 +28,7 @@ import hashlib
 import json
 import logging
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from vi_corpus.common.registry import SourceSpec
@@ -79,16 +80,23 @@ def _digest(obj) -> str:
 
 # Trường SourceProfile mà mỗi stage đọc: vân tay của stage chỉ băm các trường này, để chỉnh ngưỡng chất lượng (R-11)
 # không làm chạy lại prepare / language (tokenizer, fastText trên mọi bản ghi).
+INVENTORY_THREADS = 64  # số luồng stat file đầu vào khi lập vân tay (ổ mạng chậm theo từng file, nhanh khi song song)
+
 PROFILE_FIELDS = {"ingest": ("chunked",), "prepare": ("chunked", "split_long", "in_doc_line_clean", "cross_line_clean", "keep_table_cells"),
                   "quality": ("min_words", "max_words", "min_alpha", "web_checks", "allowed_langs", "min_lang_score",
-                              "odd_words", "perplexity"),
-                  "dedup": ("dedup_group",)}
+                              "odd_words", "perplexity", "rep_soft", "rep_hard", "rep_raw_hard", "digit_soft", "symbol_soft"),
+                  "dedup": ("dedup_group", "dedup_ident")}
+
+
+# Trường hồ sơ thêm sau (V-32): chỉ vào vân tay khi khác mặc định, để vân tay các lần chạy cũ của nguồn khác không đổi.
+OPTIONAL_PROFILE_FIELDS = {"rep_soft": 0.3, "rep_hard": 0.5, "rep_raw_hard": 0.8, "digit_soft": 0.3, "symbol_soft": 0.35, "dedup_ident": False}
 
 
 def _profiles(cfg: RunConfig, stage_name: str) -> dict:
     """Các trường hồ sơ nguồn mà stage này đọc, theo từng nguồn (để băm vân tay)."""
     fields = PROFILE_FIELDS.get(stage_name, ())
-    return {k: {f: getattr(p, f) for f in fields} for k, p in sorted(cfg.profiles.items())}
+    return {k: {f: getattr(p, f) for f in fields if f not in OPTIONAL_PROFILE_FIELDS or getattr(p, f) != OPTIONAL_PROFILE_FIELDS[f]}
+            for k, p in sorted(cfg.profiles.items())}
 
 
 def stage_params(name: str, cfg: RunConfig) -> dict:
@@ -99,7 +107,8 @@ def stage_params(name: str, cfg: RunConfig) -> dict:
     return {
         "ingest": lambda: {"version": INGEST_VERSION, "mix": cfg.mix, "seed": cfg.seed, "rows_per_file": cfg.rows_per_file,
                            "profiles": _profiles(cfg, "ingest"), "hyphen_lm": cfg.hyphen_lm_model,
-                           **({"shard": list(cfg.shard)} if cfg.shard else {})},  # chỉ khi đặt, để vân tay các lần chạy cũ không đổi (VS-06)
+                           **({"shard": list(cfg.shard)} if cfg.shard else {}),
+                           **({"ids_file": hashlib.sha256(Path(cfg.ids_file).read_bytes()).hexdigest()} if cfg.ids_file else {})},  # chỉ khi đặt, để vân tay các lần chạy cũ không đổi (VS-06)
         "prepare": lambda: {"normalizer": normalize.NORMALIZER_VERSION, "lines": lines.LINES_VERSION,
                             "chunk": chunk.CHUNK_VERSION, "minhash": dedup.MINHASH_VERSION, "tokenizer": cfg.tokenizer,
                             "chunk_tokens": [cfg.chunk_target_tokens, cfg.chunk_max_tokens, cfg.chunk_min_tokens],
@@ -115,7 +124,9 @@ def stage_params(name: str, cfg: RunConfig) -> dict:
         "dedup": lambda: {"version": dedup.DEDUP_VERSION, "minhash": dedup.MINHASH_VERSION, "keep_bands": cfg.keep_bands,
                           "rights_gate": cfg.rights_gate, "fuzzy": cfg.fuzzy_threshold, "priority": cfg.source_priority,
                           "profiles": _profiles(cfg, "dedup"),
-                          "contained": [cfg.contained_frac, cfg.contained_min_paras, cfg.para_min_words]},
+                          "contained": [cfg.contained_frac, cfg.contained_min_paras, cfg.para_min_words],
+                          # chỉ khi có nguồn dedup theo ident, để vân tay lần chạy của nguồn khác không đổi (V-33)
+                          **({"ident": [*cfg.ident_thresholds, cfg.ident_contained_frac]} if any(cfg.profile(k).dedup_ident for k in cfg.mix) else {})},
         "embed": lambda: {"spec": cfg.embed_spec, "prompt": cfg.embed_prompt, "max_seq": cfg.embed_max_seq,
                           "scope": cfg.embed_scope},
         "reduce": lambda: {"space": cfg.cluster_space, "min_cluster_size": cfg.hdbscan_min_cluster_size,
@@ -125,12 +136,12 @@ def stage_params(name: str, cfg: RunConfig) -> dict:
 
 def input_inventory(specs: dict[str, SourceSpec], data_root: Path, cfg: RunConfig) -> list:
     """Danh sách [nguồn, đường dẫn tương đối, kích thước] mọi file đầu vào của ingest (vân tay đầu vào)."""
-    out = []
-    for key in sorted(cfg.mix):
-        for path in input_files(specs[key], data_root, cfg.profile(key).chunked):
-            rel = str(path.relative_to(data_root)) if path.is_relative_to(data_root) else str(path)
-            out.append([key, rel, path.stat().st_size])
-    return out
+    entries = [(key, path) for key in sorted(cfg.mix) for path in input_files(specs[key], data_root, cfg.profile(key).chunked)]
+    # stat từng file trên ổ mạng mất ~10 ms; VJOL / VISTA có hàng trăm nghìn checkpoint nên stat song song bằng luồng (kết quả giữ nguyên thứ tự)
+    with ThreadPoolExecutor(max_workers=INVENTORY_THREADS) as pool:
+        sizes = list(pool.map(lambda e: e[1].stat().st_size, entries))
+    return [[key, str(path.relative_to(data_root)) if path.is_relative_to(data_root) else str(path), size]
+            for (key, path), size in zip(entries, sizes)]
 
 
 def fingerprints(specs: dict[str, SourceSpec], data_root: Path, cfg: RunConfig) -> dict[str, str]:

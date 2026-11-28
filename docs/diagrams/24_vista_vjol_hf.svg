@@ -1,0 +1,178 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 2116" width="1200" height="2116" font-family="DejaVu Sans, Arial, sans-serif">
+<title>ETL VJOL + VISTA: từ PDF bài báo tới kho ngữ liệu (bản v0, chỉ CPU)</title>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#455566"/></marker></defs>
+<rect width="1200" height="2116" fill="#ffffff"/>
+<text x="600.0" y="30" text-anchor="middle" font-size="19" font-weight="700" fill="#1b2733">ETL VJOL + VISTA: từ PDF bài báo tới kho ngữ liệu (bản v0, chỉ CPU)</text>
+<text x="600.0" y="50" text-anchor="middle" font-size="12" fill="#6a7a8a">vi-corpus-etl · số đo ngày 2026-11-19 · số thứ tự các bước khớp phần giải thích trong README_vista_vjol.md</text>
+<rect x="30" y="70" width="310" height="100" rx="8" fill="#eef2f7" stroke="#7a8aa0" stroke-width="1.6"/>
+<text x="42" y="92" font-size="14" font-weight="700" fill="#1b2733">VJOL (vjol.info.vn)</text>
+<text x="42" y="109.5" font-size="12" fill="#1b2733" xml:space="preserve">raw/vjol/&lt;năm&gt;/&lt;article_id&gt;_&lt;galley_id&gt;.pdf</text>
+<text x="42" y="126.0" font-size="12" fill="#1b2733" xml:space="preserve">190.661 PDF khác nhau · 1.509.757 trang</text>
+<text x="42" y="142.5" font-size="12" fill="#1b2733" xml:space="preserve">metadata/vjol_merged.jsonl</text>
+<rect x="360" y="70" width="310" height="100" rx="8" fill="#eef2f7" stroke="#7a8aa0" stroke-width="1.6"/>
+<text x="372" y="92" font-size="14" font-weight="700" fill="#1b2733">VISTA (sti.vista.gov.vn)</text>
+<text x="372" y="109.5" font-size="12" fill="#1b2733" xml:space="preserve">raw/vista/&lt;năm&gt;/&lt;publication_id&gt;.pdf</text>
+<text x="372" y="126.0" font-size="12" fill="#1b2733" xml:space="preserve">273.158 PDF khác nhau · 1.626.494 trang</text>
+<text x="372" y="142.5" font-size="12" fill="#1b2733" xml:space="preserve">metadata/vista_detail.jsonl</text>
+<rect x="30" y="200" width="640" height="106" rx="8" fill="#e9f5ee" stroke="#3f9b6b" stroke-width="1.6"/>
+<text x="42" y="222" font-size="14" font-weight="700" fill="#1b2733">1. Kiểm kê + trích lớp chữ mọi trang (CPU)</text>
+<text x="660" y="220" text-anchor="end" font-family="DejaVu Sans Mono, Menlo, monospace" font-size="11" fill="#455566">PyMuPDF</text>
+<text x="42" y="239.5" font-size="12" fill="#1b2733" xml:space="preserve">Gom PDF trùng nội dung theo sha256. PyMuPDF đọc mọi trang; checkpoint JSON theo sha256,</text>
+<text x="42" y="256.0" font-size="12" fill="#1b2733" xml:space="preserve">nhiều tiến trình chia việc bằng khoá flock, ngắt giữa chừng chạy lại chỉ làm phần thiếu.</text>
+<text x="42" y="272.5" font-size="12" fill="#1b2733" xml:space="preserve">method mỗi trang: text · tcvn3 (đổi font cũ sang Unicode) · empty · needs_ocr (ảnh scan,</text>
+<text x="42" y="289.0" font-size="12" fill="#1b2733" xml:space="preserve">không có lớp chữ).</text>
+<polyline points="185.0,170.0 185.0,200.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<polyline points="515.0,170.0 515.0,200.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="700" y="200" width="470" height="90" rx="8" fill="#eef2f7" stroke="#7a8aa0" stroke-width="1.6"/>
+<text x="712" y="222" font-size="14" font-weight="700" fill="#1b2733">Phân loại trang (số đo 2026-11-19)</text>
+<text x="712" y="239.5" font-size="12" fill="#1b2733" xml:space="preserve">VJOL: text 76,5% · needs_ocr 12,5% (189.178 trang).</text>
+<text x="712" y="256.0" font-size="12" fill="#1b2733" xml:space="preserve">VISTA: text 37,8% · needs_ocr 62,2% (1.011.191 trang): scan</text>
+<text x="712" y="272.5" font-size="12" fill="#1b2733" xml:space="preserve">trước 2009 và lớp chữ OCR đời cũ không dấu.</text>
+<rect x="30" y="336" width="640" height="139" rx="8" fill="#e9f5ee" stroke="#3f9b6b" stroke-width="1.6"/>
+<text x="42" y="358" font-size="14" font-weight="700" fill="#1b2733">2. Dò trang và bài có chữ hỏng (CPU)</text>
+<text x="42" y="375.5" font-size="12" fill="#1b2733" xml:space="preserve">Lớp chữ trông như tiếng Việt nhưng sai (&quot;Baỷng, hieọu&quot;): 7 tín hiệu trên từng trang (từ</text>
+<text x="42" y="392.0" font-size="12" fill="#1b2733" xml:space="preserve">có từ 2 dấu thanh trở lên, chữ hoa chen giữa chữ thường, ñ ö ï ø å, từ ngoài tập âm</text>
+<text x="42" y="408.5" font-size="12" fill="#1b2733" xml:space="preserve">tiết, mất dấu, &#x27;-&#x27; thay ư/ơ, ký tự điều khiển).</text>
+<text x="42" y="425.0" font-size="12" fill="#1b2733" xml:space="preserve">Cả bài đi OCR khi từ 30% trang trở lên bị nghi, PDF do phần mềm OCR đời cũ tạo (ABBYY,</text>
+<text x="42" y="441.5" font-size="12" fill="#1b2733" xml:space="preserve">ScanGate, OCR Manager...) hoặc lỗi tone_shift / dropped_letters ở từ 15% trang chữ trở</text>
+<text x="42" y="458.0" font-size="12" fill="#1b2733" xml:space="preserve">lên.</text>
+<polyline points="350.0,306.0 350.0,336.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="700" y="336" width="470" height="73" rx="8" fill="#eef2f7" stroke="#7a8aa0" stroke-width="1.6"/>
+<text x="712" y="358" font-size="14" font-weight="700" fill="#1b2733">Bài phải OCR toàn bài (số đo 2026-11-19)</text>
+<text x="712" y="375.5" font-size="12" fill="#1b2733" xml:space="preserve">VJOL: 19.970 bài (khoảng 10%) + 14.005 bài cần OCR một phần.</text>
+<text x="712" y="392.0" font-size="12" fill="#1b2733" xml:space="preserve">VISTA: 185.472 bài (68%) + 9.211 bài cần OCR một phần.</text>
+<rect x="30" y="505" width="640" height="56" rx="8" fill="#fff4dc" stroke="#d19a1f" stroke-width="1.6"/>
+<text x="42" y="527" font-size="14" font-weight="700" fill="#1b2733">Trang scan hoặc lớp chữ hỏng?</text>
+<text x="42" y="544.5" font-size="12" fill="#1b2733" xml:space="preserve">Không: giữ text / tcvn3 / empty, đi thẳng tới checkpoint. Có: cần OCR bằng GPU (bước 3).</text>
+<polyline points="350.0,475.0 350.0,505.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="30" y="591" width="420" height="156" rx="8" fill="#f5f5f5" stroke="#9a9a9a" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="42" y="613" font-size="14" font-weight="700" fill="#1b2733">3. OCR chuỗi VLM (GPU): chưa chạy ở v0</text>
+<text x="440" y="611" text-anchor="end" font-family="DejaVu Sans Mono, Menlo, monospace" font-size="11" fill="#455566">4×A100</text>
+<text x="42" y="630.5" font-size="12" fill="#1b2733" xml:space="preserve">Qwen3-VL-8B qua vLLM (mỗi GPU một server) → trang bị</text>
+<text x="42" y="647.0" font-size="12" fill="#1b2733" xml:space="preserve">guard báo thì chạy lại với repetition_penalty 1,10 → vẫn</text>
+<text x="42" y="663.5" font-size="12" fill="#1b2733" xml:space="preserve">lỗi thì PaddleOCR + VietOCR → vẫn lỗi thì bỏ trang</text>
+<text x="42" y="680.0" font-size="12" fill="#1b2733" xml:space="preserve">(flagged).</text>
+<text x="42" y="696.5" font-size="12" fill="#1b2733" xml:space="preserve">Ước ~8,5 giờ (VJOL) và ~45 giờ (VISTA) trên 4×A100.</text>
+<text x="42" y="713.0" font-size="12" fill="#1b2733" xml:space="preserve">Ở v0 các trang này giữ needs_ocr và thành trang rỗng;</text>
+<text x="42" y="729.5" font-size="12" fill="#1b2733" xml:space="preserve">bài chỉ gồm trang scan gần như không còn chữ để giữ.</text>
+<polyline points="240.0,561.5 240.0,591.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="244.0" y="565.2" width="18.8" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="246.0" y="576.2" text-anchor="start" font-size="11.5" fill="#455566">có</text>
+<rect x="30" y="776" width="640" height="73" rx="8" fill="#e3eefb" stroke="#2a78d6" stroke-width="1.6"/>
+<text x="42" y="798" font-size="14" font-weight="700" fill="#1b2733">Checkpoint: interim/{vjol,vista}_text/&lt;sha256&gt;.json</text>
+<text x="42" y="815.5" font-size="12" fill="#1b2733" xml:space="preserve">pages[{text, method, tier, status}], extract_version (đổi thì làm lại). Mọi bước sau chỉ</text>
+<text x="42" y="832.0" font-size="12" fill="#1b2733" xml:space="preserve">đọc file này.</text>
+<polyline points="240.0,746.5 240.0,776.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<polyline points="560.0,561.5 560.0,776.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="564.0" y="657.8" width="38.0" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="566.0" y="668.8" text-anchor="start" font-size="11.5" fill="#455566">không</text>
+<rect x="700" y="591" width="470" height="106" rx="8" fill="#f5f5f5" stroke="#9a9a9a" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="712" y="613" font-size="14" font-weight="700" fill="#1b2733">Cũng chưa bật ở v0</text>
+<text x="712" y="630.5" font-size="12" fill="#1b2733" xml:space="preserve">Chấm perplexity (Qwen3-0.6B), sửa &#x27;ư&#x27; mơ hồ bằng mô hình ngôn</text>
+<text x="712" y="647.0" font-size="12" fill="#1b2733" xml:space="preserve">ngữ (--hyphen-lm-model), embedding + bản đồ cụm, nhóm font xấu</text>
+<text x="712" y="663.5" font-size="12" fill="#1b2733" xml:space="preserve">theo phần mềm tạo PDF. Bản cuối chạy lại từ bước 1 sau khi OCR</text>
+<text x="712" y="680.0" font-size="12" fill="#1b2733" xml:space="preserve">GPU, nên số dòng và id đoạn sẽ đổi.</text>
+<rect x="30" y="879" width="640" height="122" rx="8" fill="#e9f5ee" stroke="#3f9b6b" stroke-width="1.6"/>
+<text x="42" y="901" font-size="14" font-weight="700" fill="#1b2733">4. Dựng bản ghi + làm sạch ở mức bài báo (CPU, lúc ingest)</text>
+<text x="42" y="918.5" font-size="12" fill="#1b2733" xml:space="preserve">Bỏ bìa, mục lục, ban biên tập; tiêu đề tạp chí chạy đầu / giữa trang; dòng rác; phần Tài</text>
+<text x="42" y="935.0" font-size="12" fill="#1b2733" xml:space="preserve">liệu tham khảo (giữ tóm tắt tiếng Anh đứng sau). Khôi phục &#x27;ư&#x27; bị font thay bằng &#x27;-&#x27;.</text>
+<text x="42" y="951.5" font-size="12" fill="#1b2733" xml:space="preserve">Che email → &lt;EMAIL&gt;, số điện thoại → &lt;PHONE&gt;. Bỏ tiêu đề / số trang lặp, ghép dòng xuyên</text>
+<text x="42" y="968.0" font-size="12" fill="#1b2733" xml:space="preserve">ranh giới trang thành đoạn.</text>
+<text x="42" y="984.5" font-size="12" fill="#1b2733" xml:space="preserve">Không lưu xuống đĩa: sửa luật làm sạch không phải trích lại PDF.</text>
+<polyline points="350.0,849.0 350.0,879.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="30" y="1031" width="640" height="90" rx="8" fill="#e9f5ee" stroke="#3f9b6b" stroke-width="1.6"/>
+<text x="42" y="1053" font-size="14" font-weight="700" fill="#1b2733">5. Nối metadata</text>
+<text x="42" y="1070.5" font-size="12" fill="#1b2733" xml:space="preserve">Nối theo luồng một lượt: article_id (VJOL) / publication_id (VISTA). VISTA một bản ghi</text>
+<text x="42" y="1087.0" font-size="12" fill="#1b2733" xml:space="preserve">cho một PDF, meta.publication_ids + shared_pdf khi một PDF thuộc nhiều bài. Gắn tiêu đề,</text>
+<text x="42" y="1103.5" font-size="12" fill="#1b2733" xml:space="preserve">tạp chí, năm, DOI / ISSN, từ khoá, lĩnh vực; rights_status = unknown.</text>
+<polyline points="350.0,1001.5 350.0,1031.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="30" y="1150" width="640" height="122" rx="8" fill="#e9f5ee" stroke="#3f9b6b" stroke-width="1.6"/>
+<text x="42" y="1172" font-size="14" font-weight="700" fill="#1b2733">6. prepare: chuẩn hoá, xoá dòng lặp, cắt đoạn</text>
+<text x="42" y="1189.5" font-size="12" fill="#1b2733" xml:space="preserve">Unicode NFC, bỏ ký tự vô hình, font Symbol → Unicode. Xoá dòng lặp (dòng ngắn lặp từ 3</text>
+<text x="42" y="1206.0" font-size="12" fill="#1b2733" xml:space="preserve">lần, dòng số trang).</text>
+<text x="42" y="1222.5" font-size="12" fill="#1b2733" xml:space="preserve">Cắt theo token Qwen3: mục tiêu 1.024, tối đa 2.048; đoạn cuối dưới 256 gộp vào đoạn</text>
+<text x="42" y="1239.0" font-size="12" fill="#1b2733" xml:space="preserve">trước; ưu tiên cắt ở dòng tiêu đề → dòng trống → hết câu. Mỗi đoạn giữ hash của CẢ bài</text>
+<text x="42" y="1255.5" font-size="12" fill="#1b2733" xml:space="preserve">gốc để dedup theo bài.</text>
+<polyline points="350.0,1120.5 350.0,1150.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="700" y="1150" width="470" height="90" rx="8" fill="#eef2f7" stroke="#7a8aa0" stroke-width="1.6"/>
+<text x="712" y="1172" font-size="14" font-weight="700" fill="#1b2733">Từ bước 6: pipeline chung, chạy theo phần</text>
+<text x="712" y="1189.5" font-size="12" fill="#1b2733" xml:space="preserve">run_pipeline.py --take-all --shard I/N: 128 phần chia theo</text>
+<text x="712" y="1206.0" font-size="12" fill="#1b2733" xml:space="preserve">sha256 PDF, chạy song song trên CPU, RAM đỉnh dưới 700 MB mỗi</text>
+<text x="712" y="1222.5" font-size="12" fill="#1b2733" xml:space="preserve">phần; mỗi phần là một lần chạy độc lập có vân tay stage riêng.</text>
+<rect x="30" y="1302" width="640" height="73" rx="8" fill="#e9f5ee" stroke="#3f9b6b" stroke-width="1.6"/>
+<text x="42" y="1324" font-size="14" font-weight="700" fill="#1b2733">7. language: nhận diện ngôn ngữ</text>
+<text x="660" y="1322" text-anchor="end" font-family="DejaVu Sans Mono, Menlo, monospace" font-size="11" fill="#455566">fastText</text>
+<text x="42" y="1341.5" font-size="12" fill="#1b2733" xml:space="preserve">fastText lid.176 theo từng đoạn văn; language = ngôn ngữ chiếm nhiều chữ cái nhất. Giữ</text>
+<text x="42" y="1358.0" font-size="12" fill="#1b2733" xml:space="preserve">vi + en; ngôn ngữ khác bị loại (lang_not_allowed).</text>
+<polyline points="350.0,1272.5 350.0,1302.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="30" y="1405" width="640" height="139" rx="8" fill="#e9f5ee" stroke="#3f9b6b" stroke-width="1.6"/>
+<text x="42" y="1427" font-size="14" font-weight="700" fill="#1b2733">8. quality: điểm 0–100, band, reason code</text>
+<text x="42" y="1444.5" font-size="12" fill="#1b2733" xml:space="preserve">Lỗi cứng → band D (loại): too_short (dưới 80 từ), low_alpha, garbled_font (từ 8% số từ),</text>
+<text x="42" y="1461.0" font-size="12" fill="#1b2733" xml:space="preserve">lost_diacritics, reversed_text, lost_letters, odd_words, private_use_chars,</text>
+<text x="42" y="1477.5" font-size="12" fill="#1b2733" xml:space="preserve">replacement_chars, repeated_ngrams, duplicate_lines.</text>
+<text x="42" y="1494.0" font-size="12" fill="#1b2733" xml:space="preserve">Lỗi mềm trừ điểm từ 100 (repetitive, digit_heavy, symbol_heavy, low_diacritic,</text>
+<text x="42" y="1510.5" font-size="12" fill="#1b2733" xml:space="preserve">low_lang_score...). Band A từ 85 · B từ 70 · C từ 55 · D còn lại. Ngưỡng là bản đầu,</text>
+<text x="42" y="1527.0" font-size="12" fill="#1b2733" xml:space="preserve">chưa tinh chỉnh.</text>
+<polyline points="350.0,1375.0 350.0,1405.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="700" y="1405" width="470" height="106" rx="8" fill="#fdecea" stroke="#c94a3f" stroke-width="1.6"/>
+<text x="712" y="1427" font-size="14" font-weight="700" fill="#1b2733">Bị loại ở bước này</text>
+<text x="712" y="1444.5" font-size="12" fill="#1b2733" xml:space="preserve">Band D (không vào config) vẫn nằm trong 04_quality.parquet kèm</text>
+<text x="712" y="1461.0" font-size="12" fill="#1b2733" xml:space="preserve">reason_codes.</text>
+<text x="712" y="1477.5" font-size="12" fill="#1b2733" xml:space="preserve">Bốn bộ đo joined_words, gibberish, tone_shift, dropped_letters</text>
+<text x="712" y="1494.0" font-size="12" fill="#1b2733" xml:space="preserve">chỉ ghi số đo, chưa dùng để loại (chờ ngưỡng từ nhãn chuẩn).</text>
+<rect x="30" y="1574" width="640" height="106" rx="8" fill="#e9f5ee" stroke="#3f9b6b" stroke-width="1.6"/>
+<text x="42" y="1596" font-size="14" font-weight="700" fill="#1b2733">9. dedup vòng 1 (trong từng phần)</text>
+<text x="42" y="1613.5" font-size="12" fill="#1b2733" xml:space="preserve">Theo bài gốc: exact (sha256 văn bản) → fuzzy MinHash (128 hoán vị, shingle 5 từ, LSH 16</text>
+<text x="42" y="1630.0" font-size="12" fill="#1b2733" xml:space="preserve">băng × 8 hàng, Jaccard ước lượng từ 0,8) → bao hàm (từ 3 đoạn dài, từ 80% nằm trong một</text>
+<text x="42" y="1646.5" font-size="12" fill="#1b2733" xml:space="preserve">bài lớn hơn) → đoạn y hệt. Mỗi họ trùng giữ một bản, ưu tiên VJOL hơn VISTA, rồi điểm</text>
+<text x="42" y="1663.0" font-size="12" fill="#1b2733" xml:space="preserve">chất lượng.</text>
+<polyline points="350.0,1544.0 350.0,1574.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="700" y="1574" width="470" height="106" rx="8" fill="#eef2f7" stroke="#7a8aa0" stroke-width="1.6"/>
+<text x="712" y="1596" font-size="14" font-weight="700" fill="#1b2733">Phễu VISTA (số đo 2026-11-19)</text>
+<text x="712" y="1613.5" font-size="12" fill="#1b2733" xml:space="preserve">471.778 đoạn → giữ 194.432 (khoảng 217 triệu token).</text>
+<text x="712" y="1630.0" font-size="12" fill="#1b2733" xml:space="preserve">Loại do trùng 269.848 · loại do chất lượng 7.498.</text>
+<text x="712" y="1646.5" font-size="12" fill="#1b2733" xml:space="preserve">Trùng nhiều vì khoảng 20% tiêu đề VISTA cũng có ở VJOL và nhiều</text>
+<text x="712" y="1663.0" font-size="12" fill="#1b2733" xml:space="preserve">PDF dùng chung cho nhiều bài.</text>
+<rect x="30" y="1710" width="640" height="90" rx="8" fill="#e9f5ee" stroke="#3f9b6b" stroke-width="1.6"/>
+<text x="42" y="1732" font-size="14" font-weight="700" fill="#1b2733">10. dedup vòng 2 toàn cục</text>
+<text x="42" y="1749.5" font-size="12" fill="#1b2733" xml:space="preserve">scripts/dedup_global.py gộp kho dấu vân tay (MinHash, không chứa text) của MỌI phần và</text>
+<text x="42" y="1766.0" font-size="12" fill="#1b2733" xml:space="preserve">cả hai nguồn → verdict.parquet. Bắt trùng giữa các phần và giữa VJOL với VISTA; mỗi họ</text>
+<text x="42" y="1782.5" font-size="12" fill="#1b2733" xml:space="preserve">gắn dedup_family_id.</text>
+<polyline points="350.0,1680.0 350.0,1710.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="30" y="1829" width="640" height="90" rx="8" fill="#e9f5ee" stroke="#3f9b6b" stroke-width="1.6"/>
+<text x="42" y="1851" font-size="14" font-weight="700" fill="#1b2733">11. finalize: áp verdict, xuất kết quả</text>
+<text x="42" y="1868.5" font-size="12" fill="#1b2733" xml:space="preserve">Chạy lại từng phần với --global-verdict. clean.parquet (chỉ đoạn giữ) · cpt_segments</text>
+<text x="42" y="1885.0" font-size="12" fill="#1b2733" xml:space="preserve">(nối các đoạn liền nhau của cùng bài, ngắt khi gặp đoạn bị loại) · split_bucket =</text>
+<text x="42" y="1901.5" font-size="12" fill="#1b2733" xml:space="preserve">băm(dedup_family_id) % 100 · audit (lineage_rate, phễu, đếm PII) · report.html.</text>
+<polyline points="350.0,1799.5 350.0,1829.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="30" y="1952" width="200" height="100" rx="8" fill="#e3eefb" stroke="#2a78d6" stroke-width="1.6"/>
+<text x="42" y="1974" font-size="14" font-weight="700" fill="#1b2733">12. vjol</text>
+<text x="42" y="1991.5" font-size="12" fill="#1b2733" xml:space="preserve">905.636 đoạn</text>
+<text x="42" y="2008.0" font-size="12" fill="#1b2733" xml:space="preserve">166.164 bài</text>
+<text x="42" y="2024.5" font-size="12" fill="#1b2733" xml:space="preserve">1.017.171.144 token</text>
+<rect x="250" y="1952" width="200" height="100" rx="8" fill="#e3eefb" stroke="#2a78d6" stroke-width="1.6"/>
+<text x="262" y="1974" font-size="14" font-weight="700" fill="#1b2733">12. vista</text>
+<text x="262" y="1991.5" font-size="12" fill="#1b2733" xml:space="preserve">194.432 đoạn</text>
+<text x="262" y="2008.0" font-size="12" fill="#1b2733" xml:space="preserve">37.972 bài</text>
+<text x="262" y="2024.5" font-size="12" fill="#1b2733" xml:space="preserve">216.990.130 token</text>
+<rect x="470" y="1952" width="200" height="100" rx="8" fill="#e3eefb" stroke="#2a78d6" stroke-width="1.6"/>
+<text x="482" y="1974" font-size="14" font-weight="700" fill="#1b2733">12. cpt_segments</text>
+<text x="482" y="1991.5" font-size="12" fill="#1b2733" xml:space="preserve">214.342 segment</text>
+<text x="482" y="2008.0" font-size="12" fill="#1b2733" xml:space="preserve">1.234.161.274 token</text>
+<text x="482" y="2024.5" font-size="12" fill="#1b2733" xml:space="preserve">cả hai nguồn, nối liền</text>
+<polyline points="130.0,1918.5 130.0,1952.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<polyline points="350.0,1918.5 350.0,1952.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<polyline points="570.0,1918.5 570.0,1952.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="700" y="1952" width="470" height="100" rx="8" fill="#e3eefb" stroke="#2a78d6" stroke-width="1.6"/>
+<text x="712" y="1974" font-size="14" font-weight="700" fill="#1b2733">Hugging Face: vi-corpus-etl/vi-scientific-corpus</text>
+<text x="712" y="1991.5" font-size="12" fill="#1b2733" xml:space="preserve">data/vjol/*.parquet (16 phần) · data/vista/*.parquet (4 phần) ·</text>
+<text x="712" y="2008.0" font-size="12" fill="#1b2733" xml:space="preserve">data/cpt_segments/*.parquet. Chỉ dùng MỘT trong hai: vjol +</text>
+<text x="712" y="2024.5" font-size="12" fill="#1b2733" xml:space="preserve">vista, hoặc cpt_segments (không cộng dồn token).</text>
+<polyline points="670.0,2002.0 700.0,2002.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="30" y="2080" width="18" height="14" rx="3" fill="#eef2f7" stroke="#7a8aa0"/><text x="54" y="2091" font-size="11.5" fill="#455566">đầu vào / dữ liệu</text>
+<rect x="187" y="2080" width="18" height="14" rx="3" fill="#e9f5ee" stroke="#3f9b6b"/><text x="211" y="2091" font-size="11.5" fill="#455566">bước xử lý (CPU)</text>
+<rect x="337" y="2080" width="18" height="14" rx="3" fill="#fff4dc" stroke="#d19a1f"/><text x="361" y="2091" font-size="11.5" fill="#455566">rẽ nhánh / điều kiện</text>
+<rect x="513" y="2080" width="18" height="14" rx="3" fill="#fdecea" stroke="#c94a3f"/><text x="537" y="2091" font-size="11.5" fill="#455566">loại / dừng</text>
+<rect x="632" y="2080" width="18" height="14" rx="3" fill="#e3eefb" stroke="#2a78d6"/><text x="656" y="2091" font-size="11.5" fill="#455566">đầu ra</text>
+<rect x="719" y="2080" width="18" height="14" rx="3" fill="#f5f5f5" stroke="#9a9a9a" stroke-dasharray="4 3"/><text x="743" y="2091" font-size="11.5" fill="#455566">có code, chưa chạy / tắt ở bản v0</text>
+</svg>

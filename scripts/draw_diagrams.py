@@ -1,5 +1,5 @@
 """
-Vẽ lại các sơ đồ luồng của pipeline (docs/diagrams/00..08, 22, 23) từ một khung bố cục nhỏ viết sẵn trong file này.
+Vẽ lại các sơ đồ luồng của pipeline (docs/diagrams/00..08, 22, 23, 24, 25) từ một khung bố cục nhỏ viết sẵn trong file này.
 
 Vì sao có file này: các sơ đồ SVG cũ vẽ tay theo code ở một commit cũ nên lệch dần khi pipeline đổi (fastText, token Qwen3,
 dedup 2 vòng, VJOL / VISTA, chia phần theo shard...). Muốn sơ đồ đúng với code thì sửa nội dung trong hàm `diagram_*`
@@ -8,7 +8,7 @@ bên dưới rồi chạy lại file này, không sửa SVG bằng tay.
 Cách dùng (từ gốc repo):
     uv run python scripts/draw_diagrams.py                 # ghi docs/diagrams/*.svg
     uv run python scripts/draw_diagrams.py --only 00,05    # chỉ vẽ một số sơ đồ (theo số đầu tên file)
-    uv run python scripts/draw_diagrams.py --png           # thêm bản PNG (cần PyMuPDF, nhóm ocr hoặc đã cài sẵn); 00_pipeline.png
+    uv run --with cairosvg python scripts/draw_diagrams.py --png   # thêm bản PNG (cairosvg dùng font hệ thống; thiếu thì dự phòng PyMuPDF, chữ thành font có chân)
 
 Khung bố cục: `Diagram.box` đặt một khối ở toạ độ tuyệt đối (chiều cao tự tính theo số dòng chữ sau khi tự xuống dòng),
 `Diagram.link` nối hai khối bằng mũi tên (thẳng hoặc gấp khúc), `Diagram.save` ghi SVG kèm chú giải màu. Màu theo loại khối:
@@ -35,6 +35,7 @@ KINDS = {
     "stop": ("#fdecea", "#c94a3f", False, "loại / dừng"),
     "out": ("#e3eefb", "#2a78d6", False, "đầu ra"),
     "plan": ("#f5f5f5", "#9a9a9a", True, "chưa có code"),
+    "off": ("#f5f5f5", "#9a9a9a", True, "có code, chưa chạy / tắt ở bản v0"),
 }
 
 
@@ -48,6 +49,7 @@ class Diagram:
         self.parts: list[str] = []
         self.kinds_used: set[str] = set()
         self.bottom = 70 if subtitle else 50
+        self.straight = False  # True: mũi tên luôn là đoạn thẳng nối hai điểm neo, không gấp khúc
 
     def box(self, key: str, x: int, y: int, w: int, kind: str, title: str, lines=(), tag: str = "", mono: str = "",
             min_h: int = 0) -> dict:
@@ -104,7 +106,7 @@ class Diagram:
              mid: float | None = None, dashed: bool = False) -> None:
         """
         Mũi tên từ cạnh `sa` của khối `a` tới cạnh `sb` của khối `b`. Hai đầu lệch nhau thì gấp khúc (đi ngang hoặc
-        đứng tại `mid`, mặc định giữa hai đầu). `label` đặt cạnh đoạn đầu tiên, nền trắng cho dễ đọc.
+        đứng tại `mid`, mặc định giữa hai đầu), trừ khi `Diagram.straight` bật: khi đó luôn là đoạn thẳng. `label` đặt cạnh đoạn đầu tiên, nền trắng cho dễ đọc.
         """
         if fa is None and fb is None and sa in "tb" and sb in "tb":  # hai khối chồng nhau theo chiều ngang: nối thẳng đứng giữa phần chung
             ba, bb = self.boxes[a], self.boxes[b]
@@ -118,7 +120,9 @@ class Diagram:
         x2, y2 = self._anchor(b, sb, fb)
         pts = [(x1, y1)]
         vertical = sa in "tb"
-        if vertical != (sb in "tb"):  # một đầu đứng, một đầu ngang: gấp khúc một góc vuông
+        if self.straight:  # đường thẳng nối thẳng hai điểm neo (chọn fa / fb để mũi tên thẳng đứng hoặc nằm ngang)
+            pass
+        elif vertical != (sb in "tb"):  # một đầu đứng, một đầu ngang: gấp khúc một góc vuông
             pts.append((x1, y2) if vertical else (x2, y1))
         elif vertical and abs(x1 - x2) > 1:
             my = (y1 + y2) / 2 if mid is None else mid
@@ -167,7 +171,7 @@ class Diagram:
                 f'<rect width="{self.width}" height="{height}" fill="#ffffff"/>',
                 f'<text x="{self.width / 2}" y="30" text-anchor="middle" font-size="19" font-weight="700" fill="#1b2733">{html.escape(self.title)}</text>']
         if self.subtitle:
-            head.append(f'<text x="{self.width / 2}" y="50" text-anchor="middle" font-family="{MONO}" font-size="11" fill="#6a7a8a">{html.escape(self.subtitle)}</text>')
+            head.append(f'<text x="{self.width / 2}" y="50" text-anchor="middle" font-size="12" fill="#6a7a8a">{html.escape(self.subtitle)}</text>')
         path.write_text("\n".join(head + self.parts + legend + ["</svg>"]) + "\n", encoding="utf-8")
 
 
@@ -532,11 +536,168 @@ def diagram_23() -> Diagram:
     return d
 
 
+# --------------------------------------------------------------------------------------------------
+# 24: ETL VJOL + VISTA cho trang Hugging Face (arraypowerplay/vi-scientific-corpus)
+# --------------------------------------------------------------------------------------------------
+def diagram_24() -> Diagram:
+    """Sơ đồ 24: toàn bộ ETL của VJOL + VISTA từ PDF tới ba config trên Hugging Face (bản v0 chạy CPU), đánh số 1..12 khớp README_vista_vjol.md; mọi mũi tên là đường thẳng."""
+    d = Diagram("ETL VJOL + VISTA: từ PDF bài báo tới kho ngữ liệu (bản v0, chỉ CPU)",
+                "vi-corpus-etl · số đo ngày 2026-11-19 · số thứ tự các bước khớp phần giải thích trong README_vista_vjol.md", width=1200)
+    d.straight = True
+    W, RX, RW = 640, 700, 470
+    XC = 350  # trục dọc của luồng chính
+
+    def vlink(a: str, b: str, x: float, label: str = "") -> None:
+        """Mũi tên thẳng đứng tại hoành độ x từ đáy khối a tới đỉnh khối b (cả hai khối phải phủ hoành độ x)."""
+        ba, bb = d.boxes[a], d.boxes[b]
+        d.link(a, b, label, fa=(x - ba["x"]) / ba["w"], fb=(x - bb["x"]) / bb["w"])
+
+    d.box("vjol", 30, 70, 310, "in", "VJOL (vjol.info.vn)", ["raw/vjol/<năm>/<article_id>_<galley_id>.pdf", "190.661 PDF khác nhau · 1.509.757 trang", "metadata/vjol_merged.jsonl"], min_h=100)
+    d.box("vista", 360, 70, 310, "in", "VISTA (sti.vista.gov.vn)", ["raw/vista/<năm>/<publication_id>.pdf", "273.158 PDF khác nhau · 1.626.494 trang", "metadata/vista_detail.jsonl"], min_h=100)
+    d.box("s1", 30, d.after("vjol", 30), W, "step", "1. Kiểm kê + trích lớp chữ mọi trang (CPU)",
+          ["Gom PDF trùng nội dung theo sha256. PyMuPDF đọc mọi trang; checkpoint JSON theo sha256, nhiều tiến trình chia việc bằng khoá flock, ngắt giữa chừng chạy lại chỉ làm phần thiếu.",
+           "method mỗi trang: text · tcvn3 (đổi font cũ sang Unicode) · empty · needs_ocr (ảnh scan, không có lớp chữ)."], tag="PyMuPDF")
+    vlink("vjol", "s1", 185); vlink("vista", "s1", 515)
+    d.box("r1", RX, d.boxes["s1"]["y"], RW, "in", "Phân loại trang (số đo 2026-11-19)",
+          ["VJOL: text 76,5% · needs_ocr 12,5% (189.178 trang).", "VISTA: text 37,8% · needs_ocr 62,2% (1.011.191 trang): scan trước 2009 và lớp chữ OCR đời cũ không dấu."])
+    d.box("s2", 30, d.after("s1", 30), W, "step", "2. Dò trang và bài có chữ hỏng (CPU)",
+          ["Lớp chữ trông như tiếng Việt nhưng sai (\"Baỷng, hieọu\"): 7 tín hiệu trên từng trang (từ có từ 2 dấu thanh trở lên, chữ hoa chen giữa chữ thường, ñ ö ï ø å, từ ngoài tập âm tiết, mất dấu, '-' thay ư/ơ, ký tự điều khiển).",
+           "Cả bài đi OCR khi từ 30% trang trở lên bị nghi, PDF do phần mềm OCR đời cũ tạo (ABBYY, ScanGate, OCR Manager...) hoặc lỗi tone_shift / dropped_letters ở từ 15% trang chữ trở lên."])
+    vlink("s1", "s2", XC)
+    d.box("r2", RX, d.boxes["s2"]["y"], RW, "in", "Bài phải OCR toàn bài (số đo 2026-11-19)",
+          ["VJOL: 19.970 bài (khoảng 10%) + 14.005 bài cần OCR một phần.", "VISTA: 185.472 bài (68%) + 9.211 bài cần OCR một phần."])
+    d.box("c", 30, d.after("s2", 30), W, "cond", "Trang scan hoặc lớp chữ hỏng?", ["Không: giữ text / tcvn3 / empty, đi thẳng tới checkpoint. Có: cần OCR bằng GPU (bước 3)."])
+    vlink("s2", "c", XC)
+    d.box("s3", 30, d.after("c", 30), 420, "off", "3. OCR chuỗi VLM (GPU): chưa chạy ở v0",
+          ["Qwen3-VL-8B qua vLLM (mỗi GPU một server) → trang bị guard báo thì chạy lại với repetition_penalty 1,10 → vẫn lỗi thì PaddleOCR + VietOCR → vẫn lỗi thì bỏ trang (flagged).",
+           "Ước ~8,5 giờ (VJOL) và ~45 giờ (VISTA) trên 4×A100.",
+           "Ở v0 các trang này giữ needs_ocr và thành trang rỗng; bài chỉ gồm trang scan gần như không còn chữ để giữ."], tag="4×A100")
+    vlink("c", "s3", 240, "có")
+    d.box("ck", 30, d.after("s3", 30), W, "out", "Checkpoint: interim/{vjol,vista}_text/<sha256>.json",
+          ["pages[{text, method, tier, status}], extract_version (đổi thì làm lại). Mọi bước sau chỉ đọc file này."])
+    vlink("s3", "ck", 240)
+    vlink("c", "ck", 560, "không")
+    d.box("r3", RX, d.boxes["s3"]["y"], RW, "off", "Cũng chưa bật ở v0",
+          ["Chấm perplexity (Qwen3-0.6B), sửa 'ư' mơ hồ bằng mô hình ngôn ngữ (--hyphen-lm-model), embedding + bản đồ cụm, nhóm font xấu theo phần mềm tạo PDF. Bản cuối chạy lại từ bước 1 sau khi OCR GPU, nên số dòng và id đoạn sẽ đổi."])
+    d.box("s4", 30, d.after("ck", 30), W, "step", "4. Dựng bản ghi + làm sạch ở mức bài báo (CPU, lúc ingest)",
+          ["Bỏ bìa, mục lục, ban biên tập; tiêu đề tạp chí chạy đầu / giữa trang; dòng rác; phần Tài liệu tham khảo (giữ tóm tắt tiếng Anh đứng sau). Khôi phục 'ư' bị font thay bằng '-'. Che email → <EMAIL>, số điện thoại → <PHONE>. Bỏ tiêu đề / số trang lặp, ghép dòng xuyên ranh giới trang thành đoạn.",
+           "Không lưu xuống đĩa: sửa luật làm sạch không phải trích lại PDF."])
+    vlink("ck", "s4", XC)
+    d.box("s5", 30, d.after("s4", 30), W, "step", "5. Nối metadata",
+          ["Nối theo luồng một lượt: article_id (VJOL) / publication_id (VISTA). VISTA một bản ghi cho một PDF, meta.publication_ids + shared_pdf khi một PDF thuộc nhiều bài. Gắn tiêu đề, tạp chí, năm, DOI / ISSN, từ khoá, lĩnh vực; rights_status = unknown."])
+    vlink("s4", "s5", XC)
+    d.box("s6", 30, d.after("s5", 30), W, "step", "6. prepare: chuẩn hoá, xoá dòng lặp, cắt đoạn",
+          ["Unicode NFC, bỏ ký tự vô hình, font Symbol → Unicode. Xoá dòng lặp (dòng ngắn lặp từ 3 lần, dòng số trang).",
+           "Cắt theo token Qwen3: mục tiêu 1.024, tối đa 2.048; đoạn cuối dưới 256 gộp vào đoạn trước; ưu tiên cắt ở dòng tiêu đề → dòng trống → hết câu. Mỗi đoạn giữ hash của CẢ bài gốc để dedup theo bài."])
+    vlink("s5", "s6", XC)
+    d.box("r6", RX, d.boxes["s6"]["y"], RW, "in", "Từ bước 6: pipeline chung, chạy theo phần",
+          ["run_pipeline.py --take-all --shard I/N: 128 phần chia theo sha256 PDF, chạy song song trên CPU, RAM đỉnh dưới 700 MB mỗi phần; mỗi phần là một lần chạy độc lập có vân tay stage riêng."])
+    d.box("s7", 30, d.after("s6", 30), W, "step", "7. language: nhận diện ngôn ngữ",
+          ["fastText lid.176 theo từng đoạn văn; language = ngôn ngữ chiếm nhiều chữ cái nhất. Giữ vi + en; ngôn ngữ khác bị loại (lang_not_allowed)."], tag="fastText")
+    vlink("s6", "s7", XC)
+    d.box("s8", 30, d.after("s7", 30), W, "step", "8. quality: điểm 0–100, band, reason code",
+          ["Lỗi cứng → band D (loại): too_short (dưới 80 từ), low_alpha, garbled_font (từ 8% số từ), lost_diacritics, reversed_text, lost_letters, odd_words, private_use_chars, replacement_chars, repeated_ngrams, duplicate_lines.",
+           "Lỗi mềm trừ điểm từ 100 (repetitive, digit_heavy, symbol_heavy, low_diacritic, low_lang_score...). Band A từ 85 · B từ 70 · C từ 55 · D còn lại. Ngưỡng là bản đầu, chưa tinh chỉnh."])
+    vlink("s7", "s8", XC)
+    d.box("r8", RX, d.boxes["s8"]["y"], RW, "stop", "Bị loại ở bước này",
+          ["Band D (không vào config) vẫn nằm trong 04_quality.parquet kèm reason_codes.", "Bốn bộ đo joined_words, gibberish, tone_shift, dropped_letters chỉ ghi số đo, chưa dùng để loại (chờ ngưỡng từ nhãn chuẩn)."])
+    d.box("s9", 30, d.after("s8", 30), W, "step", "9. dedup vòng 1 (trong từng phần)",
+          ["Theo bài gốc: exact (sha256 văn bản) → fuzzy MinHash (128 hoán vị, shingle 5 từ, LSH 16 băng × 8 hàng, Jaccard ước lượng từ 0,8) → bao hàm (từ 3 đoạn dài, từ 80% nằm trong một bài lớn hơn) → đoạn y hệt. Mỗi họ trùng giữ một bản, ưu tiên VJOL hơn VISTA, rồi điểm chất lượng."])
+    vlink("s8", "s9", XC)
+    d.box("r9", RX, d.boxes["s9"]["y"], RW, "in", "Phễu VISTA (số đo 2026-11-19)",
+          ["471.778 đoạn → giữ 194.432 (khoảng 217 triệu token).", "Loại do trùng 269.848 · loại do chất lượng 7.498.", "Trùng nhiều vì khoảng 20% tiêu đề VISTA cũng có ở VJOL và nhiều PDF dùng chung cho nhiều bài."])
+    d.box("s10", 30, d.after("s9", 30), W, "step", "10. dedup vòng 2 toàn cục",
+          ["scripts/dedup_global.py gộp kho dấu vân tay (MinHash, không chứa text) của MỌI phần và cả hai nguồn → verdict.parquet. Bắt trùng giữa các phần và giữa VJOL với VISTA; mỗi họ gắn dedup_family_id."])
+    vlink("s9", "s10", XC)
+    d.box("s11", 30, d.after("s10", 30), W, "step", "11. finalize: áp verdict, xuất kết quả",
+          ["Chạy lại từng phần với --global-verdict. clean.parquet (chỉ đoạn giữ) · cpt_segments (nối các đoạn liền nhau của cùng bài, ngắt khi gặp đoạn bị loại) · split_bucket = băm(dedup_family_id) % 100 · audit (lineage_rate, phễu, đếm PII) · report.html."])
+    vlink("s10", "s11", XC)
+    y = d.after("s11", 34)
+    d.box("o1", 30, y, 200, "out", "12. vjol", ["905.636 đoạn", "166.164 bài", "1.017.171.144 token"], min_h=100)
+    d.box("o2", 250, y, 200, "out", "12. vista", ["194.432 đoạn", "37.972 bài", "216.990.130 token"], min_h=100)
+    d.box("o3", 470, y, 200, "out", "12. cpt_segments", ["214.342 segment", "1.234.161.274 token", "cả hai nguồn, nối liền"], min_h=100)
+    vlink("s11", "o1", 130); vlink("s11", "o2", 350); vlink("s11", "o3", 570)
+    d.box("hf", RX, y, RW, "out", "Hugging Face: vi-corpus-etl/vi-scientific-corpus",
+          ["data/vjol/*.parquet (16 phần) · data/vista/*.parquet (4 phần) · data/cpt_segments/*.parquet. Chỉ dùng MỘT trong hai: vjol + vista, hoặc cpt_segments (không cộng dồn token)."], min_h=100)
+    d.link("o3", "hf", sa="r", sb="l", fa=0.5, fb=0.5)
+    return d
+
+
+# 25: ETL văn bản pháp luật (phap_luat + phap_luat_legacy) cho trang Hugging Face
+# --------------------------------------------------------------------------------------------------
+def diagram_25() -> Diagram:
+    """Sơ đồ 25: ETL văn bản pháp luật từ vbpl.vn + dataset HF tới các config trên Hugging Face (V-44), đánh số 1..12 khớp README_vbpl.md; mọi mũi tên là đường thẳng."""
+    d = Diagram("ETL văn bản pháp luật: từ vbpl.vn và dataset HF tới kho ngữ liệu (bản CPU, NS-46)",
+                "vi-corpus-etl · số đo ngày 2026-11-28 · số thứ tự các bước khớp phần giải thích trong README_vbpl.md", width=1200)
+    d.straight = True
+    W, RX, RW = 640, 700, 470
+    XC = 350
+
+    def vlink(a: str, b: str, x: float, label: str = "") -> None:
+        """Mũi tên thẳng đứng tại hoành độ x từ đáy khối a tới đỉnh khối b (cả hai khối phải phủ hoành độ x)."""
+        ba, bb = d.boxes[a], d.boxes[b]
+        d.link(a, b, label, fa=(x - ba["x"]) / ba["w"], fb=(x - bb["x"]) / bb["w"])
+
+    d.box("site", 30, 70, 310, "in", "vbpl.vn (JSON gateway)", ["raw/vbpl/doc/<md5[:2]>/<id>.json.gz", "174.317 văn bản tải xong · 8.788 PDF", "crawl 2026-11-25 (~8 giờ)"], min_h=100)
+    d.box("hf", 360, 70, 310, "in", "Dataset HF (th1nhng0)", ["vietnamese-legal-documents, DOI 10.57967/hf/8598", "content 170.824 văn bản + metadata", "legacy_content 518.235 văn bản"], min_h=100)
+    d.box("s1", 30, d.after("site", 30), W, "step", "1. Crawl vbpl.vn + tải dataset HF",
+          ["Chỉ dùng JSON gateway, UA tự khai, không cookie, 8 req/s, dừng khi 403 quá 2% (scripts/vbpl/crawl.py). Dataset HF tải bằng scripts/phap_luat/download.py, ghim revision, kiểm sha256.",
+           "Raw giữ nguyên byte của gateway; nhật ký mọi lần gọi ở raw/vbpl/manifest.jsonl."], tag="rclone / requests")
+    vlink("site", "s1", 185); vlink("hf", "s1", 515)
+    d.box("r1", RX, d.boxes["s1"]["y"], RW, "in", "Kết quả crawl (2026-11-25)", ["ok 174.317 · gone 2 · lỗi 500 dai dẳng 458.", "0 lần 429, 0 lần 403."])
+    d.box("s2", 30, d.after("s1", 30), W, "step", "2. Gộp thành phap_luat_merged.parquet (theo ID)",
+          ["Site có chữ thì lấy site; site lỗi / đã gỡ thì lấy dataset HF; site ngắn hơn dataset quá 20% thì giữ bản dài và gắn cờ; cả hai rỗng thì chờ OCR PDF.",
+           "Cột source_used = site / hf / pdf_ocr / none, kèm sha256 hai bên để truy lineage."])
+    vlink("s1", "s2", XC)
+    d.box("r2", RX, d.boxes["s2"]["y"], RW, "in", "Bảng gộp", ["site 160.553 · hf 1.146 · pdf_ocr 9.457 · none 4.382.", "pdf_ocr / none chưa có chữ: chưa đưa vào pipeline (OCR hoãn, NS-41)."])
+    d.box("s3", 30, d.after("s2", 30), W, "step", "3. Dựng bản ghi (CPU, lúc ingest)",
+          ["HTML đổi sang chữ giữ đoạn: bảng một hàng một dòng, dòng trống chỉ trước Chương / Mục / Phần / Điều / Phụ lục và quanh bảng. Legacy là chữ thuần, bỏ ô trống và hàng phân cách bảng.",
+           "Đọc theo lô nên RAM không tăng theo cỡ bảng."])
+    vlink("s2", "s3", XC)
+    d.box("s4", 30, d.after("s3", 30), W, "step", "4. Nối metadata",
+          ["Số hiệu, loại văn bản, cơ quan ban hành, ngày ban hành / có hiệu lực / hết hiệu lực, tình trạng hiệu lực, lĩnh vực, phạm vi, ngôn ngữ, lineage_url. Lấy từ metadata của dataset HF; ID thiếu thì lấy từ JSON gateway.",
+           "rights_status = open (văn bản quy phạm pháp luật); điều khoản dataset HF chưa xem."])
+    vlink("s3", "s4", XC)
+    d.box("r4", RX, d.boxes["s4"]["y"], RW, "in", "Vào pipeline (số đo 2026-11-28)", ["phap_luat: 161.699 văn bản có chữ.", "phap_luat_legacy: 518.235 văn bản (ID không cùng hệ với bản hiện hành, NS-38)."])
+    d.box("s5", 30, d.after("s4", 30), W, "step", "5. prepare: chuẩn hoá, xoá dòng lặp, cắt đoạn",
+          ["Unicode NFC, bỏ ký tự vô hình. Không xoá dòng lặp giữa các văn bản (điều luật khuôn mẫu là nội dung), giữ ô bảng. Cắt theo token Qwen3 (mục tiêu 1.024, tối đa 2.048) ở ranh giới Điều nếu có."])
+    vlink("s4", "s5", XC)
+    d.box("r5", RX, d.boxes["s5"]["y"], RW, "in", "Chạy cả kho theo phần (V-37)", ["run_pipeline.py --take-all --shard I/64: chia theo sha256(id), 64 phần chạy song song trên CPU, không GPU.", "RAM đỉnh 2,8 GB (phap_luat) và 4,8 GB (legacy) mỗi phần."])
+    d.box("s6", 30, d.after("s5", 30), W, "step", "6. language: nhận diện ngôn ngữ",
+          ["fastText lid.176 theo đoạn. Chỉ giữ tiếng Việt: bản dịch tiếng Anh vbpqta_* và đoạn ngoài tiếng Việt bị loại (lang_not_allowed)."], tag="fastText")
+    vlink("s5", "s6", XC)
+    d.box("s7", 30, d.after("s6", 30), W, "step", "7. quality: điểm, band, reason code (ngưỡng NS-44)",
+          ["Hồ sơ riêng cho pháp luật, chỉnh qua 4 vòng đọc tay: min_alpha 0,35 · rep_soft 0,5 · rep_hard 0,9 · rep_raw_hard 0,9 · digit_soft 0,45 (văn xuôi pháp luật lặp khuôn và bảng số liệu là nội dung thật).",
+           "Band A từ 85 · B từ 70 · C từ 55 · D còn lại (bị loại)."])
+    vlink("s6", "s7", XC)
+    d.box("r7", RX, d.boxes["s7"]["y"], RW, "stop", "Bị loại ở bước này", ["phap_luat: 28.466 đoạn band D (4,8%).", "legacy: 63.097 đoạn band D (2,9%).", "Lý do chính: repetitive, lang_not_allowed, low_alpha, digit_heavy."])
+    d.box("s8", 30, d.after("s7", 30), W, "step", "8. dedup vòng 1 theo định danh (NS-45)",
+          ["Exact (sha256) → fuzzy MinHash → bao hàm → đoạn y hệt, trong từng phần. Ngưỡng Jaccard theo quan hệ định danh (số hiệu + năm + ngày): 0,70 nếu cùng cả ba, 0,85 nếu cùng số hiệu + năm, 0,99 nếu khác; bao hàm 0,5 khi cùng cả ba.",
+           "Lý do: văn bản khác nhau cùng khuôn (Lệnh công bố Luật X) có Jaccard 0,8–0,98 mà không phải bản trùng."])
+    vlink("s7", "s8", XC)
+    d.box("s9", 30, d.after("s8", 30), W, "step", "9. dedup vòng 2 toàn cục",
+          ["scripts/dedup_global.py gộp kho dấu vân tay của mọi phần và mọi nguồn → verdict.parquet. Bắt trùng giữa các phần và giữa site với legacy; ưu tiên giữ bản site (hạng 3) hơn legacy (hạng 4)."])
+    vlink("s8", "s9", XC)
+    d.box("r9", RX, d.boxes["s9"]["y"], RW, "in", "Phễu dedup (2026-11-28)", ["phap_luat: vòng 1 loại 2.339 đoạn, vòng 2 loại thêm 10.910 đoạn (2.851 văn bản).", "legacy: vòng 1 loại 3.075 đoạn, vòng 2 loại thêm 379.577 đoạn (90.691 văn bản)."])
+    d.box("s10", 30, d.after("s9", 30), W, "step", "10. finalize: áp verdict, xuất kết quả",
+          ["Chạy lại từng phần với --global-verdict. clean.parquet (chỉ đoạn giữ) · cpt_segments (nối các đoạn liền nhau của cùng văn bản) · split_bucket = băm(dedup_family_id) % 100 · audit · report.html."])
+    vlink("s9", "s10", XC)
+    y = d.after("s10", 34)
+    d.box("o1", 30, y, 200, "out", "11. phap_luat", ["555.055 đoạn", "148.543 văn bản", "632.049.770 token"], min_h=100)
+    d.box("o2", 250, y, 200, "out", "11. phap_luat_legacy", ["1.713.396 đoạn", "426.809 văn bản", "2.220.432.333 token"], min_h=100)
+    d.box("o3", 470, y, 200, "out", "11. cpt_segments_phap_luat", ["151.422 segment", "632.049.770 token", "legacy chưa xuất (K-33)"], min_h=100)
+    vlink("s10", "o1", 130); vlink("s10", "o2", 350); vlink("s10", "o3", 570)
+    d.box("hfo", RX, y, RW, "out", "12. Hugging Face: vi-corpus-etl/vi-scientific-corpus",
+          ["data/phap_luat/*.parquet (8 phần) · data/phap_luat_legacy/*.parquet (16 phần) · data/cpt_segments_phap_luat/*.parquet (2 phần). Chỉ dùng MỘT trong hai: phap_luat, hoặc cpt_segments_phap_luat. Repo private."], min_h=100)
+    d.link("o3", "hfo", sa="r", sb="l", fa=0.5, fb=0.5)
+    return d
+
+
 DIAGRAMS = {
     "00": ("00_pipeline", diagram_00), "01": ("01_runner", diagram_01), "02": ("02_ingest", diagram_02),
     "03": ("03_prepare", diagram_03), "04": ("04_language", diagram_04), "05": ("05_quality", diagram_05),
     "06": ("06_dedup", diagram_06), "07": ("07_embed_reduce", diagram_07), "08": ("08_finalize", diagram_08),
-    "22": ("22_vjol_vista", diagram_22), "23": ("23_shard_run", diagram_23),
+    "22": ("22_vjol_vista", diagram_22), "23": ("23_shard_run", diagram_23), "24": ("24_vista_vjol_hf", diagram_24), "25": ("25_vbpl_hf", diagram_25),
 }
 
 
@@ -554,15 +715,20 @@ def main() -> None:
         fn().save(path)
         print("đã ghi", path)
         if args.png:
-            import pymupdf  # PyMuPDF đọc được SVG nhưng chỉ nhận một tên font, nên đổi sang DejaVu Sans khi dựng PNG
+            png = path.with_suffix(".png")
+            try:
+                import cairosvg  # dùng font hệ thống (DejaVu Sans), chữ Việt đúng kiểu sans-serif
 
-            tmp = path.with_suffix(".tmp.svg")
-            tmp.write_text(path.read_text(encoding="utf-8").replace(f'font-family="{FONT}"', 'font-family="DejaVu Sans"'), encoding="utf-8")
-            doc = pymupdf.open(str(tmp))
-            doc[0].get_pixmap(matrix=pymupdf.Matrix(1.5, 1.5)).save(str(path.with_suffix(".png")))
-            tmp.unlink()
-            print("đã ghi", path.with_suffix(".png"))
+                cairosvg.svg2png(url=str(path), write_to=str(png), scale=1.5)
+            except ImportError:
+                import pymupdf  # dự phòng: PyMuPDF không nạp được font hệ thống nên chữ thành font có chân; nên chạy `uv run --with cairosvg ...`
 
+                print("cảnh báo: chưa có cairosvg, PNG dùng font có chân (chạy lại bằng `uv run --with cairosvg python scripts/draw_diagrams.py --png`)")
+                tmp = path.with_suffix(".tmp.svg")
+                tmp.write_text(path.read_text(encoding="utf-8").replace(f'font-family="{FONT}"', 'font-family="DejaVu Sans"'), encoding="utf-8")
+                pymupdf.open(str(tmp))[0].get_pixmap(matrix=pymupdf.Matrix(1.5, 1.5)).save(str(png))
+                tmp.unlink()
+            print("đã ghi", png)
 
 if __name__ == "__main__":
     main()

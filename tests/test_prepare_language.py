@@ -131,6 +131,7 @@ def test_detect_mix_theo_doan_vi_du_d02():
     lang, score, mix = detect_mix(text, FakeLid())
     assert lang == "vi" and mix == {"vi": 0.8, "en": 0.2} and score == pytest.approx(0.784, abs=1e-3)
     assert detect_mix("123 456", FakeLid()) == ("und", 0.0, {})  # F-07: không còn chữ cái
+    assert detect_mix("² ½", FakeLid()) == ("und", 0.0, {})  # V-37: khớp \w nhưng isalpha sai (số mũ, phân số) từng chia cho 0
     assert len(segments_of("\n\n".join(f"đoạn {i}" for i in range(200)), 50)) == 50  # mọi đoạn đều ngắn: vẫn dùng
 
 

@@ -343,7 +343,7 @@ def test_pipeline_ca_kho_chia_phan_gop_dedup_toan_cuc_va_tong_hop(tmp_path):
     out = subprocess.run([sys.executable, str(REPO / "scripts/vista/summarize_runs.py"), "--data-root", str(root)], capture_output=True, text=True, timeout=120, check=False)
     assert "vista_full_s0of2" in out.stdout and "TỔNG" in out.stdout
     bad = run_pipe(root, "--mix", "sea_pile_v2=1", "--shard", "0/2")
-    assert bad.returncode == 2 and "chỉ dùng được khi --mix chỉ có vjol / vista" in bad.stderr
+    assert bad.returncode == 2 and "chỉ dùng được khi --mix chỉ có phap_luat / phap_luat_legacy / vista / vjol" in bad.stderr
     bad = run_pipe(root, "--mix", "sea_pile_v2=1", "--take-all")
     assert bad.returncode == 2 and "chỉ dùng được cho nguồn sách" in bad.stderr
 

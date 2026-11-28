@@ -6,7 +6,7 @@ ETL xây **corpus tiếng Việt cho LLM** từ nhiều nguồn, có truy vết 
 |---|---|---|
 | SEA (3 bộ của AI Singapore) | Văn bản web + hội thoại instruct, phần tiếng Việt | **Tải** xong (Phần A); đọc vào pipeline chung bằng `vi_corpus/sea/reader.py` |
 | stbook.vn | Sách NXB Chính trị quốc gia Sự thật (PDF dạng ảnh) | Đã tải; **OCR** toàn bộ bằng chuỗi VLM đã chạy xong (Phần B) |
-| Giáo trình (Google Drive) | Giáo trình đại học 16 ngành (PDF, pptx, ...), tải bằng rclone | **Trích text** xong (`docs/sources/GIAO_TRINH.md`); OCR thật chưa chạy |
+| Giáo trình (Google Drive) | Giáo trình đại học 16 ngành (PDF, pptx, ...), tải bằng rclone | **Trích text + OCR GPU xong** (49.223 trang, 2026-11-23); pipeline CPU cả kho xong: giữ 53.720 đoạn, 62,15 triệu token Qwen3 (`docs/project/PROGRESS.md` mục 1c; code và GT-xx ở nhánh `giao_trinh_pipeline-tu`) |
 | VJOL | Bài báo khoa học (PDF theo năm + metadata tạp chí), chỉ xử lý | **Trích text + làm sạch** (Phần G); lớp chữ cả kho đã trích, OCR GPU chờ |
 | VISTA | Bài báo khoa học (PDF), chỉ xử lý, dùng chung bộ xử lý với VJOL | Code xong, chạy cả kho (Phần H); OCR GPU chờ |
 | Nguồn đã chọn, chưa có code | `phap_luat`, `anle` (đã tải), `wiki_vi`, `fineweb2_vi`, `finepdfs_edu_vi`, `finepdfs_vi` (đã tải 2026-11-20, thiết kế ở `docs/design/FinePDFs.md`), `luanvan_vnu` | Xem `docs/sources/SOURCES.md` |
@@ -26,7 +26,7 @@ ETL xây **corpus tiếng Việt cho LLM** từ nhiều nguồn, có truy vết 
 | | [`FinePDFs.md`](design/FinePDFs.md), [`VJOL.md`](design/VJOL.md), [`VISTA.md`](design/VISTA.md) | pipeline chi tiết từng nguồn PDF (có sơ đồ Mermaid): FinePDFs (thiết kế, chưa code), VJOL, VISTA (đang chạy) |
 | `sources/` | [`SOURCES.md`](sources/SOURCES.md) | danh mục nguồn đã chọn (owner, license, domain, trạng thái) |
 | | [`SOURCE_CANDIDATES.md`](sources/SOURCE_CANDIDATES.md) | khảo sát nguồn ứng viên + kiểm chất lượng trên mẫu |
-| | [`GIAO_TRINH.md`](sources/GIAO_TRINH.md), [`VISTA.md`](sources/VISTA.md), [`LUAN_AN.md`](sources/LUAN_AN.md) | chiến lược / kế hoạch xử lý từng nguồn |
+| | [`GIAO_TRINH.md`](sources/GIAO_TRINH.md), [`VISTA.md`](sources/VISTA.md), [`LUAN_AN.md`](sources/LUAN_AN.md), [`PHAP_LUAT.md`](sources/PHAP_LUAT.md) | chiến lược / kế hoạch xử lý từng nguồn |
 | | [`PERMISSION_EMAILS.md`](sources/PERMISSION_EMAILS.md) | thư xin phép dữ liệu (bản nháp, chờ duyệt) |
 | | [`VJOL_PIPELINE.html`](sources/VJOL_PIPELINE.html) | trang giải thích pipeline VJOL (mở bằng trình duyệt) |
 | | [`VBPL_CRAWL_REPORT.html`](sources/VBPL_CRAWL_REPORT.html) | báo cáo thí nghiệm chiến lược crawl vbpl.vn: so sánh cách lấy dữ liệu, rate limit, chống crawl, quy mô, thời gian (NS-23; mở bằng trình duyệt) |

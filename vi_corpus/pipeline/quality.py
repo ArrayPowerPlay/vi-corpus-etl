@@ -194,7 +194,7 @@ def score_metrics(m: dict, lang: str | None, profile: SourceProfile, lang_score:
         reasons.append("low_alpha")
     if m["replacement"] > 0.005:
         reasons.append("replacement_chars")
-    if m["rep_trigram"] > 0.5 or m.get("rep_trigram_raw", 0.0) >= RAW_REPEAT_HARD:
+    if m["rep_trigram"] > profile.rep_hard or m.get("rep_trigram_raw", 0.0) >= profile.rep_raw_hard:
         reasons.append("repeated_ngrams")
     if m["dup_line"] > 0.5:
         reasons.append("duplicate_lines")
@@ -218,10 +218,10 @@ def score_metrics(m: dict, lang: str | None, profile: SourceProfile, lang_score:
         reasons.append("odd_words")
 
     soft = [  # (điều kiện, mã, điểm trừ)
-        (m["rep_trigram"] > 0.3, "repetitive", 20),
+        (m["rep_trigram"] > profile.rep_soft, "repetitive", 20),
         (m["dup_line"] > 0.25, "dup_lines_some", 15),
-        (m["digit"] > 0.3, "digit_heavy", 15),
-        (m["symbol"] > 0.35, "symbol_heavy", 15),
+        (m["digit"] > profile.digit_soft, "digit_heavy", 15),
+        (m["symbol"] > profile.symbol_soft, "symbol_heavy", 15),
         (m["upper"] > 0.5, "mostly_upper", 15),
         (not 2.5 <= m["mean_word_len"] <= 10, "odd_word_length", 15),
         (m["replacement"] > 0.0005, "some_replacement_chars", 10),

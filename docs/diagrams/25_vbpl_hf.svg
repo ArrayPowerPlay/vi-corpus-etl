@@ -1,0 +1,147 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1665" width="1200" height="1665" font-family="DejaVu Sans, Arial, sans-serif">
+<title>ETL văn bản pháp luật: từ vbpl.vn và dataset HF tới kho ngữ liệu (bản CPU, NS-46)</title>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#455566"/></marker></defs>
+<rect width="1200" height="1665" fill="#ffffff"/>
+<text x="600.0" y="30" text-anchor="middle" font-size="19" font-weight="700" fill="#1b2733">ETL văn bản pháp luật: từ vbpl.vn và dataset HF tới kho ngữ liệu (bản CPU, NS-46)</text>
+<text x="600.0" y="50" text-anchor="middle" font-size="12" fill="#6a7a8a">vi-corpus-etl · số đo ngày 2026-11-28 · số thứ tự các bước khớp phần giải thích trong README_vbpl.md</text>
+<rect x="30" y="70" width="310" height="100" rx="8" fill="#eef2f7" stroke="#7a8aa0" stroke-width="1.6"/>
+<text x="42" y="92" font-size="14" font-weight="700" fill="#1b2733">vbpl.vn (JSON gateway)</text>
+<text x="42" y="109.5" font-size="12" fill="#1b2733" xml:space="preserve">raw/vbpl/doc/&lt;md5[:2]&gt;/&lt;id&gt;.json.gz</text>
+<text x="42" y="126.0" font-size="12" fill="#1b2733" xml:space="preserve">174.317 văn bản tải xong · 8.788 PDF</text>
+<text x="42" y="142.5" font-size="12" fill="#1b2733" xml:space="preserve">crawl 2026-11-25 (~8 giờ)</text>
+<rect x="360" y="70" width="310" height="106" rx="8" fill="#eef2f7" stroke="#7a8aa0" stroke-width="1.6"/>
+<text x="372" y="92" font-size="14" font-weight="700" fill="#1b2733">Dataset HF (th1nhng0)</text>
+<text x="372" y="109.5" font-size="12" fill="#1b2733" xml:space="preserve">vietnamese-legal-documents, DOI</text>
+<text x="372" y="126.0" font-size="12" fill="#1b2733" xml:space="preserve">10.57967/hf/8598</text>
+<text x="372" y="142.5" font-size="12" fill="#1b2733" xml:space="preserve">content 170.824 văn bản + metadata</text>
+<text x="372" y="159.0" font-size="12" fill="#1b2733" xml:space="preserve">legacy_content 518.235 văn bản</text>
+<rect x="30" y="200" width="640" height="106" rx="8" fill="#e9f5ee" stroke="#3f9b6b" stroke-width="1.6"/>
+<text x="42" y="222" font-size="14" font-weight="700" fill="#1b2733">1. Crawl vbpl.vn + tải dataset HF</text>
+<text x="660" y="220" text-anchor="end" font-family="DejaVu Sans Mono, Menlo, monospace" font-size="11" fill="#455566">rclone / requests</text>
+<text x="42" y="239.5" font-size="12" fill="#1b2733" xml:space="preserve">Chỉ dùng JSON gateway, UA tự khai, không cookie, 8 req/s, dừng khi 403 quá 2%</text>
+<text x="42" y="256.0" font-size="12" fill="#1b2733" xml:space="preserve">(scripts/vbpl/crawl.py). Dataset HF tải bằng scripts/phap_luat/download.py, ghim</text>
+<text x="42" y="272.5" font-size="12" fill="#1b2733" xml:space="preserve">revision, kiểm sha256.</text>
+<text x="42" y="289.0" font-size="12" fill="#1b2733" xml:space="preserve">Raw giữ nguyên byte của gateway; nhật ký mọi lần gọi ở raw/vbpl/manifest.jsonl.</text>
+<polyline points="185.0,170.0 185.0,200.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<polyline points="515.0,176.0 515.0,200.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="700" y="200" width="470" height="73" rx="8" fill="#eef2f7" stroke="#7a8aa0" stroke-width="1.6"/>
+<text x="712" y="222" font-size="14" font-weight="700" fill="#1b2733">Kết quả crawl (2026-11-25)</text>
+<text x="712" y="239.5" font-size="12" fill="#1b2733" xml:space="preserve">ok 174.317 · gone 2 · lỗi 500 dai dẳng 458.</text>
+<text x="712" y="256.0" font-size="12" fill="#1b2733" xml:space="preserve">0 lần 429, 0 lần 403.</text>
+<rect x="30" y="336" width="640" height="90" rx="8" fill="#e9f5ee" stroke="#3f9b6b" stroke-width="1.6"/>
+<text x="42" y="358" font-size="14" font-weight="700" fill="#1b2733">2. Gộp thành phap_luat_merged.parquet (theo ID)</text>
+<text x="42" y="375.5" font-size="12" fill="#1b2733" xml:space="preserve">Site có chữ thì lấy site; site lỗi / đã gỡ thì lấy dataset HF; site ngắn hơn dataset quá</text>
+<text x="42" y="392.0" font-size="12" fill="#1b2733" xml:space="preserve">20% thì giữ bản dài và gắn cờ; cả hai rỗng thì chờ OCR PDF.</text>
+<text x="42" y="408.5" font-size="12" fill="#1b2733" xml:space="preserve">Cột source_used = site / hf / pdf_ocr / none, kèm sha256 hai bên để truy lineage.</text>
+<polyline points="350.0,306.0 350.0,336.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="700" y="336" width="470" height="90" rx="8" fill="#eef2f7" stroke="#7a8aa0" stroke-width="1.6"/>
+<text x="712" y="358" font-size="14" font-weight="700" fill="#1b2733">Bảng gộp</text>
+<text x="712" y="375.5" font-size="12" fill="#1b2733" xml:space="preserve">site 160.553 · hf 1.146 · pdf_ocr 9.457 · none 4.382.</text>
+<text x="712" y="392.0" font-size="12" fill="#1b2733" xml:space="preserve">pdf_ocr / none chưa có chữ: chưa đưa vào pipeline (OCR hoãn,</text>
+<text x="712" y="408.5" font-size="12" fill="#1b2733" xml:space="preserve">NS-41).</text>
+<rect x="30" y="455" width="640" height="106" rx="8" fill="#e9f5ee" stroke="#3f9b6b" stroke-width="1.6"/>
+<text x="42" y="477" font-size="14" font-weight="700" fill="#1b2733">3. Dựng bản ghi (CPU, lúc ingest)</text>
+<text x="42" y="494.5" font-size="12" fill="#1b2733" xml:space="preserve">HTML đổi sang chữ giữ đoạn: bảng một hàng một dòng, dòng trống chỉ trước Chương / Mục /</text>
+<text x="42" y="511.0" font-size="12" fill="#1b2733" xml:space="preserve">Phần / Điều / Phụ lục và quanh bảng. Legacy là chữ thuần, bỏ ô trống và hàng phân cách</text>
+<text x="42" y="527.5" font-size="12" fill="#1b2733" xml:space="preserve">bảng.</text>
+<text x="42" y="544.0" font-size="12" fill="#1b2733" xml:space="preserve">Đọc theo lô nên RAM không tăng theo cỡ bảng.</text>
+<polyline points="350.0,425.5 350.0,455.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="30" y="591" width="640" height="106" rx="8" fill="#e9f5ee" stroke="#3f9b6b" stroke-width="1.6"/>
+<text x="42" y="613" font-size="14" font-weight="700" fill="#1b2733">4. Nối metadata</text>
+<text x="42" y="630.5" font-size="12" fill="#1b2733" xml:space="preserve">Số hiệu, loại văn bản, cơ quan ban hành, ngày ban hành / có hiệu lực / hết hiệu lực,</text>
+<text x="42" y="647.0" font-size="12" fill="#1b2733" xml:space="preserve">tình trạng hiệu lực, lĩnh vực, phạm vi, ngôn ngữ, lineage_url. Lấy từ metadata của</text>
+<text x="42" y="663.5" font-size="12" fill="#1b2733" xml:space="preserve">dataset HF; ID thiếu thì lấy từ JSON gateway.</text>
+<text x="42" y="680.0" font-size="12" fill="#1b2733" xml:space="preserve">rights_status = open (văn bản quy phạm pháp luật); điều khoản dataset HF chưa xem.</text>
+<polyline points="350.0,561.0 350.0,591.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="700" y="591" width="470" height="90" rx="8" fill="#eef2f7" stroke="#7a8aa0" stroke-width="1.6"/>
+<text x="712" y="613" font-size="14" font-weight="700" fill="#1b2733">Vào pipeline (số đo 2026-11-28)</text>
+<text x="712" y="630.5" font-size="12" fill="#1b2733" xml:space="preserve">phap_luat: 161.699 văn bản có chữ.</text>
+<text x="712" y="647.0" font-size="12" fill="#1b2733" xml:space="preserve">phap_luat_legacy: 518.235 văn bản (ID không cùng hệ với bản</text>
+<text x="712" y="663.5" font-size="12" fill="#1b2733" xml:space="preserve">hiện hành, NS-38).</text>
+<rect x="30" y="727" width="640" height="90" rx="8" fill="#e9f5ee" stroke="#3f9b6b" stroke-width="1.6"/>
+<text x="42" y="749" font-size="14" font-weight="700" fill="#1b2733">5. prepare: chuẩn hoá, xoá dòng lặp, cắt đoạn</text>
+<text x="42" y="766.5" font-size="12" fill="#1b2733" xml:space="preserve">Unicode NFC, bỏ ký tự vô hình. Không xoá dòng lặp giữa các văn bản (điều luật khuôn mẫu</text>
+<text x="42" y="783.0" font-size="12" fill="#1b2733" xml:space="preserve">là nội dung), giữ ô bảng. Cắt theo token Qwen3 (mục tiêu 1.024, tối đa 2.048) ở ranh</text>
+<text x="42" y="799.5" font-size="12" fill="#1b2733" xml:space="preserve">giới Điều nếu có.</text>
+<polyline points="350.0,697.0 350.0,727.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="700" y="727" width="470" height="90" rx="8" fill="#eef2f7" stroke="#7a8aa0" stroke-width="1.6"/>
+<text x="712" y="749" font-size="14" font-weight="700" fill="#1b2733">Chạy cả kho theo phần (V-37)</text>
+<text x="712" y="766.5" font-size="12" fill="#1b2733" xml:space="preserve">run_pipeline.py --take-all --shard I/64: chia theo sha256(id),</text>
+<text x="712" y="783.0" font-size="12" fill="#1b2733" xml:space="preserve">64 phần chạy song song trên CPU, không GPU.</text>
+<text x="712" y="799.5" font-size="12" fill="#1b2733" xml:space="preserve">RAM đỉnh 2,8 GB (phap_luat) và 4,8 GB (legacy) mỗi phần.</text>
+<rect x="30" y="846" width="640" height="73" rx="8" fill="#e9f5ee" stroke="#3f9b6b" stroke-width="1.6"/>
+<text x="42" y="868" font-size="14" font-weight="700" fill="#1b2733">6. language: nhận diện ngôn ngữ</text>
+<text x="660" y="866" text-anchor="end" font-family="DejaVu Sans Mono, Menlo, monospace" font-size="11" fill="#455566">fastText</text>
+<text x="42" y="885.5" font-size="12" fill="#1b2733" xml:space="preserve">fastText lid.176 theo đoạn. Chỉ giữ tiếng Việt: bản dịch tiếng Anh vbpqta_* và đoạn</text>
+<text x="42" y="902.0" font-size="12" fill="#1b2733" xml:space="preserve">ngoài tiếng Việt bị loại (lang_not_allowed).</text>
+<polyline points="350.0,816.5 350.0,846.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="30" y="949" width="640" height="106" rx="8" fill="#e9f5ee" stroke="#3f9b6b" stroke-width="1.6"/>
+<text x="42" y="971" font-size="14" font-weight="700" fill="#1b2733">7. quality: điểm, band, reason code (ngưỡng NS-44)</text>
+<text x="42" y="988.5" font-size="12" fill="#1b2733" xml:space="preserve">Hồ sơ riêng cho pháp luật, chỉnh qua 4 vòng đọc tay: min_alpha 0,35 · rep_soft 0,5 ·</text>
+<text x="42" y="1005.0" font-size="12" fill="#1b2733" xml:space="preserve">rep_hard 0,9 · rep_raw_hard 0,9 · digit_soft 0,45 (văn xuôi pháp luật lặp khuôn và bảng</text>
+<text x="42" y="1021.5" font-size="12" fill="#1b2733" xml:space="preserve">số liệu là nội dung thật).</text>
+<text x="42" y="1038.0" font-size="12" fill="#1b2733" xml:space="preserve">Band A từ 85 · B từ 70 · C từ 55 · D còn lại (bị loại).</text>
+<polyline points="350.0,919.0 350.0,949.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="700" y="949" width="470" height="106" rx="8" fill="#fdecea" stroke="#c94a3f" stroke-width="1.6"/>
+<text x="712" y="971" font-size="14" font-weight="700" fill="#1b2733">Bị loại ở bước này</text>
+<text x="712" y="988.5" font-size="12" fill="#1b2733" xml:space="preserve">phap_luat: 28.466 đoạn band D (4,8%).</text>
+<text x="712" y="1005.0" font-size="12" fill="#1b2733" xml:space="preserve">legacy: 63.097 đoạn band D (2,9%).</text>
+<text x="712" y="1021.5" font-size="12" fill="#1b2733" xml:space="preserve">Lý do chính: repetitive, lang_not_allowed, low_alpha,</text>
+<text x="712" y="1038.0" font-size="12" fill="#1b2733" xml:space="preserve">digit_heavy.</text>
+<rect x="30" y="1085" width="640" height="122" rx="8" fill="#e9f5ee" stroke="#3f9b6b" stroke-width="1.6"/>
+<text x="42" y="1107" font-size="14" font-weight="700" fill="#1b2733">8. dedup vòng 1 theo định danh (NS-45)</text>
+<text x="42" y="1124.5" font-size="12" fill="#1b2733" xml:space="preserve">Exact (sha256) → fuzzy MinHash → bao hàm → đoạn y hệt, trong từng phần. Ngưỡng Jaccard</text>
+<text x="42" y="1141.0" font-size="12" fill="#1b2733" xml:space="preserve">theo quan hệ định danh (số hiệu + năm + ngày): 0,70 nếu cùng cả ba, 0,85 nếu cùng số</text>
+<text x="42" y="1157.5" font-size="12" fill="#1b2733" xml:space="preserve">hiệu + năm, 0,99 nếu khác; bao hàm 0,5 khi cùng cả ba.</text>
+<text x="42" y="1174.0" font-size="12" fill="#1b2733" xml:space="preserve">Lý do: văn bản khác nhau cùng khuôn (Lệnh công bố Luật X) có Jaccard 0,8–0,98 mà không</text>
+<text x="42" y="1190.5" font-size="12" fill="#1b2733" xml:space="preserve">phải bản trùng.</text>
+<polyline points="350.0,1055.0 350.0,1085.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="30" y="1237" width="640" height="90" rx="8" fill="#e9f5ee" stroke="#3f9b6b" stroke-width="1.6"/>
+<text x="42" y="1259" font-size="14" font-weight="700" fill="#1b2733">9. dedup vòng 2 toàn cục</text>
+<text x="42" y="1276.5" font-size="12" fill="#1b2733" xml:space="preserve">scripts/dedup_global.py gộp kho dấu vân tay của mọi phần và mọi nguồn → verdict.parquet.</text>
+<text x="42" y="1293.0" font-size="12" fill="#1b2733" xml:space="preserve">Bắt trùng giữa các phần và giữa site với legacy; ưu tiên giữ bản site (hạng 3) hơn</text>
+<text x="42" y="1309.5" font-size="12" fill="#1b2733" xml:space="preserve">legacy (hạng 4).</text>
+<polyline points="350.0,1207.5 350.0,1237.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="700" y="1237" width="470" height="106" rx="8" fill="#eef2f7" stroke="#7a8aa0" stroke-width="1.6"/>
+<text x="712" y="1259" font-size="14" font-weight="700" fill="#1b2733">Phễu dedup (2026-11-28)</text>
+<text x="712" y="1276.5" font-size="12" fill="#1b2733" xml:space="preserve">phap_luat: vòng 1 loại 2.339 đoạn, vòng 2 loại thêm 10.910 đoạn</text>
+<text x="712" y="1293.0" font-size="12" fill="#1b2733" xml:space="preserve">(2.851 văn bản).</text>
+<text x="712" y="1309.5" font-size="12" fill="#1b2733" xml:space="preserve">legacy: vòng 1 loại 3.075 đoạn, vòng 2 loại thêm 379.577 đoạn</text>
+<text x="712" y="1326.0" font-size="12" fill="#1b2733" xml:space="preserve">(90.691 văn bản).</text>
+<rect x="30" y="1356" width="640" height="90" rx="8" fill="#e9f5ee" stroke="#3f9b6b" stroke-width="1.6"/>
+<text x="42" y="1378" font-size="14" font-weight="700" fill="#1b2733">10. finalize: áp verdict, xuất kết quả</text>
+<text x="42" y="1395.5" font-size="12" fill="#1b2733" xml:space="preserve">Chạy lại từng phần với --global-verdict. clean.parquet (chỉ đoạn giữ) · cpt_segments</text>
+<text x="42" y="1412.0" font-size="12" fill="#1b2733" xml:space="preserve">(nối các đoạn liền nhau của cùng văn bản) · split_bucket = băm(dedup_family_id) % 100 ·</text>
+<text x="42" y="1428.5" font-size="12" fill="#1b2733" xml:space="preserve">audit · report.html.</text>
+<polyline points="350.0,1326.5 350.0,1356.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="30" y="1479" width="200" height="100" rx="8" fill="#e3eefb" stroke="#2a78d6" stroke-width="1.6"/>
+<text x="42" y="1501" font-size="14" font-weight="700" fill="#1b2733">11. phap_luat</text>
+<text x="42" y="1518.5" font-size="12" fill="#1b2733" xml:space="preserve">555.055 đoạn</text>
+<text x="42" y="1535.0" font-size="12" fill="#1b2733" xml:space="preserve">148.543 văn bản</text>
+<text x="42" y="1551.5" font-size="12" fill="#1b2733" xml:space="preserve">632.049.770 token</text>
+<rect x="250" y="1479" width="200" height="100" rx="8" fill="#e3eefb" stroke="#2a78d6" stroke-width="1.6"/>
+<text x="262" y="1501" font-size="14" font-weight="700" fill="#1b2733">11. phap_luat_legacy</text>
+<text x="262" y="1518.5" font-size="12" fill="#1b2733" xml:space="preserve">1.713.396 đoạn</text>
+<text x="262" y="1535.0" font-size="12" fill="#1b2733" xml:space="preserve">426.809 văn bản</text>
+<text x="262" y="1551.5" font-size="12" fill="#1b2733" xml:space="preserve">2.220.432.333 token</text>
+<rect x="470" y="1479" width="200" height="100" rx="8" fill="#e3eefb" stroke="#2a78d6" stroke-width="1.6"/>
+<text x="482" y="1501" font-size="14" font-weight="700" fill="#1b2733">11. cpt_segments_phap_luat</text>
+<text x="482" y="1518.5" font-size="12" fill="#1b2733" xml:space="preserve">151.422 segment</text>
+<text x="482" y="1535.0" font-size="12" fill="#1b2733" xml:space="preserve">632.049.770 token</text>
+<text x="482" y="1551.5" font-size="12" fill="#1b2733" xml:space="preserve">legacy chưa xuất (K-33)</text>
+<polyline points="130.0,1445.5 130.0,1479.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<polyline points="350.0,1445.5 350.0,1479.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<polyline points="570.0,1445.5 570.0,1479.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="700" y="1479" width="470" height="122" rx="8" fill="#e3eefb" stroke="#2a78d6" stroke-width="1.6"/>
+<text x="712" y="1501" font-size="14" font-weight="700" fill="#1b2733">12. Hugging Face: vi-corpus-etl/vi-scientific-corpus</text>
+<text x="712" y="1518.5" font-size="12" fill="#1b2733" xml:space="preserve">data/phap_luat/*.parquet (8 phần) ·</text>
+<text x="712" y="1535.0" font-size="12" fill="#1b2733" xml:space="preserve">data/phap_luat_legacy/*.parquet (16 phần) ·</text>
+<text x="712" y="1551.5" font-size="12" fill="#1b2733" xml:space="preserve">data/cpt_segments_phap_luat/*.parquet (2 phần). Chỉ dùng MỘT</text>
+<text x="712" y="1568.0" font-size="12" fill="#1b2733" xml:space="preserve">trong hai: phap_luat, hoặc cpt_segments_phap_luat. Repo</text>
+<text x="712" y="1584.5" font-size="12" fill="#1b2733" xml:space="preserve">private.</text>
+<polyline points="670.0,1529.0 700.0,1540.2" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="30" y="1629" width="18" height="14" rx="3" fill="#eef2f7" stroke="#7a8aa0"/><text x="54" y="1640" font-size="11.5" fill="#455566">đầu vào / dữ liệu</text>
+<rect x="187" y="1629" width="18" height="14" rx="3" fill="#e9f5ee" stroke="#3f9b6b"/><text x="211" y="1640" font-size="11.5" fill="#455566">bước xử lý (CPU)</text>
+<rect x="337" y="1629" width="18" height="14" rx="3" fill="#fdecea" stroke="#c94a3f"/><text x="361" y="1640" font-size="11.5" fill="#455566">loại / dừng</text>
+<rect x="456" y="1629" width="18" height="14" rx="3" fill="#e3eefb" stroke="#2a78d6"/><text x="480" y="1640" font-size="11.5" fill="#455566">đầu ra</text>
+</svg>

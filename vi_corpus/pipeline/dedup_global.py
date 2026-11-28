@@ -66,7 +66,8 @@ def read_index(index_dir: Path, with_dropped: bool = False) -> list[dict]:
 
 
 def global_verdict(items: list[dict], threshold: float, priority_of: Callable[[str], int] | None = None,
-                   rights_gate: str = "tag") -> tuple[list[dict], dict]:
+                   rights_gate: str = "tag",
+                   ident_thresholds: tuple[float, float, float] | None = None) -> tuple[list[dict], dict]:
     """
     Tính verdict toàn cục từ các dòng kho dấu vân tay.
 
@@ -75,6 +76,7 @@ def global_verdict(items: list[dict], threshold: float, priority_of: Callable[[s
         threshold:   Ngưỡng Jaccard MinHash.
         priority_of: Hàm source_key -> mức ưu tiên (nhỏ = giữ trước); None thì dùng số đã ghi trong kho.
         rights_gate: "tag" (chỉ gắn nhãn, R-01) hoặc "enforce" (văn bản quyền chưa rõ không vào dedup, status "rights").
+        ident_thresholds: Ngưỡng theo định danh cho văn bản có cột `ident` ở kho (V-33); None = mọi cặp dùng `threshold`.
 
     Returns:
         (các dòng VERDICT_SCHEMA, thống kê theo nhóm: số văn bản, số bị trùng theo loại, cỡ họ lớn nhất, số bị chặn quyền).
@@ -95,12 +97,12 @@ def global_verdict(items: list[dict], threshold: float, priority_of: Callable[[s
                                 "dedup_family_id": family_id(m["doc_id"]), "family_size": 1})
         blocked_ids = {m["doc_id"] for m in blocked}
         docs = sorted(({"doc_id": m["doc_id"], "source_key": m["source_key"], "sha": m["doc_sha256"],
-                        "sig": sig_from_bytes(m["minhash"]),
+                        "sig": sig_from_bytes(m["minhash"]), "ident": m.get("ident"),
                         "priority": priority_of(m["source_key"]) if priority_of else m["priority"],
                         "score": m["quality_score"]}
                        for m in members if m["doc_id"] not in blocked_ids),
                       key=lambda d: (d["priority"], -d["score"], d["doc_id"]))
-        rep, kinds = dedup_docs(docs, threshold)
+        rep, kinds = dedup_docs(docs, threshold, ident_thresholds)
         sizes = np.bincount(np.array(rep, dtype=np.int64), minlength=len(docs)) if docs else np.zeros(0, dtype=np.int64)
         for i, d in enumerate(docs):
             dup = rep[i] != i

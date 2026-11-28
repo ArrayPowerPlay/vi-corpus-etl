@@ -38,6 +38,9 @@ def main() -> int:
     p = argparse.ArgumentParser(description="Dedup vòng 2 giữa mọi nguồn (D-09).")
     p.add_argument("--data-root", type=Path, default=Path(os.getenv("SEA_DATA_ROOT", "data")))
     defaults = RunConfig(mix={})
+    p.add_argument("--ident-thresholds", default=",".join(str(x) for x in defaults.ident_thresholds),
+                   help="Ba ngưỡng Jaccard cho văn bản có cột ident ở kho (V-33, văn bản pháp luật): cùng số hiệu + năm + ngày, cùng số hiệu + năm lệch ngày, khác "
+                        "(mặc định %(default)s); cặp có văn bản không có ident dùng --threshold.")
     p.add_argument("--threshold", type=float, default=defaults.fuzzy_threshold,
                    help="Ngưỡng Jaccard MinHash (mặc định = RunConfig.fuzzy_threshold, cấu hình A, R-34).")
     p.add_argument("--priority", default="",
@@ -59,7 +62,8 @@ def main() -> int:
     if not any(it.get("alive", True) for it in items):
         logger.error("Kho dấu vân tay rỗng: %s (chạy scripts/run_pipeline.py trước)", index_dir)
         return 1
-    verdict, stats = global_verdict(items, args.threshold, defaults.priority, args.rights_gate)
+    verdict, stats = global_verdict(items, args.threshold, defaults.priority, args.rights_gate,
+                                    tuple(float(x) for x in args.ident_thresholds.split(",")))
     out = args.out or args.data_root / "processed" / "dedup_global" / "verdict.parquet"
     write_verdict(out, verdict)
     write_json_atomic(out.with_name("verdict_stats.json"), {"threshold": args.threshold, "rights_gate": args.rights_gate,

@@ -29,6 +29,8 @@ sống, cùng bia mộ cho văn bản bị loại (index_rows, write_index); vò
 """
 
 import hashlib
+import json
+import re
 import zlib
 from collections.abc import Iterable
 from datetime import datetime, timezone
@@ -54,6 +56,9 @@ _rng = np.random.default_rng(12345)  # hằng số cố định: chữ ký MinHa
 _A = (_rng.integers(1, 1 << 31, NUM_PERM, dtype=np.uint64) * 2 + 1).astype(np.uint64)
 _B = _rng.integers(0, 1 << 32, NUM_PERM, dtype=np.uint64)
 
+IDENT_GROUP_MAX = 60  # nhóm cùng (số hiệu, năm) lớn hơn mức này (số hiệu chung như "01/QĐ-UBND"): không ghép cặp trực tiếp, chỉ dựa vào LSH
+_DATE = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{4})|(\d{4})-(\d{2})-(\d{2})")
+
 INDEX_SCHEMA = pa.schema([
     ("doc_id", pa.string()),  # doc_id văn bản (parent_doc_id nếu là sách đã cắt đoạn)
     ("source_key", pa.string()),
@@ -65,6 +70,7 @@ INDEX_SCHEMA = pa.schema([
     ("n_chunks", pa.int64()),
     ("token_count", pa.int64()),
     ("rights_status", pa.string()),  # để vòng 2 bật được rights gate "enforce" (R-01)
+    ("ident", pa.string()),  # định danh pháp luật "số|năm|ngày" (doc_ident); "" = chưa rõ; null = nguồn không dedup theo ident (V-33)
     ("alive", pa.bool_()),  # False = văn bản đã bị loại ở lần chạy này (bia mộ: che dòng cũ của lần chạy trước)
     ("run", pa.string()),  # tên lần chạy ghi ra dòng này
     ("written_at", pa.string()),  # thời điểm ghi (UTC, ISO 8601): vòng 2 lấy dòng mới nhất của mỗi văn bản
@@ -89,6 +95,69 @@ def minhash(text: str) -> np.ndarray | None:
         block = x[start:start + SHINGLE_BLOCK]
         sig = np.minimum(sig, ((_A[:, None] * block[None, :] + _B[:, None]) & _MASK).min(axis=1))
     return sig
+
+
+def doc_ident(meta: dict) -> str:
+    """
+    Định danh của một văn bản pháp luật, dạng "số|năm|ngày" (V-33), từ meta của adapter `phap_luat` (so_hieu, ngay_ban_hanh dd/mm/yyyy)
+    hoặc `phap_luat_legacy` (document_number, issuance_date).
+
+    "số" là nhóm chữ số ĐẦU TIÊN của số hiệu (bỏ số 0 đầu), nên "63/2016/QD-UBND", "63/2016/QĐ-UBND," đều là "63": cùng một văn bản đăng
+    nhiều lần thường chỉ khác cách viết phần chữ. "ngày" dạng yyyy-mm-dd. Thiếu số hiệu hoặc năm thì trả "" (chưa rõ).
+    """
+    number = re.search(r"\d+", str(meta.get("so_hieu") or meta.get("document_number") or ""))
+    m = _DATE.search(str(meta.get("ngay_ban_hanh") or meta.get("issuance_date") or ""))
+    if not number or not m:
+        return ""
+    year, date = (m.group(3), f"{m.group(3)}-{int(m.group(2)):02d}-{int(m.group(1)):02d}") if m.group(3) else \
+        (m.group(4), f"{m.group(4)}-{m.group(5)}-{m.group(6)}")
+    return f"{int(number.group(0))}|{year}|{date}"
+
+
+def ident_threshold(a: str | None, b: str | None, base: float, ident_thresholds: tuple[float, float, float]) -> float:
+    """
+    Ngưỡng Jaccard gộp mờ của hai văn bản theo định danh (doc_ident).
+
+    Một trong hai None (nguồn không dedup theo ident): `base`. Cả hai có ident: cùng số + năm + ngày -> ident_thresholds[0]; cùng số + năm
+    nhưng lệch ngày (hoặc thiếu ngày) -> [1]; còn lại (kể cả ident chưa rõ "") -> [2].
+    """
+    if a is None or b is None:
+        return base
+    pa_, pb_ = a.split("|"), b.split("|")
+    if len(pa_) == 3 and len(pb_) == 3 and pa_[:2] == pb_[:2]:
+        return ident_thresholds[0] if pa_[2] == pb_[2] else ident_thresholds[1]
+    return ident_thresholds[2]
+
+
+def same_ident_day(a: str | None, b: str | None) -> bool:
+    """Hai ident (doc_ident) cùng số hiệu + năm + ngày ban hành (đều có đủ ba phần)."""
+    return bool(a) and a == b and a.count("|") == 2 and not a.endswith("|")
+
+
+def ident_pairs(sigs: np.ndarray, idents: list[str | None], base: float, ident_thresholds: tuple[float, float, float]) -> np.ndarray:
+    """
+    Các cặp (i < j) gần trùng khi có văn bản dedup theo định danh: ứng viên từ LSH ở ngưỡng thấp nhất cộng cặp ghép trực tiếp trong nhóm cùng
+    (số, năm) (để không phụ thuộc xác suất va chạm LSH ở Jaccard 0,7-0,8), rồi lọc theo `ident_threshold` của từng cặp.
+
+    Returns:
+        Mảng (k, 2) int64 đã sắp xếp, cùng dạng `lsh_pairs`.
+    """
+    cand = [lsh_pairs(sigs, min(base, *ident_thresholds))]
+    groups: dict[str, list[int]] = {}
+    for i, ident in enumerate(idents):
+        if ident:
+            groups.setdefault("|".join(ident.split("|")[:2]), []).append(i)
+    for members in groups.values():
+        if 2 <= len(members) <= IDENT_GROUP_MAX:
+            ii, jj = np.triu_indices(len(members), k=1)
+            arr = np.array(members, dtype=np.int64)
+            cand.append(np.stack([arr[ii], arr[jj]], axis=1))
+    pairs = np.unique(np.concatenate(cand).astype(np.int64), axis=0)
+    if not len(pairs):
+        return pairs
+    sim = (sigs[pairs[:, 0]] == sigs[pairs[:, 1]]).mean(axis=1)
+    need = np.array([ident_threshold(idents[a], idents[b], base, ident_thresholds) for a, b in pairs])
+    return pairs[sim >= need]
 
 
 def minhash_bytes(text: str) -> bytes | None:
@@ -190,7 +259,9 @@ def group_docs(alive: list[dict], cfg: RunConfig) -> dict[str, list[dict]]:
             raw = row.get("doc_minhash") if row.get("doc_sha256") else minhash_bytes(row["text"] or "")
             d = docs[(group, doc_key(row))] = {"doc_id": doc_key(row), "source_key": row["source_key"], "group": group,
                                                 "sha": sha, "sig": sig_from_bytes(raw),
-                                                "priority": cfg.priority(row["source_key"]), "rows": []}
+                                                "priority": cfg.priority(row["source_key"]), "rows": [],
+                                                "ident": (doc_ident(json.loads(row.get("meta") or "{}"))
+                                                          if cfg.profile(row["source_key"]).dedup_ident else None)}
         d["rows"].append(row)
     out: dict[str, list[dict]] = {}
     for d in docs.values():
@@ -201,9 +272,13 @@ def group_docs(alive: list[dict], cfg: RunConfig) -> dict[str, list[dict]]:
     return out
 
 
-def dedup_docs(docs: list[dict], threshold: float) -> tuple[list[int], dict[int, str]]:
+def dedup_docs(docs: list[dict], threshold: float,
+               ident_thresholds: tuple[float, float, float] | None = None) -> tuple[list[int], dict[int, str]]:
     """
     Gộp các văn bản (đã sắp xếp, xem group_docs) thành họ trùng.
+
+    Nếu `ident_thresholds` được đặt và có văn bản mang `ident` (không None), ngưỡng fuzzy của từng cặp theo `ident_threshold` (V-33); không thì
+    mọi cặp dùng `threshold` như cũ.
 
     Returns:
         (rep: chỉ số văn bản đại diện của từng văn bản, kinds: {chỉ số văn bản bị trùng: "exact" | "fuzzy"}).
@@ -220,7 +295,10 @@ def dedup_docs(docs: list[dict], threshold: float) -> tuple[list[int], dict[int,
     with_sig = [i for i, d in enumerate(docs) if d["sig"] is not None]
     if len(with_sig) > 1:
         mat = np.stack([docs[i]["sig"] for i in with_sig])
-        for a, b in lsh_pairs(mat, threshold):
+        idents = [docs[i].get("ident") for i in with_sig]
+        pairs = (ident_pairs(mat, idents, threshold, ident_thresholds)
+                 if ident_thresholds is not None and any(x is not None for x in idents) else lsh_pairs(mat, threshold))
+        for a, b in pairs:
             i, j = with_sig[a], with_sig[b]
             uf.union(i, j)
             kinds.setdefault(j, "fuzzy")
@@ -269,10 +347,11 @@ def find_contained(docs: list[dict], alive: list[int], cfg: RunConfig) -> dict[i
             for j in docs_h:
                 if rank[j] < rank[i]:  # chỉ văn bản lớn hơn (hoặc bằng cỡ nhưng đứng trước) mới được chứa i
                     overlap[j] = overlap.get(j, 0) + 1
-        if overlap:
-            j, n = max(overlap.items(), key=lambda kv: (kv[1], -rank[kv[0]]))
-            if n >= cfg.contained_frac * len(paras[i]):
+        for j, n in sorted(overlap.items(), key=lambda kv: (-kv[1], rank[kv[0]])):  # văn bản chứa nhiều đoạn nhất trước
+            frac = cfg.ident_contained_frac if same_ident_day(docs[i].get("ident"), docs[j].get("ident")) else cfg.contained_frac
+            if n >= frac * len(paras[i]):
                 out[i] = j
+                break
     return out
 
 
@@ -299,7 +378,7 @@ def dedup_rows(rows: list[dict], cfg: RunConfig) -> tuple[list[dict], dict]:
     alive = [r for r in rows if r["status"] == "kept"]
     groups: dict[str, dict] = {}
     for group, docs in group_docs(alive, cfg).items():
-        rep, kinds = dedup_docs(docs, cfg.fuzzy_threshold)
+        rep, kinds = dedup_docs(docs, cfg.fuzzy_threshold, cfg.ident_thresholds)
         g = groups[group] = {"docs": len(docs), "exact": 0, "fuzzy": 0, "contained": 0, "chunk_exact": 0}
         for i, d in enumerate(docs):
             fam = family_id(docs[rep[i]]["doc_id"])
@@ -367,7 +446,7 @@ def index_rows(rows: list[dict], cfg: RunConfig, run_name: str) -> list[dict]:
                         "doc_sha256": d["sha"], "minhash": None if d["sig"] is None else d["sig"].astype(np.uint32).tobytes(),
                         "quality_score": round(d["score"], 2), "priority": d["priority"], "n_chunks": len(d["rows"]),
                         "token_count": sum(r["token_count"] or 0 for r in d["rows"]),
-                        "rights_status": d["rows"][0].get("rights_status"), "alive": True, "run": run_name})
+                        "rights_status": d["rows"][0].get("rights_status"), "ident": d.get("ident"), "alive": True, "run": run_name})
     for row in rows:
         key = (cfg.profile(row["source_key"]).dedup_group, doc_key(row))
         if key in alive_ids:

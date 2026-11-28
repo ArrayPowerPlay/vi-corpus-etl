@@ -268,6 +268,8 @@ def detect_mix(text: str, lid, max_segments: int = 50) -> tuple[str, float, dict
         total += n
         weight[label] = weight.get(label, 0) + n
         conf[label] = conf.get(label, 0) + n * p
+    if total == 0:  # mọi đoạn khớp _WORD nhưng không có chữ cái (vd bảng toàn số): coi như không xác định (V-37)
+        return UNDETERMINED, 0.0, {}
     lang = max(weight, key=lambda k: (weight[k], k))
     mix = {k: round(v / total, 4) for k, v in sorted(weight.items(), key=lambda kv: -kv[1])}
     return lang, round(conf[lang] / total, 4), mix
