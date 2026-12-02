@@ -69,6 +69,11 @@ SOURCES: dict[str, SourceSpec] = {
         # phap_luat_legacy: legacy_content của dataset HF (NS-38: lấy hết, dedup lọc sau); chữ thuần, ID không cùng hệ với phap_luat.
         SourceSpec("phap_luat_legacy", "phap_luat_legacy", "raw/phap_luat_legacy/legacy", "Thịnh Ngô (dataset HF, DOI 10.57967/hf/8598; legacy_content)",
                    "văn bản quy phạm pháp luật (NS-01); điều khoản của dataset chưa xem", "pháp luật", text_col="content", rights_status="open"),
+        # tulieuvankien: raw/tulieuvankien/{list,html,files}/ + index.jsonl + manifest.jsonl, crawl bằng scripts/tulieuvankien/crawl.py
+        # (NS-50: bỏ qua Disallow PDF/doc của robots.txt). Chưa có adapter ingest (TL-20), nên chỉ để run_all/--status thấy nguồn.
+        SourceSpec("tulieuvankien", "tulieuvankien", "raw/tulieuvankien", "chưa xác định (cổng tulieuvankien.dangcongsan.vn)",
+                   "chưa rõ (NS-50: tải bỏ qua robots.txt; văn bản Đảng, văn bản pháp luật, sách, tin bài)", "văn kiện Đảng, pháp luật, chính trị",
+                   text_col=""),
     )
 }
 

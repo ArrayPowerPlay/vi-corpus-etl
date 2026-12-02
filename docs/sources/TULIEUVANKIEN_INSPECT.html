@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Báo cáo nguồn tulieuvankien.dangcongsan.vn</title>
+<style>
+/* Báo cáo thí nghiệm crawl vbpl.vn (2026-11-20). Số liệu lấy từ experiments/vbpl/out/*.json. */
+:root{
+  color-scheme: light;
+  --bg:#f9f9f7; --surface:#fcfcfb; --ink:#0b0b0b; --ink2:#52514e; --muted:#898781;
+  --line:#e1e0d9; --axis:#c3c2b7; --ring:rgba(11,11,11,.10);
+  --s1:#2a78d6; --s2:#eb6834;
+  --good:#006300; --warn-bg:#fff4d6; --warn-ink:#6b4a00; --bad-bg:#fde8e8; --bad-ink:#8a1f1f; --ok-bg:#e6f4e6; --note-bg:#eef3fb;
+  --code-bg:#f0efec;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --bg:#0d0d0d; --surface:#1a1a19; --ink:#f0efec; --ink2:#c3c2b7; --muted:#898781;
+    --line:#2c2c2a; --axis:#383835; --ring:rgba(255,255,255,.10);
+    --s1:#3987e5; --s2:#d95926;
+    --good:#0ca30c; --warn-bg:#3a2f10; --warn-ink:#f1cf7a; --bad-bg:#3d1a1a; --bad-ink:#f0a3a3; --ok-bg:#15301a; --note-bg:#17212e;
+    --code-bg:#252523;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --bg:#0d0d0d; --surface:#1a1a19; --ink:#f0efec; --ink2:#c3c2b7; --muted:#898781;
+  --line:#2c2c2a; --axis:#383835; --ring:rgba(255,255,255,.10);
+  --s1:#3987e5; --s2:#d95926;
+  --good:#0ca30c; --warn-bg:#3a2f10; --warn-ink:#f1cf7a; --bad-bg:#3d1a1a; --bad-ink:#f0a3a3; --ok-bg:#15301a; --note-bg:#17212e;
+  --code-bg:#252523;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:32px 20px 80px}
+h1{font-size:28px;line-height:1.25;margin:0 0 6px}
+h2{font-size:21px;margin:44px 0 10px;padding-top:6px;border-top:1px solid var(--line)}
+h3{font-size:16px;margin:24px 0 6px}
+p{margin:8px 0}
+.sub{color:var(--ink2);margin:0 0 22px}
+a{color:var(--s1)}
+code,pre{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px}
+code{background:var(--code-bg);padding:1px 5px;border-radius:4px}
+pre{background:var(--code-bg);padding:12px 14px;border-radius:8px;overflow-x:auto;line-height:1.5}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:18px 0}
+.kpi{background:var(--surface);border:1px solid var(--ring);border-radius:10px;padding:12px 14px}
+.kpi b{display:block;font-size:24px;line-height:1.2}
+.kpi span{color:var(--ink2);font-size:12.5px}
+.verdict{background:var(--surface);border:1px solid var(--ring);border-left:4px solid var(--s1);border-radius:8px;padding:6px 16px 10px;margin:14px 0}
+.verdict li{margin:5px 0}
+.note,.warn,.bad,.ok{border-radius:8px;padding:10px 14px;margin:14px 0}
+.note{background:var(--note-bg)} .warn{background:var(--warn-bg);color:var(--warn-ink)}
+.bad{background:var(--bad-bg);color:var(--bad-ink)} .ok{background:var(--ok-bg)}
+.tw{overflow-x:auto;margin:10px 0;border:1px solid var(--ring);border-radius:8px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{padding:7px 10px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+th{font-weight:600;color:var(--ink2);white-space:nowrap;background:var(--surface)}
+tr:last-child td{border-bottom:0}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tag{display:inline-block;padding:0 7px;border-radius:9px;font-size:12px;font-weight:600;white-space:nowrap}
+.t-ok{background:var(--ok-bg);color:var(--good)} .t-warn{background:var(--warn-bg);color:var(--warn-ink)} .t-bad{background:var(--bad-bg);color:var(--bad-ink)}
+.fig{background:var(--surface);border:1px solid var(--ring);border-radius:10px;padding:14px 14px 8px;margin:14px 0}
+.fig h4{margin:0 0 2px;font-size:14px} .fig p.cap{margin:0 0 6px;color:var(--ink2);font-size:12.5px}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:var(--ink2);margin:4px 0 2px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+svg{width:100%;height:auto;display:block;overflow:visible}
+svg text{fill:var(--muted);font:11px system-ui,sans-serif}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:12px;padding:5px 9px;border-radius:6px;display:none;max-width:260px;z-index:9;line-height:1.4}
+.small{font-size:12.5px;color:var(--ink2)}
+ol.steps li{margin:6px 0}
+</style>
+</head>
+<body><div class="wrap">
+<h1>Báo cáo nguồn tulieuvankien.dangcongsan.vn</h1>
+<p class="sub">Khảo sát ngày 2026-12-02 · chỉ đọc, ~2–4 req/s · số liệu: <code>enum_all.json</code>, <code>inventory2.json</code>, <code>measure_*.json</code>, mẫu HTML (6 bài × 7 nhóm). Ghi chú gốc: <code>TULIEUVANKIEN_INSPECT.md</code>.</p>
+<div class="kpis">
+<div class="kpi"><b>14.862</b><span>URL duy nhất liệt kê được (widget 15.006 mục, 0 lỗi, 871 s)</span></div>
+<div class="kpi"><b>~10.800</b><span>văn bản (QPPL 8.495 · Đảng 1.357 · CP 604 · chỉ đạo 320)</span></div>
+<div class="kpi"><b>~200k trang</b><span>PDF văn bản (khoảng 150–260k), ~32 GB, ~90% là ảnh scan cần OCR</span></div>
+<div class="kpi"><b>~80–120M</b><span>token sách (184 PDF, ~1,47 GB, font TCVN3)</span></div>
+<div class="kpi"><b>~235M</b><span>token toàn site (khoảng 180–330M): văn bản ~125M + sách ~95M + HTML ~15M</span></div>
+</div>
+<div class="verdict"><b>Kết luận.</b><ul>
+<li><b>Khả thi về kỹ thuật:</b> phân trang AJAX không cần cookie/token, không bị WAF chặn ở tốc độ đã thử. Danh mục toàn site mất ~15 phút, trang chi tiết ~2 giờ (1 luồng).</li>
+<li><b>Vướng mắc chính là robots.txt:</b> <code>Disallow</code> mọi <code>.pdf .doc .docx .xls .xlsx .txt</code>. Toàn bộ thân văn bản và sách nằm trong PDF nên chỉ HTML (tin, tiểu sử, hồ sơ sự kiện) là không bị cấm. <b>Cần chủ dự án quyết định</b> (xin phép bằng email, hoặc chỉ lấy HTML). Không thử bypass: nếu cần PDF thì xin phép, không lách qua viewer pdf.js.</li>
+<li><b>Giá trị bổ sung của QPPL ở mức vừa</b> (8,5k văn bản, khoảng một nửa đã có ở <code>phap_luat</code>/<code>vbpl</code> theo số hiệu; nửa còn lại là công văn và văn bản mới 2024–2025); giá trị cao ở <b>văn bản của Đảng</b> (1,4k) và <b>sách kinh điển</b> (~100M token), vì hai phần này chưa có ở nguồn nào khác.</li>
+</ul></div>
+
+<h2>1. Nội dung và kỹ thuật</h2>
+<ul>
+<li>CMS "VHV" (module <code>Content.Listing</code>). Trang chuyên mục render server-side, danh sách phân trang bằng AJAX: <code>POST /?module=Content.Listing&amp;moduleId=&lt;id&gt;&amp;cmd=redraw&amp;page=&lt;tên&gt;&amp;site=3000006</code>, body = cấu hình module (base64 trong HTML) + <code>pageNo</code>.</li>
+<li><code>itemsPerPage</code> lớn (200–1357) trả thiếu dòng: dùng đúng 30/trang (hoặc 12 ở widget hỗn hợp).</li>
+<li>Không có sitemap (<code>/sitemap.xml</code> rỗng, <code>sitemap_index.xml</code> là soft-404 trả 200, <code>/rss</code> 302→404).</li>
+<li>Hai kiểu URL: mới <code>/&lt;chuyên mục&gt;/&lt;slug&gt;.html</code>, cũ <code>/van-kien-tu-lieu-ve-dang/.../&lt;slug&gt;-&lt;id&gt;</code>.</li>
+</ul>
+
+<h2>2. Lượng dữ liệu</h2>
+<div class="tw"><table>
+<tr><th>Nhóm</th><th class="n">Số mục</th><th>Dạng nội dung</th><th class="n">Token ước tính</th><th>Ghi chú</th></tr>
+<tr><td>Văn bản QPPL</td><td class="n">8.495</td><td>PDF scan (một ít .doc/.docx ~6%)</td><td class="n">~100M (60–150M)</td><td><b>đã đo:</b> 4.310/8.144 (53%) có số hiệu trùng metadata HF phap_luat; năm 2025 chỉ 29%, phần không trùng chủ yếu là công văn; 6% không có tệp</td></tr>
+<tr><td>Văn bản của Đảng</td><td class="n">1.357</td><td>PDF scan</td><td class="n">~4–5M</td><td>2017→2026; 32% không có tệp</td></tr>
+<tr><td>Nghị quyết Chính phủ</td><td class="n">604</td><td>PDF scan</td><td class="n">~2,2M</td><td>4% không có tệp</td></tr>
+<tr><td>Chỉ đạo điều hành</td><td class="n">320</td><td>PDF</td><td class="n">~0,4M</td><td>45% không có tệp</td></tr>
+<tr><td>Sách (Mác, Ăngghen, Lênin, HCM, VK Đảng toàn tập)</td><td class="n">257 mục / 184 PDF</td><td>PDF có text layer, font TCVN3</td><td class="n">~80–120M (điểm ~95M; ~70M nếu trừ trùng Mác/Ăngghen)</td><td>~1,47 GB; đo trên 4 tập (0,30–0,38 token/ký tự)</td></tr>
+<tr><td>Tin/bài HTML (hồ sơ sự kiện, xây dựng Đảng, tin hoạt động…)</td><td class="n">~3.000</td><td>HTML inline</td><td class="n">~15M</td><td>mẫu: 12–16k ký tự ≈ 3,9–5k token/bài</td></tr>
+<tr><td>Tiểu sử Ủy viên TW / lãnh đạo</td><td class="n">~1.340</td><td>HTML ngắn</td><td class="n">&lt;1M</td><td>~1k ký tự/trang, nhiều trang rỗng</td></tr>
+</table></div>
+<p class="small">Token PDF văn bản dùng ~450 token/trang trên mẫu 23 PDF nên sai số lớn. Token HTML đo bằng Qwen3-0.6B trên mẫu 42 trang (6 trang/nhóm; lấy ngẫu nhiên, seed 2). Ba nhóm đo ra 0 ký tự (<code>van-ban-cua-dang</code>, một phần <code>ban-chap-hanh...</code>) là trang văn bản/trang không có thân bài, đúng như dự kiến, không phải lỗi.</p>
+<p><b>Mẫu 100 PDF (phân tầng: QPPL 49, Đảng 20, CP 15, chỉ đạo 15; 99 tải được, 1 lỗi 404).</b> Trang trung bình/PDF: QPPL 22,8 (trung vị 17), Đảng 8,2, CP 17,1, chỉ đạo 5,7. Dung lượng trung bình: 3,6 / 1,1 / 4,2 / 1,4 MB. Chỉ 12/99 PDF có lớp text (QPPL 9, Đảng 3; CP và chỉ đạo 0), còn lại là ảnh scan (Kodak, KONICA, WinSoftMagic, HP Scan). Trên 12 PDF có text layer: ~640–710 token/trang (dày hơn giả định 450 trước đó). Nhân với số mục có tệp ⇒ <b>~200k trang (bootstrap 95%: 150–263k), ~32 GB (20–48 GB), ~125M token (80–185M) cho văn bản</b>. Số trang QPPL thấp hơn nhiều so với ước cũ 600k–1M trang.</p>
+<p><b>Tổng toàn site ≈ 235M token</b> (khoảng 180–330M): văn bản ~125M + sách ~95M + HTML ~15M. Khoảng không chắc chắn lớn vì mẫu QPPL chỉ 49 PDF và số trang lệch phải; token của PDF scan là ngoại suy từ 12 PDF có text, chưa OCR thử.</p>
+
+<h2>3. So sánh chiến lược liệt kê</h2>
+<div class="tw"><table>
+<tr><th>Cách</th><th>Kết quả đo</th><th>Ưu</th><th>Nhược</th></tr>
+<tr><td>(a) Redraw theo từng chuyên mục (30/trang)</td><td>Đảng 1.357 mục = 46 trang, đủ 100%</td><td>đủ và có metadata theo loại</td><td>phải biết 187 chuyên mục (đã kiểm kê)</td></tr>
+<tr><td>(b) Widget "Bài viết hỗn hợp" (module 15)</td><td>14.862 URL / 15.006 mục (144 trùng), 1.251 trang × 0,7 s = 871 s, 0 lỗi</td><td>một vòng phủ gần hết site, rẻ nhất</td><td>thiếu một phần: Đảng 1.175/1.357, QPPL 8.361/8.495; sắp theo lượt xem, thứ tự không ổn định</td></tr>
+<tr><td>(c) Quét id số của URL cũ</td><td>không thử</td><td>—</td><td>chỉ phủ URL kiểu cũ, id thưa</td></tr>
+<tr><td>(d) Tìm kiếm / bộ lọc</td><td>không thử</td><td>—</td><td>không cần khi (a)+(b) đã đủ</td></tr>
+<tr><td>Sitemap / RSS</td><td>không có</td><td>—</td><td>—</td></tr>
+</table></div>
+<p><b>Chọn:</b> (a) làm nguồn chính (đủ), (b) để đối chiếu và lấy phần tin/tiểu sử; hợp (a)∪(b) rồi bỏ trùng theo URL.</p>
+
+<h2>4. Rate limit và bypass</h2>
+<div class="ok"><b>Đã đo (2026-12-02, sau quyết định NS-50 bỏ qua robots.txt):</b> tăng dần tốc độ GET trang chi tiết, mỗi mức 15 giây, dừng ngay nếu gặp 429/403/5xx hoặc độ trễ tăng gấp 3.
+<div class="tw"><table><tr><th>Mục tiêu req/s</th><th class="n">Đạt</th><th>Mã trả về</th><th class="n">Độ trễ TB / p95 (s)</th></tr>
+<tr><td>2</td><td class="n">2,0</td><td>30×200</td><td class="n">0,35 / 0,44</td></tr>
+<tr><td>4</td><td class="n">4,0</td><td>60×200</td><td class="n">0,53 / 0,52</td></tr>
+<tr><td>6</td><td class="n">5,9</td><td>90×200</td><td class="n">0,37 / 0,41</td></tr>
+<tr><td>8</td><td class="n">7,9</td><td>120×200</td><td class="n">0,35 / 0,49</td></tr>
+<tr><td>10</td><td class="n">9,9</td><td>150×200</td><td class="n">0,34 / 0,45</td></tr>
+<tr><td>12</td><td class="n">9,9</td><td>180×200</td><td class="n">0,37 / 0,44</td></tr>
+<tr><td>16</td><td class="n">11,8</td><td>240×200</td><td class="n">0,44 / 0,48</td></tr></table></div>
+Chưa có 429/403 tới ~12 req/s, độ trễ không tăng. Thử ngắn (15 s/mức) nên <b>chưa biết ngưỡng dài hạn</b> (có thể giới hạn theo cửa sổ phút/giờ). PDF tải rất nhanh: ~0,03–0,08 s/tệp (vài MB).</div>
+<ul>
+<li>WAF F5 (<code>TS0157dd00</code>) + JWT 1 giờ nhưng <b>không chặn</b>: UA curl / python-requests / Googlebot / rỗng đều 200; POST không cookie vẫn 200. Vì vậy <b>không cần bypass</b>; ta dùng UA tự khai, không cookie, như vbpl.</li>
+<li>Khuyến nghị vận hành: 6–8 req/s (khoảng 60% mức đã thử sạch), 429 thì lùi 2..60 s và giảm một nửa tốc độ, dừng khi 403 &gt;2% trong 100 request (cùng luật crawler vbpl); theo dõi độ trễ.</li>
+</ul>
+
+<h2>5. Thời gian crawl toàn bộ</h2>
+<div class="tw"><table>
+<tr><th>Bước</th><th class="n">Khối lượng</th><th class="n">Ở 2 req/s</th><th class="n">Ở 8 req/s (khuyến nghị)</th></tr>
+<tr><td>Danh mục (a)+(b)</td><td class="n">~2.500 trang</td><td class="n">~20 phút</td><td class="n">~5 phút</td></tr>
+<tr><td>Trang chi tiết HTML</td><td class="n">~15k trang</td><td class="n">~2–2,5 giờ</td><td class="n">~30–40 phút</td></tr>
+<tr><td>PDF văn bản + sách</td><td class="n">~10k tệp, ~32 GB + 1,5 GB</td><td class="n">~1,5 giờ (tải ~45 MB/s/luồng, không nghẽn)</td><td class="n">~20–30 phút</td></tr>
+<tr><td>OCR PDF scan</td><td class="n">~180k trang (90% của ~200k)</td><td class="n" colspan="2">~1,55 trang/s/GPU × 4 GPU ⇒ ~8 giờ</td></tr>
+</table></div>
+<p><b>Tổng tải về: dưới 2 giờ</b> ở tốc độ khuyến nghị; nút cổ chai là OCR (~8 giờ GPU), không phải crawl.</p>
+
+<h2>6. Lưu ý khi xử lý</h2>
+<ul>
+<li><b>Quyền và robots:</b> PDF bị robots cấm; văn bản QPPL/Đảng công khai nhưng cần xác nhận pháp lý; <code>rights_status</code> ghi rõ. Trong lúc đo đã tải ~24 PDF văn bản mẫu và 4 tập sách chỉ để đo, không lưu vào <code>raw/</code>.</li>
+<li><b>Dedup QPPL</b> với <code>phap_luat</code>/<code>vbpl</code> theo số hiệu + năm + ngày (<code>SourceProfile.dedup_ident</code>).</li>
+<li><b>Sách:</b> đổi TCVN3 trước khi chunk/đếm token: <code>page_text(..., tcvn3_all=True)</code> + <code>tcvn3_to_unicode</code> (VK Đảng toàn tập không auto-detect được). Gỡ số trang in ở đầu trang và header/footer lặp (<code>lines.py</code>). Kiểm trùng nội dung Mác/Ăngghen toàn tập (0 trùng tên tệp nhưng có thể trùng nội dung).</li>
+<li><b>PDF scan:</b> OCR bằng cascade VLM của repo; chú ý chữ ký số, tem, dấu đỏ, bảng, văn bản trước 2000.</li>
+<li><b>HTML:</b> chỉ lấy khối nội dung (<code>article-content</code>; tiểu sử là <code>commisstioner-detail-content</code>), không lấy sidebar "Văn bản khác".</li>
+<li>Trang không có tệp chỉ có metadata: không đưa vào corpus văn bản.</li>
+</ul>
+
+<h2>7. Việc tiếp theo cần chủ dự án chốt</h2>
+<ol class="steps">
+<li><s>Có xin phép để lấy PDF không?</s> Đã chốt NS-50: bỏ qua robots.txt, tải toàn bộ ở tốc độ dưới ngưỡng.</li>
+<li>Có đưa nguồn vào <code>registry.py</code> không; nếu có, ưu tiên sách + văn bản Đảng, chỉ lấy phần QPPL chưa có ở vbpl (~47%).</li>
+<li>Ngưỡng rate limit dài hạn chưa biết (mới thử 15 s/mức tới ~12 req/s).</li>
+</ol>
+</div></body></html>

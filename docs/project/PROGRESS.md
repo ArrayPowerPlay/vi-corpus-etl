@@ -64,6 +64,10 @@ Số liệu lấy từ log và file kết quả trên server (`$SEA_DATA_ROOT/lo
 | 7. Đăng Hugging Face (`vi-corpus-etl/vi-scientific-corpus`, private) | 🟡 | Đã đăng bản v0 chỉ lớp chữ (run `giao_trinh_full_20261120`: 38.618 đoạn, 44,3 triệu token, GT-11). **Bản sau OCR chưa đăng**; `README_giao_trinh.md` còn ghi "OCR chưa chạy". |
 | 8. Dedup toàn cục với nguồn khác, PII, quyền | ⬜ | Dedup mới chạy trong nội bộ giáo trình (loại 1.582 đoạn). PII: 758 tài liệu có email, 63 có số điện thoại, chưa xử lý. `rights_status` `unknown` (quarantine, Q10). |
 
+## 1d. tulieuvankien: crawl xong (2026-12-02)
+
+`data/raw/tulieuvankien/` (25 GB): 8.315 tệp PDF/doc (26,1 GB), 3.790 trang HTML tin/tiểu sử, 439 sách (367 có PDF), `index.jsonl` 14.862 bản ghi (khớp đúng 14.862 URL của lần thăm dò); chạy 03:27–03:58 UTC ở 8 req/s, 0 lần 429/403. 3 tệp `bad_content` (nguồn trả HTML) và 1 tệp 404. Việc còn lại là xử lý sau crawl (TL-20..TL-25: ingest adapter, TCVN3 cho sách, OCR PDF scan chờ GPU sau PP-04, dedup QPPL với `phap_luat`). Chi tiết: `docs/project/TASKS.md` mục G2b.
+
 ## 2. Chi tiết từng tuần
 
 ### W1: Source inventory + ingestion design

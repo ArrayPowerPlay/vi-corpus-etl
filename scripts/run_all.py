@@ -5,7 +5,7 @@ Mỗi phần (part) có đúng một script riêng trong scripts/<phần>/; file
 truyền --data-root (và --status nếu có). Một phần lỗi không làm dừng các phần sau:
 cuối cùng in tóm tắt và thoát với mã khác 0 nếu có phần lỗi.
 
-Phần xử lý (stbook, giao_trinh, vjol, vista, vbpl) bị bỏ qua nếu thư mục raw của nó chưa có. Riêng "sea" là bước
+Phần xử lý (stbook, giao_trinh, vjol, vista, vbpl, tulieuvankien) bị bỏ qua nếu thư mục raw của nó chưa có. Riêng "sea" là bước
 tải nên tự tạo raw/sea_vi, không bao giờ bị bỏ qua.
 
 Ví dụ:
@@ -31,6 +31,8 @@ PARTS: dict[str, tuple[str | None, str]] = {
     "vista": ("raw/vista", "scripts/vista/extract.py"),
     # vbpl là bước tải (crawl, có checkpoint): bỏ qua tới khi có raw/vbpl; sau đó chạy tiếp phần chưa xong. Lần đầu chạy tay (NS-24).
     "vbpl": ("raw/vbpl", "scripts/vbpl/crawl.py"),
+    # tulieuvankien: bước tải như vbpl (NS-50); bỏ qua tới khi có raw/tulieuvankien (lần đầu chạy tay, TL-07).
+    "tulieuvankien": ("raw/tulieuvankien", "scripts/tulieuvankien/crawl.py"),
 }
 
 
