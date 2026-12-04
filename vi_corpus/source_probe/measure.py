@@ -15,6 +15,7 @@ Thêm số đo riêng:
 import json
 import re
 import statistics
+import unicodedata
 from collections import Counter
 
 from vi_corpus.pipeline.config import RunConfig, SourceProfile
@@ -25,6 +26,9 @@ PROBE_KEY = "source_probe"
 _LATEX_CMD = re.compile(r"\\[A-Za-z]{2,}")  # lệnh LaTeX lành: \frac, \times, \sqrt...
 _LATEX_BROKEN = re.compile(r"\\ +[A-Za-zÀ-ỹđĐ]")  # "\ lần", "\ frac": khoảng trắng chen vào sau "\"
 _DOLLAR = re.compile(r"(?<!\\)\$")
+# Từ khoá thô để ước tỷ lệ spam cờ bạc / người lớn (cùng cách đếm với NS-11; có báo nhầm, chỉ để so sánh giữa các nguồn)
+GAMBLING_KW = ("nhà cái", "cá cược", "cá độ", "soi cầu", "xóc đĩa", "nổ hũ", "tài xỉu", "lô đề", "casino", "đá gà", "bắn cá", "game bài")
+ADULT_KW = ("phim sex", "sex việt", "khiêu dâm", "phim người lớn", "địt", "xxx", "porn", "mông to")
 
 
 def latex_stats(text: str) -> dict:
@@ -62,14 +66,21 @@ def measure_records(records: list[dict], is_web: bool = False, is_sft: bool = Fa
     Đo từng bản ghi mẫu; trả về list dict (giữ id, extra) có thêm language, lang_score, quality_*, reason_codes, tokens,
     latex, và với dữ liệu dịch máy: en_language, len_ratio.
     """
-    rows = [{"source_key": PROBE_KEY, "doc_id": r["id"], "text": r["text"] or "", "extra": r.get("extra", {}),
-             "en": r.get("en", "")} for r in records]
+    # Chuẩn hoá NFC trước khi đo (như bước prepare của pipeline), ghi lại văn bản nào gốc chưa NFC (dấu tách rời làm token phình ra)
+    rows = [{"source_key": PROBE_KEY, "doc_id": r["id"], "text": unicodedata.normalize("NFC", r["text"] or ""),
+             "nfc_changed": unicodedata.normalize("NFC", r["text"] or "") != (r["text"] or ""),
+             "extra": r.get("extra", {}), "en": r.get("en", "")} for r in records]
     annotate_language(rows, lang_model)
     cfg = RunConfig(mix={}, profiles={PROBE_KEY: probe_profile(is_web, is_sft)})
     annotate_quality(rows, cfg)
     counter = _counter(tokenizer)
     for row, n_tok in zip(rows, counter.count_batch([r["text"] for r in rows])):
         row["tokens"] = n_tok
+        low = row["text"].lower()
+        row["chars"] = len(row["text"])
+        row["bytes"] = len(row["text"].encode("utf-8"))
+        row["gambling_kw"] = any(k in low for k in GAMBLING_KW)
+        row["adult_kw"] = any(k in low for k in ADULT_KW)
         row["tokenizer"] = counter.spec
         row["latex"] = latex_stats(row["text"])
         if row["en"]:
@@ -104,6 +115,14 @@ def summarize(rows: list[dict]) -> dict:
         "n": n,
         "tokenizer": rows[0].get("tokenizer"),
         "tokens_median": statistics.median(tokens),
+        "tokens_mean": round(statistics.mean(tokens), 1),
+        "bytes_per_token": round(sum(r["bytes"] for r in rows) / max(1, sum(tokens)), 3),
+        "chars_per_token": round(sum(r["chars"] for r in rows) / max(1, sum(tokens)), 3),
+        "bytes_median": statistics.median(r["bytes"] for r in rows),
+        "bytes_mean": round(statistics.mean(r["bytes"] for r in rows), 1),
+        "non_nfc_share": round(sum(r["nfc_changed"] for r in rows) / n, 3),
+        "gambling_kw_share": round(sum(r["gambling_kw"] for r in rows) / n, 3),
+        "adult_kw_share": round(sum(r["adult_kw"] for r in rows) / n, 3),
         "tokens_p10": _pct(tokens, 0.1),
         "tokens_p90": _pct(tokens, 0.9),
         "vi_share": round(sum(r["language"] == "vi" for r in rows) / n, 3),
@@ -145,7 +164,7 @@ def summarize_extra(extras: list[dict]) -> dict:
         if nums and len(nums) >= len(vals) / 2:
             out[k] = {"median": round(statistics.median(nums), 3), "p10": round(_pct(nums, 0.1), 3),
                       "p90": round(_pct(nums, 0.9), 3)}
-        elif k != "url":
+        elif k not in ("url", "link", "u"):
             out[k] = Counter(str(v)[:40] for v in vals).most_common(5)
         else:
             hosts = Counter(re.sub(r"^https?://(www\.)?", "", str(v)).split("/")[0] for v in vals)

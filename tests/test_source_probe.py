@@ -3,6 +3,9 @@ Test cho bộ kiểm tra nhanh nguồn ứng viên (vi_corpus.source_probe), kh�
 số đo LaTeX hỏng, ghép trường, tổng hợp.
 """
 
+import gzip
+import json
+import lzma
 import random
 
 import fsspec
@@ -10,7 +13,8 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from vi_corpus.source_probe.measure import latex_stats, measure_records, summarize, summarize_extra
-from vi_corpus.source_probe.sample import make_record, pick_groups, sample_hf_parquet
+from vi_corpus.source_probe.sample import (make_record, pick_groups, sample_hf_parquet, sample_jsonl_stream,
+                                           sample_local_parquet, sample_txt_xz_stream)
 from vi_corpus.source_probe.specs import SPECS, ProbeSpec
 
 
@@ -64,14 +68,62 @@ def test_measure_va_summarize_offline():
     assert s["extra"]["score"]["median"] == 3.5
 
 
+def test_measure_nfc_va_tu_khoa_spam():
+    """Văn bản NFD được đổi về NFC trước khi đo và bị đếm vào non_nfc_share; từ khoá cờ bạc / người lớn được cờ lên."""
+    import unicodedata
+    vi = "Đây là một đoạn văn bản tiếng Việt khá dài để kiểm tra chất lượng của các nguồn dữ liệu ứng viên mới. " * 8
+    nfd = unicodedata.normalize("NFD", vi)
+    records = [{"id": "1", "text": nfd, "extra": {}}, {"id": "2", "text": vi + " Nhà cái uy tín, soi cầu miễn phí.", "extra": {}}]
+    rows = measure_records(records, lang_model="heuristic", tokenizer="words")
+    assert rows[0]["nfc_changed"] and not rows[1]["nfc_changed"]
+    assert rows[0]["bytes"] == len(vi.encode("utf-8"))  # đo trên bản NFC, không phải NFD
+    assert not rows[0]["gambling_kw"] and rows[1]["gambling_kw"]
+    s = summarize(rows)
+    assert s["non_nfc_share"] == 0.5 and s["gambling_kw_share"] == 0.5
+
+
 def test_summarize_extra_url_va_chuoi():
     """Cột url thành danh sách tên miền; cột chuỗi đếm giá trị."""
     out = summarize_extra([{"url": "https://www.a.vn/x", "extractor": "docling"}, {"url": "http://a.vn/y", "extractor": "rolmOCR"}])
     assert out["url_hosts_top"] == [("a.vn", 2)]
+    assert summarize_extra([{"link": "/a/r/1.epi"}, {"link": "/b/r/2.epi"}])["url_hosts_top"] == [("", 2)]  # link tương đối: không có tên miền
     assert dict(out["extractor"]) == {"docling": 1, "rolmOCR": 1}
 
 
 def test_specs_hop_le():
     """Mọi spec có kind được hỗ trợ; dữ liệu dịch máy có trường bản gốc."""
-    assert all(s.kind in ("hf_parquet", "hf_rows", "hplt") for s in SPECS.values())
+    kinds = ("hf_parquet", "hf_rows", "hplt", "local_parquet", "jsonl_stream", "txt_xz_stream")
+    assert all(s.kind in kinds for s in SPECS.values())
     assert SPECS["vi_pubmed"].en_field == "en"
+
+
+def test_sample_jsonl_stream_glob_gz_va_xz(tmp_path):
+    """Đọc jsonl.gz / jsonl.xz cục bộ qua glob: lấy đúng n bản, giữ cột extra, cùng seed cho cùng mẫu."""
+    for i, opener in enumerate((gzip.open, lzma.open)):
+        path = tmp_path / f"s{i}.jsonl.{'gz' if i == 0 else 'xz'}"
+        with opener(path, "wt", encoding="utf-8") as f:
+            for j in range(50):
+                f.write(json.dumps({"text": f"Văn bản {i}-{j}", "url": f"http://a.vn/{i}/{j}"}, ensure_ascii=False) + "\n")
+    spec = ProbeSpec("x", "jsonl_stream", (str(tmp_path / "s*"),), extra=("url",))
+    a = sample_jsonl_stream(spec, 10, seed=3)
+    assert len(a) == 10 and all(r["extra"]["url"].startswith("http://a.vn/") for r in a)
+    assert a == sample_jsonl_stream(spec, 10, seed=3)
+
+
+def test_sample_txt_xz_stream_tach_van_ban_theo_dong_trong(tmp_path):
+    """Kiểu CC-100: các văn bản cách nhau bằng dòng trống; dòng trống liên tiếp không sinh văn bản rỗng."""
+    path = tmp_path / "vi.txt.xz"
+    with lzma.open(path, "wt", encoding="utf-8") as f:
+        for j in range(30):
+            f.write(f"Dòng một {j}\nDòng hai {j}\n\n\n")
+    spec = ProbeSpec("x", "txt_xz_stream", (str(path),))
+    docs = sample_txt_xz_stream(spec, 5, seed=1)
+    assert len(docs) == 5 and all(d["text"].count("\n") == 1 and d["text"].strip() for d in docs)
+
+
+def test_sample_local_parquet_doc_thu_muc_dia(tmp_path):
+    """local_parquet đọc parquet trên đĩa bằng cùng đường với hf_parquet."""
+    pq.write_table(pa.table({"text": [f"vb {i}" for i in range(40)], "url": ["u"] * 40}), tmp_path / "a.parquet", row_group_size=10)
+    spec = ProbeSpec("x", "local_parquet", str(tmp_path), extra=("url",))
+    out = sample_local_parquet(spec, 8, seed=2)
+    assert 0 < len(out) <= 8 and all(r["extra"] == {"url": "u"} for r in out)

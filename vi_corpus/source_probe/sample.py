@@ -10,8 +10,11 @@ Lấy mẫu nhỏ từ xa cho một nguồn ứng viên, không tải cả bộ 
 Mỗi bản ghi mẫu là dict: id, text (tiếng Việt), en (bản gốc tiếng Anh nếu có, không thì ""), extra (cột số đo sẵn có).
 """
 
+import glob
+import gzip
 import io
 import json
+import lzma
 import math
 import random
 import time
@@ -155,6 +158,89 @@ def sample_hplt(spec: ProbeSpec, n: int, seed: int) -> list[dict]:
     return rng.sample(pool, min(n, len(pool)))
 
 
+def _open_stream(location: str):
+    """
+    Mở một file nén (gz / zst / xz) từ URL hoặc đĩa thành luồng văn bản UTF-8, đọc tuần tự (không tải cả file).
+
+    Returns:
+        (luồng văn bản, hàm đóng). Phần mở rộng quyết định bộ giải nén.
+    """
+    if location.startswith("http"):
+        resp = requests.get(location, stream=True, timeout=HTTP_TIMEOUT)
+        resp.raise_for_status()
+        raw, closer = resp.raw, resp.close
+    else:
+        raw = open(location, "rb")
+        closer = raw.close
+    if location.endswith(".gz"):
+        binary = gzip.GzipFile(fileobj=raw)
+    elif location.endswith(".zst"):
+        import zstandard
+        binary = zstandard.ZstdDecompressor().stream_reader(raw)
+    elif location.endswith(".xz"):
+        binary = lzma.LZMAFile(raw)
+    else:
+        binary = raw
+    return io.TextIOWrapper(binary, encoding="utf-8", errors="replace"), closer
+
+
+def _expand(locations: tuple[str, ...], n_files: int, rng: random.Random) -> list[str]:
+    """Mở glob thành danh sách file; nhiều hơn n_files thì chọn ngẫu nhiên n_files file (theo rng)."""
+    out: list[str] = []
+    for loc in locations:
+        out += sorted(glob.glob(loc)) if any(c in loc for c in "*?[") else [loc]
+    return sorted(rng.sample(out, min(n_files, len(out))))
+
+
+def sample_jsonl_stream(spec: ProbeSpec, n: int, seed: int, n_files: int = 8) -> list[dict]:
+    """
+    Đọc HPLT_POOL_FACTOR * n dòng đầu của (tối đa n_files) file jsonl nén rồi chọn ngẫu nhiên n bản.
+
+    Mẫu lệch về đầu file: đủ để đo hình dạng văn bản, không đủ để kết luận về phân bố theo vị trí trong kho.
+    """
+    rng = random.Random(seed)
+    files = _expand(spec.location, n_files, rng)
+    per_file = math.ceil(n * HPLT_POOL_FACTOR / len(files))
+    pool: list[dict] = []
+    for loc in files:
+        stream, close = _open_stream(loc)
+        try:
+            for i, line in enumerate(stream):
+                if i >= per_file:
+                    break
+                pool.append(make_record(spec, json.loads(line), f"{loc.rsplit('/', 1)[-1]}:{i}"))
+        finally:
+            close()
+    return rng.sample(pool, min(n, len(pool)))
+
+
+def sample_txt_xz_stream(spec: ProbeSpec, n: int, seed: int) -> list[dict]:
+    """Kiểu CC-100: văn bản cách nhau bằng dòng trống. Đọc HPLT_POOL_FACTOR * n văn bản đầu rồi chọn ngẫu nhiên n bản."""
+    rng = random.Random(seed)
+    stream, close = _open_stream(spec.location[0])
+    pool: list[dict] = []
+    cur: list[str] = []
+    try:
+        for line in stream:
+            if line.strip():
+                cur.append(line.rstrip("\n"))
+                continue
+            if cur:
+                pool.append({"id": f"cc100:{len(pool)}", "text": "\n".join(cur), "en": "", "extra": {}})
+                cur = []
+                if len(pool) >= n * HPLT_POOL_FACTOR:
+                    break
+    finally:
+        close()
+    return rng.sample(pool, min(n, len(pool)))
+
+
+def sample_local_parquet(spec: ProbeSpec, n: int, seed: int) -> list[dict]:
+    """Như sample_hf_parquet nhưng trên đĩa cục bộ (fsspec "file")."""
+    import fsspec
+    return sample_hf_parquet(spec, n, seed, fs=fsspec.filesystem("file"))
+
+
 def sample_source(spec: ProbeSpec, n: int, seed: int) -> list[dict]:
     """Lấy mẫu một nguồn theo spec.kind."""
     if spec.kind == "hf_parquet":
@@ -163,4 +249,10 @@ def sample_source(spec: ProbeSpec, n: int, seed: int) -> list[dict]:
         return sample_hf_rows(spec, n, seed)
     if spec.kind == "hplt":
         return sample_hplt(spec, n, seed)
+    if spec.kind == "jsonl_stream":
+        return sample_jsonl_stream(spec, n, seed)
+    if spec.kind == "txt_xz_stream":
+        return sample_txt_xz_stream(spec, n, seed)
+    if spec.kind == "local_parquet":
+        return sample_local_parquet(spec, n, seed)
     raise ValueError(f"kind không hỗ trợ: {spec.kind}")
