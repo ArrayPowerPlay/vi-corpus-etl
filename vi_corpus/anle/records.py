@@ -9,6 +9,7 @@ Văn bản có trang `needs_ocr` (lớp chữ rơi chữ, chờ OCR GPU) bị lo
 Quyền (rights_status) lấy từ registry (K-41: open). K-38: nhãn chỉ nằm trong meta, không chèn vào chữ huấn luyện; tiền tố do `scripts/cpt_pack.py --use-metadata-prefix` thêm.
 """
 
+import hashlib
 import json
 import logging
 import random
@@ -32,7 +33,7 @@ logger = logging.getLogger("vi_corpus")
 VILA_REVISION = "d612492"  # revision của HF tmquan/anle-toaan-gov-vn đã tải (NS-03)
 LABEL_COLS = ["doc_name", "official_document_id", "issued_date", "category", "instance_level", "court", "court_level", "is_precedent",
               "precedent_number", "confidence", "flags", "year", "web_url", "pdf_url", "num_pages"]
-CLEAN_VERSION = "7"  # 7 = vòng 7 rà soát: quốc hiệu chỉ khớp chữ hoa (không xoá "nước Cộng hòa xã hội chủ nghĩa Việt Nam" trong thân văn bản), cắt khối chữ ký chữ hoa khi không có "Nơi nhận", "Điều N" không tách đoạn giữa câu, PII: số tiền không bị che thành số tài khoản, biển số "24B1 - 738.55"; 6 = tín hiệu quốc hiệu hỏng; 3 = vòng 1 đọc tay: bỏ trang lệch dấu / rơi chữ lẻ; 2 = "Nơi nhận" dạng "* Nơi nhận:" và dính chữ ký, quốc hiệu dính dòng; 1 = AL-04..06 bản đầu; đổi khi sửa clean.py / pii.py để ai cần biết chữ nào do bản làm sạch nào
+CLEAN_VERSION = "8"  # 7 = vòng 7 rà soát: quốc hiệu chỉ khớp chữ hoa (không xoá "nước Cộng hòa xã hội chủ nghĩa Việt Nam" trong thân văn bản), cắt khối chữ ký chữ hoa khi không có "Nơi nhận", "Điều N" không tách đoạn giữa câu, PII: số tiền không bị che thành số tài khoản, biển số "24B1 - 738.55"; 6 = tín hiệu quốc hiệu hỏng; 3 = vòng 1 đọc tay: bỏ trang lệch dấu / rơi chữ lẻ; 2 = "Nơi nhận" dạng "* Nơi nhận:" và dính chữ ký, quốc hiệu dính dòng; 1 = AL-04..06 bản đầu; đổi khi sửa clean.py / pii.py để ai cần biết chữ nào do bản làm sạch nào
 
 
 def load_labels(data_root: Path) -> dict[str, dict]:
@@ -47,6 +48,15 @@ def _ddmmyyyy(iso: str | None) -> str | None:
         return None
     parts = str(iso)[:10].split("-")
     return f"{parts[2]}/{parts[1]}/{parts[0]}" if len(parts) == 3 else str(iso)
+
+
+def _ident_scope(label: dict) -> str | None:
+    """Phạm vi của số hiệu cho `doc_ident`: băm ngắn của (toà, đuôi chữ của số hiệu như "DS-GĐT"); cùng số + ngày nhưng khác toà hoặc khác loại thì không phải cùng một văn bản."""
+    if not label:
+        return None
+    suffix = (label.get("official_document_id") or "").split("/")[-1].upper()
+    key = f"{(label.get('court') or '').strip().lower()}|{suffix}"
+    return hashlib.sha1(key.encode("utf-8")).hexdigest()[:6]
 
 
 def _checkpoints(data_root: Path, limit: int | None = None) -> Iterator[dict]:
@@ -97,7 +107,7 @@ def _record(spec: SourceSpec, done: dict, labels: dict[str, dict], with_meta: bo
             "category": label.get("category"), "instance_level": label.get("instance_level"), "court": label.get("court"),
             "court_level": label.get("court_level"), "is_precedent": label.get("is_precedent"), "precedent_number": label.get("precedent_number"),
             "year": int(label["year"]) if label.get("year") else None, "label_confidence": label.get("confidence"), "label_flags": label.get("flags") or [],
-            "web_url": label.get("web_url"), "pdf_url": label.get("pdf_url"), "labels_found": bool(label),
+            "ident_scope": _ident_scope(label), "web_url": label.get("web_url"), "pdf_url": label.get("pdf_url"), "labels_found": bool(label),
             "lineage_url": label.get("web_url"), "vila_revision": VILA_REVISION, "clean_version": CLEAN_VERSION,
             "clean": clean_stats, "pii_masked": pii, "defect_pages_dropped": dropped,
         }, ensure_ascii=False)

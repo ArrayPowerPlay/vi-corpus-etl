@@ -103,3 +103,11 @@ def test_vjol_and_vista_extract_versions_unchanged_by_anle_hook() -> None:
     assert vx.VJOL_LAYOUT.doc_defect is None and VISTA_LAYOUT.doc_defect is None and ANLE_LAYOUT.doc_defect is not None
     assert "+op" not in vx.version_for(vocab, None, (), vx.VJOL_LAYOUT.ocr_all_producers)
     assert "+op" in vx.version_for(vocab, None, (), ANLE_LAYOUT.ocr_all_producers)
+
+
+def test_pii_two_phones_joined_and_registration_number_kept() -> None:
+    """D5: hai số điện thoại nối bằng "/" hoặc "-" đều bị che; số đăng ký hộ kinh doanh giống biển số thì giữ, biển số xe thật vẫn che."""
+    out, counts = mask_pii("liên hệ 0912941980/0913941981 và 0914941982-0915941983")
+    assert out.count(PHONE_TAG) == 4 and counts == {"phone": 4}
+    out, counts = mask_pii("Giấy chứng nhận đăng ký hộ kinh doanh số 39F8-00210 do UBND cấp; xe biển số 51A-123.45")
+    assert "39F8-00210" in out and out.count(PLATE_TAG) == 1

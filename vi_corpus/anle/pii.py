@@ -12,7 +12,9 @@ Số điện thoại: chuỗi 10-11 chữ số bắt đầu bằng 0 (hoặc +84
 import re
 
 PHONE_TAG, EMAIL_TAG, ID_TAG, ACCOUNT_TAG, PLATE_TAG = "[SỐ ĐIỆN THOẠI]", "[EMAIL]", "[SỐ GIẤY TỜ]", "[SỐ TÀI KHOẢN]", "[BIỂN SỐ]"
-_PHONE = re.compile(r"(?<![\d.,/\-])(?:\+84|0)(?:[ .\-]?\d){9,10}(?![\d]|[.,]\d)")
+_PHONE_BODY = r"(?:\+84|0)(?:[ .\-]?\d){9,10}(?![\d]|[.,]\d)"
+_PHONE = re.compile(rf"(?<![\d.,/\-]){_PHONE_BODY}(?:[ ]?[/\-][ ]?{_PHONE_BODY})*")  # một số, hoặc nhiều số nối bằng "/" hoặc "-" ("0912941980/0913941981")
+_PHONE_ONE = re.compile(_PHONE_BODY)
 _BUSINESS_CTX = re.compile(r"(doanh nghiệp|mã số thuế|\bMST\b|đăng ký kinh doanh|thành lập|hợp tác xã|mã số)\s*(?:số|là)?\s*[:\-]?\s*$", re.IGNORECASE)
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _ID = re.compile(r"(?i)((?:CMND|CCCD|CMT|căn cước(?: công dân)?|chứng minh (?:nhân dân|thư)|hộ chiếu|giấy phép lái xe|GPLX|passport)"
@@ -32,8 +34,22 @@ def _phone_sub(counts: dict, text: str):
         """Thay một lần khớp số điện thoại bằng PHONE_TAG (hoặc giữ nếu là mã số doanh nghiệp)."""
         if _BUSINESS_CTX.search(text[max(0, m.start() - 60):m.start()]):
             return m.group()
-        counts["phone"] = counts.get("phone", 0) + 1
-        return PHONE_TAG
+        counts["phone"] = counts.get("phone", 0) + len(_PHONE_ONE.findall(m.group()))
+        return _PHONE_ONE.sub(PHONE_TAG, m.group())
+    return fn
+
+
+_REGISTRATION_CTX = re.compile(r"(đăng ký (?:hộ )?kinh doanh|giấy chứng nhận|mã số|số đăng ký|hộ kinh doanh|giấy phép)[^\n;.]{0,14}$", re.IGNORECASE)
+
+
+def _plate_sub(counts: dict, text: str):
+    """Hàm thay cho _PLATE: giữ nguyên nếu 80 ký tự đứng trước nói về đăng ký kinh doanh / giấy chứng nhận ("số đăng ký hộ kinh doanh 39F8-00210" không phải biển số xe)."""
+    def fn(m: re.Match) -> str:
+        """Thay một lần khớp biển số bằng PLATE_TAG (hoặc giữ nếu là số đăng ký giấy tờ)."""
+        if _REGISTRATION_CTX.search(text[max(0, m.start() - 80):m.start()]):
+            return m.group()
+        counts["plate"] = counts.get("plate", 0) + 1
+        return PLATE_TAG
     return fn
 
 
@@ -69,6 +85,6 @@ def mask_pii(text: str) -> tuple[str, dict[str, int]]:
     text = _EMAIL.sub(tagged("email", EMAIL_TAG, False), text)
     text = _ID.sub(tagged("id", ID_TAG, True), text)
     text = _ACCOUNT.sub(_account_sub(counts), text)
-    text = _PLATE.sub(tagged("plate", PLATE_TAG, False), text)
+    text = _PLATE.sub(_plate_sub(counts, text), text)
     text = _PHONE.sub(_phone_sub(counts, text), text)
     return text, counts

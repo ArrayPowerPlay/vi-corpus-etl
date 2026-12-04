@@ -111,7 +111,8 @@ def doc_ident(meta: dict) -> str:
         return ""
     year, date = (m.group(3), f"{m.group(3)}-{int(m.group(2)):02d}-{int(m.group(1)):02d}") if m.group(3) else \
         (m.group(4), f"{m.group(4)}-{m.group(5)}-{m.group(6)}")
-    return f"{int(number.group(0))}|{year}|{date}"
+    scope = meta.get("ident_scope")  # nguồn nào cần phân biệt thêm (anle: toà + loại bản án, vì nhiều toà cùng đánh số 3/2022 cùng ngày) gắn vào phần "số"
+    return f"{int(number.group(0))}{'~' + str(scope) if scope else ''}|{year}|{date}"
 
 
 def ident_threshold(a: str | None, b: str | None, base: float, ident_thresholds: tuple[float, float, float]) -> float:

@@ -35,4 +35,15 @@ def test_records_join_labels_skip_pending_ocr_and_mask_pii(tmp_path) -> None:
     meta = json.loads(recs[0]["meta"])
     assert meta["so_hieu"] == "38/2021/DS-PT" and meta["ngay_ban_hanh"] == "11/03/2021" and meta["category"] == "Civil" and meta["labels_found"]
     assert meta["pii_masked"] == {"phone": 3} and "0912941980" not in recs[0]["text"]
-    assert doc_ident(meta) == "38|2021|2021-03-11" and recs[0]["rights_status"] == "open"
+    assert doc_ident(meta).endswith("|2021|2021-03-11") and doc_ident(meta).startswith("38~") and recs[0]["rights_status"] == "open"
+
+
+def test_doc_ident_scope_separates_courts_and_types() -> None:
+    """Cùng số + năm + ngày nhưng khác toà hoặc khác loại bản án thì ident khác; nguồn không có ident_scope giữ ident cũ."""
+    from vi_corpus.anle.records import _ident_scope
+    a = _ident_scope({"court": "Tòa án nhân dân CẤP CAO TẠI HÀ NỘI", "official_document_id": "3/2022/DS-PT"})
+    b = _ident_scope({"court": "Tòa án nhân dân CẤP CAO TẠI ĐÀ NẴNG", "official_document_id": "3/2022/DS-PT"})
+    c = _ident_scope({"court": "Tòa án nhân dân CẤP CAO TẠI HÀ NỘI", "official_document_id": "3/2022/HS-PT"})
+    assert len({a, b, c}) == 3
+    base = {"so_hieu": "3/2022/DS-PT", "ngay_ban_hanh": "21/02/2022"}
+    assert doc_ident(base) == "3|2022|2022-02-21" and doc_ident({**base, "ident_scope": a}) == f"3~{a}|2022|2022-02-21"

@@ -70,3 +70,13 @@ Run `anle_full_20261202`, global verdict áp dụng: **1.657 văn bản, 11.697 
 1. OCR GPU 141 văn bản rồi chạy lại extract + pipeline (không cần sửa code).
 2. Quét contamination với benchmark luật, xuất HF / MinIO (AL-14, K-42) và 3 án lệ mới (AL-15): chưa làm.
 3. Đọc tay lại sau khi có văn bản OCR (chữ OCR có lỗi kiểu khác lớp chữ).
+
+## Chạy chính thức lần 2 (2026-12-04, sau rà soát bằng agent con, CLEAN_VERSION 8)
+
+Run `anle_full_20261204`, global verdict áp dụng: **1.661 văn bản, 11.691 đoạn, giữ 11.685 (A 11.617 / B 72 / C 2), lineage 100%, 0 đoạn trùng với nguồn khác, 137 văn bản chờ OCR GPU** (số liệu lần 1 ở trên là trước rà soát). Sửa thêm: số điện thoại nối bằng "/" hoặc "-" đều bị che; số đăng ký hộ kinh doanh / giấy chứng nhận không bị che như biển số; `doc_ident` nhận thêm `meta.ident_scope` (băm của toà + loại bản án, chỉ `anle` đặt) vì 17/29 nhóm cùng số + ngày là khác toà; các nguồn khác không có khoá này nên ident không đổi.
+
+## Có cần GPU không
+
+- **Chạy được hoàn toàn trên CPU:** trích chữ từ lớp chữ PDF (`--no-ocr`), làm sạch, che PII, pipeline (`--embedder none`), dedup, CPT segment. Chạy lần 2 mất khoảng 10 phút trên máy 256 nhân.
+- **Cần GPU chỉ cho 137 văn bản (7,6%)** có lớp chữ hỏng: OCR bằng Qwen3-VL-8B qua vLLM (`--gpu G --serve --vllm-bin <vllm>`, 1 GPU A100 là đủ, khoảng 1.400 trang, vài chục phút). Không làm bước này thì pipeline vẫn chạy, chỉ thiếu 137 văn bản đó.
+- Không cần GPU nếu không dùng embedding / bản đồ cụm (`--embedder none`).
