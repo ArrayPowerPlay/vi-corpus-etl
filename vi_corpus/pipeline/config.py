@@ -42,6 +42,11 @@ class SourceProfile:
         rep_raw_hard:     Ngưỡng cứng rep_trigram_raw (văn bản gốc kể cả bảng / công thức). Mặc định 0,8.
         digit_soft:       Ngưỡng mềm tỷ lệ chữ số của `digit_heavy` (trừ 15 điểm). Mặc định 0,3; bảng mức phạt / biểu thuế nâng lên.
         symbol_soft:      Ngưỡng mềm tỷ lệ ký hiệu của `symbol_heavy` (trừ 15 điểm). Mặc định 0,35.
+        font_checks:      Bật hai mã cứng dò chữ hỏng do font / OCR: math_font_junk (chữ Ấn Độ / Ả Rập / Thái) và lost_diacritics (mất dấu).
+                          Tắt với hội thoại SFT (SEA-Instruct, vòng 1 SEA-4k): bản dịch Thái / Sanskrit, tên biến trong code, LaTeX là nội dung thật
+                          chứ không phải rác font, trong khi nguồn này không đi qua OCR / PDF nên không có lỗi font để dò.
+        junk_min_share:   math_font_junk chỉ áp khi chữ Ấn Độ / Ả Rập / Thái chiếm ít nhất tỷ lệ này trên ký tự không trắng (mặc định 0 = chỉ cần đủ số ký tự).
+                          FinePDFs đặt 0,15 (đọc tay: Việt + Ả Rập 1-10% là nội dung thật): sách Việt có trích dẫn Ả Rập (Qur'an) / Thái là nội dung thật, chỉ đoạn toàn rác font mới bị loại (FP-A, NS-60).
         dedup_group:      Nhóm dedup: "cpt" dedup toàn cục giữa mọi nguồn, "sft" (hỏi - đáp) chỉ dedup trong nhóm của mình (Q4).
         dedup_ident:      Dedup mờ theo định danh (V-33, văn bản pháp luật): mỗi văn bản mang ident = số hiệu + năm + ngày ban hành (`vi_corpus.pipeline.dedup.doc_ident`)
                           và ngưỡng gộp mờ phụ thuộc quan hệ ident của hai văn bản (`RunConfig.ident_thresholds`), vì văn bản pháp luật khác nhau cùng khuôn
@@ -67,15 +72,18 @@ class SourceProfile:
     rep_raw_hard: float = 0.8
     digit_soft: float = 0.3
     symbol_soft: float = 0.35
+    font_checks: bool = True
     dedup_group: str = "cpt"
     dedup_ident: bool = False
+    junk_min_share: float = 0.0
 
 
 PROFILES: dict[str, SourceProfile] = {
-    "sea_pile_v2": SourceProfile(web_checks=True, cross_line_clean=True),
-    "sea_lion_pile_v1": SourceProfile(web_checks=True, cross_line_clean=True),
+    "sea_pile_v2": SourceProfile(web_checks=True, cross_line_clean=False, take_all=True),
+    "sea_lion_pile_v1": SourceProfile(web_checks=True, cross_line_clean=False, take_all=True),
+    # hội thoại hay chứa code / LaTeX / bản dịch ngoại ngữ nên cho phép cả "en" (fastText chấm code là en điểm thấp) và tắt dò lỗi font
     "sea_instruct_2602": SourceProfile(split_long=False, min_words=5, min_alpha=0.4, in_doc_line_clean=False,
-                                       dedup_group="sft"),
+                                       allowed_langs=("vi", "en"), font_checks=False, dedup_group="sft", take_all=True),
     # chỉ giữ tiếng Việt và tiếng Anh (O-30 mục 1); đoạn có ngôn ngữ chính khác (Lào, Nga, Tây Ban Nha ...) bị loại
     # ở stage quality bằng mã lang_not_allowed. Lọc theo đoạn (~2 trang), nên cuốn ngoại ngữ bị loại gần hết còn
     # trang ngoại ngữ lẻ trong sách tiếng Việt chỉ mất khi cả đoạn là ngoại ngữ.
@@ -95,6 +103,22 @@ PROFILES["vista"] = PROFILES["vjol"]
 PROFILES["phap_luat"] = SourceProfile(min_words=30, cross_line_clean=False, min_alpha=0.35, rep_soft=0.5, rep_hard=0.9,
                                       rep_raw_hard=0.9, digit_soft=0.45, dedup_ident=True, take_all=True)
 PROFILES["phap_luat_legacy"] = PROFILES["phap_luat"]
+# Bản án / án lệ (AL-07, NS-49): chữ đã tách từ PDF và nối dòng thành đoạn (vi_corpus.anle.clean), lấy hết (take_all), văn bản dài (tối đa ~220 nghìn ký tự) cắt theo token.
+# Điểm khởi đầu, ngưỡng chưa kiểm trên dữ liệu thật (vòng 1, TASKS.md mục F): văn bản pháp lý lặp khuôn ("Căn cứ", "Hội đồng xét xử nhận thấy") và nhiều số liệu,
+# nên dùng ngưỡng nới như phap_luat; không xoá dòng lặp liên văn bản (khuôn bản án là nội dung); dedup mờ theo số hiệu + năm + ngày (dedup_ident, như phap_luat).
+PROFILES["anle"] = SourceProfile(min_words=30, cross_line_clean=False, min_alpha=0.35, rep_soft=0.5, rep_hard=0.9,
+                                 rep_raw_hard=0.9, digit_soft=0.45, dedup_ident=True, take_all=True)
+# tulieuvankien (TL-20): văn kiện Đảng, QPPL, sách chính trị, tin / tiểu sử; chunk theo trang như giáo trình, ngưỡng pháp luật cho văn bản
+# ngắn (nghị quyết, công văn). dedup_ident: văn bản có số hiệu + ngày so với vbpl theo định danh (TL-23); sách / tin không có ident ("")
+# nên chỉ gộp khi gần như y hệt (ngưỡng thứ ba của ident_thresholds). Điểm khởi đầu, chưa kiểm trên dữ liệu thật.
+PROFILES["tulieuvankien"] = SourceProfile(chunked=True, take_all=True, min_words=30, cross_line_clean=False, min_alpha=0.35, rep_soft=0.5,
+                                          rep_hard=0.9, rep_raw_hard=0.9, digit_soft=0.45, dedup_ident=True,
+                                          allowed_langs=("vi", "en"), min_lang_score=0.5)
+# FinePDFs (docs/design/FinePDFs.md mục 7): chữ đã trích sẵn nhưng dài (sách, báo cáo hàng nghìn trang), nên chunked + take_all như giáo trình; giữ cả tiếng Anh
+# (NS-28); docling ra bảng markdown nên keep_table_cells. Ngưỡng là điểm khởi đầu, chưa kiểm trên dữ liệu thật (bước F3a).
+PROFILES["finepdfs_edu_vi"] = SourceProfile(chunked=True, take_all=True, min_words=80, allowed_langs=("vi", "en"), min_lang_score=0.5,
+                                            keep_table_cells=True, junk_min_share=0.15)
+PROFILES["finepdfs_vi"] = PROFILES["finepdfs_edu_vi"]
 
 # Cơ cấu mặc định khi không chỉ định --mix (tỷ lệ, sẽ được quy về --total).
 DEFAULT_MIX: dict[str, int] = {"sea_pile_v2": 30, "sea_lion_pile_v1": 30, "sea_instruct_2602": 15, "stbook": 25}
@@ -107,7 +131,8 @@ OPEN_RIGHTS = frozenset({"open", "cleared"})
 # cao. Cùng mức thì xét điểm chất lượng rule (R-19). Thứ tự trong nhóm SEA (v2 / v1) và trong nhóm "các dataset khác"
 # chưa chốt (R-15 a, b) nên để cùng mức. Nguồn không có ở đây dùng DEFAULT_PRIORITY.
 SOURCE_PRIORITY: dict[str, int] = {"vjol": 0, "sea_pile_v2": 1, "sea_lion_pile_v1": 1, "sea_instruct_2602": 1,
-                                   "stbook": 2, "phap_luat": 3, "phap_luat_legacy": 4}  # legacy sau bản hiện tại khi trùng (NS-38)
+                                   "stbook": 2, "phap_luat": 3, "phap_luat_legacy": 4, "tulieuvankien": 5,  # legacy sau bản hiện tại khi trùng (NS-38)
+                                   "finepdfs_edu_vi": 6, "finepdfs_vi": 6}  # NS-06: thấp nhất, trùng bản tự trích thì giữ bản tự trích (thiết kế ghi 4 nhưng 4, 5 đã dùng cho legacy / tulieuvankien)
 DEFAULT_PRIORITY = 3
 
 DEFAULT_TOKENIZER = "hf:Qwen/Qwen3-0.6B"  # tokenizer chính thức để đếm KPI và cắt đoạn (D-01, R-35)

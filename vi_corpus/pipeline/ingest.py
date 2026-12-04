@@ -19,8 +19,8 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from vi_corpus.common.registry import SourceSpec
-from vi_corpus.pipeline.config import RunConfig
-from vi_corpus.sea.reader import row_to_record, source_files
+from vi_corpus.pipeline.config import TAKE_ALL, RunConfig
+from vi_corpus.sea.reader import _iter_rows, row_to_record, source_files
 
 logger = logging.getLogger("vi_corpus")
 
@@ -77,16 +77,47 @@ def _sample_jsonl_gz(path: Path, k: int, rng: random.Random) -> list[tuple[int, 
     return sorted((i, json.loads(line)) for i, line in reservoir)
 
 
+def shard_files(files: list[Path], shard: tuple[int, int] | None) -> list[Path]:
+    """
+    Các file của phần I trong N phần (H-01): file thứ k (theo thứ tự đã sắp xếp) thuộc phần `k % N`.
+
+    Các phần không giao nhau và hợp lại đủ tập; N lớn hơn số file thì các phần cuối rỗng. shard=None trả về tất cả.
+    """
+    if not shard:
+        return files
+    i, n = shard
+    return files[i::n]
+
+
+def iter_text_source(spec: SourceSpec, data_root: Path, cfg: RunConfig) -> Iterator[dict]:
+    """
+    Đọc HẾT mọi dòng của các file thuộc phần `cfg.shard` (hoặc cả nguồn khi không chia phần) của nguồn text SEA (H-02).
+
+    Đọc từng lô (`iter_batches` cho parquet, stream cho jsonl.gz), không nạp cả file vào RAM; thứ tự file cố định nên chạy lại ra cùng kết quả.
+    """
+    for path in shard_files(source_files(spec, data_root), cfg.shard):
+        rel = str(path.relative_to(data_root)) if path.is_relative_to(data_root) else str(path)
+        for i, row in enumerate(_iter_rows(path, spec.fmt)):
+            yield row_to_record(spec, rel, i, row, with_meta=True)
+
+
 def sample_text_source(spec: SourceSpec, data_root: Path, n: int, cfg: RunConfig) -> list[dict]:
     """
     Lấy n bản ghi ngẫu nhiên (theo cfg.seed) từ một nguồn text, trải đều trên nhiều file.
 
-    Nếu nguồn có ít hơn n dòng thì trả về tất cả những gì có (log cảnh báo).
+    Nếu nguồn có ít hơn n dòng thì trả về tất cả những gì có (log cảnh báo). Khi n >= TAKE_ALL (`--take-all`) và hồ sơ
+    nguồn có `take_all` thì đọc hết các file của phần `cfg.shard` (H-02).
     """
+    if spec.fmt == "anle":  # AL-06: chữ từ PDF (checkpoint) + nhãn ViLA
+        from vi_corpus.anle.records import sample_records as anle_sample
+        return anle_sample(spec, data_root, n, cfg.seed, ids=read_ids_file(cfg.ids_file, spec.key))
     files = source_files(spec, data_root)
     if not files:
         logger.warning("Nguồn %s: không thấy file dữ liệu ở %s", spec.key, spec.path)
         return []
+    if spec.fmt in ("parquet", "jsonl.gz") and n >= TAKE_ALL and cfg.profile(spec.key).take_all:  # H-02: lấy hết, theo phần
+        return list(iter_text_source(spec, data_root, cfg))
+    files = shard_files(files, cfg.shard) if spec.fmt in ("parquet", "jsonl.gz") else files
     if spec.fmt in ("phap_luat", "phap_luat_legacy"):  # V-26: bảng gộp / legacy, đổi HTML sang chữ có giữ đoạn
         from vi_corpus.vbpl.records import sample_records
         return sample_records(spec, data_root, n, cfg.seed, ids=read_ids_file(cfg.ids_file, spec.key), shard=cfg.shard)
@@ -109,14 +140,22 @@ def sample_text_source(spec: SourceSpec, data_root: Path, n: int, cfg: RunConfig
 def iter_book_source(spec: SourceSpec, data_root: Path, cfg: RunConfig | None = None) -> Iterator[dict]:
     """Sinh bản ghi từng cuốn sách / tài liệu của nguồn dài (stbook đã làm sạch theo trang; giao_trinh, vjol đã làm sạch sẵn)."""
     shard = cfg.shard if cfg is not None else None
-    if shard and spec.key not in ("vjol", "vista"):
-        raise ValueError(f"--shard chỉ hỗ trợ nguồn vjol và vista, không hỗ trợ {spec.key}")
+    if shard and spec.key not in ("vjol", "vista", "finepdfs_edu_vi", "finepdfs_vi"):
+        raise ValueError(f"--shard chỉ hỗ trợ nguồn vjol, vista và finepdfs_*, không hỗ trợ {spec.key}")
     if spec.key == "stbook":
         from vi_corpus.stbook.ocr_books import iter_records
         yield from iter_records(spec, data_root, clean=True, with_meta=True)
     elif spec.key == "giao_trinh":
         from vi_corpus.giao_trinh.records import iter_records
         yield from iter_records(spec, data_root, with_meta=True)
+    elif spec.key == "tulieuvankien":
+        from vi_corpus.tulieuvankien.records import iter_records
+        yield from iter_records(spec, data_root, with_meta=True, ids=read_ids_file(cfg.ids_file if cfg else None, spec.key))
+    elif spec.key in ("finepdfs_edu_vi", "finepdfs_vi"):  # F1: chẻ trang theo page_ends; chia phần theo row group; không --take-all thì lấy mẫu theo ngân sách token
+        from vi_corpus.finepdfs.records import SAMPLE_OVERSHOOT, iter_records
+        n = cfg.mix.get(spec.key, TAKE_ALL) if cfg is not None else TAKE_ALL
+        budget = None if n >= TAKE_ALL else n * cfg.chunk_target_tokens * SAMPLE_OVERSHOOT
+        yield from iter_records(spec, data_root, with_meta=True, shard=shard, token_budget=budget, seed=cfg.seed if cfg is not None else 42)
     elif spec.key == "vjol":
         from vi_corpus.vjol.records import iter_records
         chooser = None
@@ -135,20 +174,34 @@ def iter_book_source(spec: SourceSpec, data_root: Path, cfg: RunConfig | None = 
         raise ValueError(f"Chưa có adapter nguồn sách cho {spec.key}")
 
 
-def input_files(spec: SourceSpec, data_root: Path, chunked: bool) -> list[Path]:
+def input_files(spec: SourceSpec, data_root: Path, chunked: bool, shard: tuple[int, int] | None = None) -> list[Path]:
     """
     Các file đầu vào stage ingest đọc cho một nguồn (dùng tính vân tay đầu vào, G-02): file parquet / jsonl.gz của nguồn
     text; file kết quả OCR (stbook) hoặc checkpoint trích text (giao_trinh, vjol; vjol thêm file metadata nối vào bản ghi)
     của nguồn sách.
     """
+    if spec.key == "anle":  # AL-06: checkpoint trích chữ + parquet nhãn ViLA
+        from vi_corpus.anle.layout import METADATA_REL, TEXT_DIR
+        from vi_corpus.vjol.extract import SYLLABLES_REL
+        extra = [data_root / "raw" / "anle" / METADATA_REL, data_root / SYLLABLES_REL]  # tập âm tiết quyết định trang nào bị bỏ vì lệch dấu
+        return sorted((data_root / TEXT_DIR).glob("*.json")) + [p for p in extra if p.is_file()]
     if not chunked:
-        return source_files(spec, data_root)
+        files = source_files(spec, data_root)
+        return shard_files(files, shard) if spec.fmt in ("parquet", "jsonl.gz") else files
+    if spec.key in ("finepdfs_edu_vi", "finepdfs_vi"):  # parquet của HF + kết quả bộ lọc chủ đề (đổi lựa chọn lọc thì ingest tự chạy lại)
+        from vi_corpus.finepdfs.layout import SELECTED_REL, TOPICS_REL, parquet_files
+        extra = [data_root / SELECTED_REL, data_root / TOPICS_REL]
+        return parquet_files(spec, data_root) + [p for p in extra if p.is_file()]
     if spec.key == "stbook":
         from vi_corpus.stbook.ocr_books import OCR_DIR
         return sorted((data_root / OCR_DIR).glob("*/*.json"))
     if spec.key == "giao_trinh":
         from vi_corpus.giao_trinh.extract import TEXT_DIR
         return sorted((data_root / TEXT_DIR).glob("*.json"))
+    if spec.key == "tulieuvankien":
+        from vi_corpus.tulieuvankien.extract import INDEX_REL, TEXT_DIR
+        index = data_root / INDEX_REL
+        return sorted((data_root / TEXT_DIR).glob("*.json")) + ([index] if index.is_file() else [])
     if spec.key == "vjol":
         from vi_corpus.vjol.extract import SYLLABLES_REL, TEXT_DIR
         from vi_corpus.vjol.records import METADATA_REL

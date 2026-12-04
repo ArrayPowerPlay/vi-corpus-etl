@@ -118,17 +118,17 @@ def test_profiles_and_priority():
 
 
 def test_take_all_cho_phap_luat():
-    """V-27: phap_luat* có cờ take_all nên `--take-all` nhận được; nguồn text khác (SEA) vẫn bị từ chối."""
+    """V-27: phap_luat* có cờ take_all nên `--take-all` nhận được; nguồn không có cờ take_all (và không phải nguồn sách) vẫn bị từ chối; SEA có cờ từ H-02."""
     import pytest
 
     from scripts.run_pipeline import specs_chunked, take_all_mix
     from vi_corpus.pipeline.config import TAKE_ALL
 
-    assert PROFILES["phap_luat"].take_all and PROFILES["phap_luat_legacy"].take_all and not PROFILES["sea_pile_v2"].take_all
+    assert PROFILES["phap_luat"].take_all and PROFILES["phap_luat_legacy"].take_all and PROFILES["sea_pile_v2"].take_all
     got = take_all_mix({"phap_luat": 1, "phap_luat_legacy": 1}, specs_chunked(SOURCES))
     assert got == {"phap_luat": TAKE_ALL, "phap_luat_legacy": TAKE_ALL}
-    with pytest.raises(ValueError, match="sea_pile_v2"):
-        take_all_mix({"phap_luat": 1, "sea_pile_v2": 1}, specs_chunked(SOURCES))
+    with pytest.raises(ValueError, match="nguon_la"):
+        take_all_mix({"phap_luat": 1, "nguon_la": 1}, specs_chunked(SOURCES))
 
 
 def test_in_id_shard_phan_roi_nhau():

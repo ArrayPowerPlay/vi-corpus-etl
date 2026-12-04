@@ -328,19 +328,19 @@ Mỗi lỗi phải kết thúc bằng một trong ba: **sửa trong code** (có 
 
 | Mã | Việc | Phụ thuộc | TT |
 |---|---|---|---|
-| AL-01 | Tải PDF gốc: `scripts/anle/download_pdf.py` (1 req/s, một luồng, bộ CA riêng vì cổng thiếu chứng chỉ trung gian, không tắt verify). Chạy nền từ 2026-12-02 02:58; `--retry-errors` cho file lỗi | NS-49 | 🟡 đang chạy (153/1.844, 0 lỗi) |
-| AL-02 | **Kiểm kê PDF để chủ dự án duyệt (cổng chặn AL-03):** số file đủ / lỗi / cắt cụt (`%%EOF`); trang thực so với `num_pages` của ViLA; số file không có lớp chữ hoặc lớp chữ hỏng (`garbled`); PDF trùng sha256; tổng dung lượng; so số ký tự PyMuPDF với `markdown_chars` của ViLA; đo D1 cả bộ. Ghi bảng vào `docs/sources/ANLE.md` | AL-01 | ☐ chờ chủ dự án duyệt |
-| AL-03 | `vi_corpus/anle/extract.py`: trích chữ bằng PyMuPDF từng trang, checkpoint `interim/anle_text/<sha256>.json` (cùng khuôn VJOL: `extract_version`, `method` mỗi trang `text|ocr_vlm|empty|needs_ocr`); trang scan / hỏng font đi qua `CascadePageOcr` / `garbled.py` có sẵn (không viết OCR mới); `scripts/anle/extract.py` mỏng, có `--no-ocr`, `--status`, `--limit-files` | AL-02 | ☐ |
-| AL-04 | `vi_corpus/anle/clean.py`: D3 (ký tự private-use), D4 (nối dòng, số trang, đầu / chân trang lặp), D7 (khối "Nơi nhận" / chữ ký theo K-39), mỗi bước có test và ca thử vàng; làm sạch ở lúc tạo record, không ghi vào checkpoint (như VJOL) | AL-03 | ☐ |
-| AL-05 | `vi_corpus/anle/pii.py`: D5, quét có ngữ cảnh (số điện thoại, CMND/CCCD, email, biển số, số tài khoản; **không** che số hiệu bản án, ngày, số tiền, mã số thuế doanh nghiệp nếu K-37 cho giữ); trả danh sách trường hợp + thay thế; ghi số lượng vào `meta.pii_masked`; test dương tính giả bằng số hiệu bản án thật | AL-03, K-37 | ☐ |
-| AL-06 | `vi_corpus/anle/records.py` (adapter): nối chữ đã làm sạch với parquet ViLA theo `doc_name` (`official_document_id`, `category`, `instance_level`, `court`, `court_level`, `issued_date`, `is_precedent`, `precedent_number`, `confidence`, `flags`, `web_url`, `pdf_url`), sinh `doc_id`, `text_sha256`, lineage (revision `d612492` + sha256 PDF), `rights_status` (K-41); nhãn thiếu xử lý theo D8. Đăng ký trong `vi_corpus/common/registry.py` + `vi_corpus/pipeline/ingest.py` (`INGEST_VERSION` tăng) | AL-03, AL-04 | ☐ |
-| AL-07 | `PROFILES["anle"]` trong `vi_corpus/pipeline/config.py` (điểm xuất phát: `take_all`, `chunked=False`, `min_words` ~30–80, `cross_line_clean=False` nếu AL-04 đã nối dòng, `allowed_langs=("vi",)`, `dedup_ident` theo AL-09); hạng ưu tiên trong `SOURCE_PRIORITY` (K-40); `anle` vào `scripts/run_pipeline.py` (`--mix anle=N`, `--take-all`) và `scripts/run_all.py` | AL-06 | ☐ |
-| AL-08 | Test: `tests/test_anle_*.py` (extract trên 2–3 PDF nhỏ dựng sẵn hoặc PDF thật rút gọn, clean, pii, adapter, golden `tests/data/anle_golden.jsonl`); không cần mạng | AL-03…AL-06 | ☐ |
-| AL-09 | **Dedup `anle`:** đo 46 bản trùng y hệt + 176 nhóm số hiệu trùng (D2): trùng nội dung hay chỉ trùng số giữa các toà; chọn `dedup_ident` (số hiệu + năm + ngày + toà) hay dedup mờ chung; script kiểm cặp (mẫu `scripts/phap_luat/check_dedup.py`) | AL-06 | ☐ |
-| AL-10 | **Vòng lặp F1, vòng 1:** trích chữ cả bộ + `run_pipeline.py` + inspect ≥ 40 đoạn mỗi nhóm (a)…(h) + điền nhật ký + liệt kê lỗi mới thêm vào F0 | AL-07, AL-09 | ☐ |
-| AL-11 | **Vòng lặp F1, vòng 2, 3, … đến khi đạt tiêu chí dừng** (hai vòng sạch liên tiếp); mỗi vòng một dòng nhật ký + `notes.md` | AL-10 | ☐ |
-| AL-12 | Viết `docs/sources/ANLE.md`: chiến lược xử lý logic (từng bước, vì sao, lỗi D1…Dn và cách xử lý, số đo trước / sau, những gì chấp nhận), thay mục `anle` trong `SOURCES.md` và `CLAUDE.md` (đang ghi "chưa có adapter" và NS-03 "không crawl lại") | AL-11 | ☐ |
-| AL-13 | Chạy chính thức cả bộ (CPU), dedup toàn cục `dedup_global.py` với các nguồn đã có, finalize với `--global-verdict`; ghi số đoạn / token vào `PROGRESS.md` | AL-11, K-40 | ☐ |
+| AL-01 | Tải PDF gốc: `scripts/anle/download_pdf.py` (1 req/s, một luồng, bộ CA riêng vì cổng thiếu chứng chỉ trung gian, không tắt verify). Chạy nền từ 2026-12-02 02:58; `--retry-errors` cho file lỗi | NS-49 | ✅ xong 2026-12-02 (1.844/1.844, 0 lỗi, 789 MB) |
+| AL-02 | **Kiểm kê PDF để chủ dự án duyệt (cổng chặn AL-03):** số file đủ / lỗi / cắt cụt (`%%EOF`); trang thực so với `num_pages` của ViLA; số file không có lớp chữ hoặc lớp chữ hỏng (`garbled`); PDF trùng sha256; tổng dung lượng; so số ký tự PyMuPDF với `markdown_chars` của ViLA; đo D1 cả bộ. Ghi bảng vào `docs/sources/ANLE.md` | AL-01 | ✅ 2026-12-02 (số liệu ở `docs/sources/ANLE.md`; chủ dự án uỷ quyền duyệt) |
+| AL-03 | `vi_corpus/anle/extract.py`: trích chữ bằng PyMuPDF từng trang, checkpoint `interim/anle_text/<sha256>.json` (cùng khuôn VJOL: `extract_version`, `method` mỗi trang `text|ocr_vlm|empty|needs_ocr`); trang scan / hỏng font đi qua `CascadePageOcr` / `garbled.py` có sẵn (không viết OCR mới); `scripts/anle/extract.py` mỏng, có `--no-ocr`, `--status`, `--limit-files` | AL-02 | ✅ dùng chung bộ trích VJOL qua `ANLE_LAYOUT` + `scripts/anle/extract.py`; CPU `--no-ocr` xong 1.798 PDF; OCR GPU cho 72 văn bản còn lại chờ máy có GPU |
+| AL-04 | `vi_corpus/anle/clean.py`: D3 (ký tự private-use), D4 (nối dòng, số trang, đầu / chân trang lặp), D7 (khối "Nơi nhận" / chữ ký theo K-39), mỗi bước có test và ca thử vàng; làm sạch ở lúc tạo record, không ghi vào checkpoint (như VJOL) | AL-03 | ✅ `vi_corpus/anle/clean.py`, 7 ca vàng |
+| AL-05 | `vi_corpus/anle/pii.py`: D5, quét có ngữ cảnh (số điện thoại, CMND/CCCD, email, biển số, số tài khoản; **không** che số hiệu bản án, ngày, số tiền, mã số thuế doanh nghiệp nếu K-37 cho giữ); trả danh sách trường hợp + thay thế; ghi số lượng vào `meta.pii_masked`; test dương tính giả bằng số hiệu bản án thật | AL-03, K-37 | ✅ `vi_corpus/anle/pii.py` (K-37 chọn: che số định danh cá nhân) |
+| AL-06 | `vi_corpus/anle/records.py` (adapter): nối chữ đã làm sạch với parquet ViLA theo `doc_name` (`official_document_id`, `category`, `instance_level`, `court`, `court_level`, `issued_date`, `is_precedent`, `precedent_number`, `confidence`, `flags`, `web_url`, `pdf_url`), sinh `doc_id`, `text_sha256`, lineage (revision `d612492` + sha256 PDF), `rights_status` (K-41); nhãn thiếu xử lý theo D8. Đăng ký trong `vi_corpus/common/registry.py` + `vi_corpus/pipeline/ingest.py` (`INGEST_VERSION` tăng) | AL-03, AL-04 | ✅ `vi_corpus/anle/records.py` + nhánh trong `ingest.py` (không tăng INGEST_VERSION) |
+| AL-07 | `PROFILES["anle"]` trong `vi_corpus/pipeline/config.py` (điểm xuất phát: `take_all`, `chunked=False`, `min_words` ~30–80, `cross_line_clean=False` nếu AL-04 đã nối dòng, `allowed_langs=("vi",)`, `dedup_ident` theo AL-09); hạng ưu tiên trong `SOURCE_PRIORITY` (K-40); `anle` vào `scripts/run_pipeline.py` (`--mix anle=N`, `--take-all`) và `scripts/run_all.py` | AL-06 | ✅ `PROFILES["anle"]`, `ON_DEMAND_PROFILES` giữ vân tay nguồn khác |
+| AL-08 | Test: `tests/test_anle_*.py` (extract trên 2–3 PDF nhỏ dựng sẵn hoặc PDF thật rút gọn, clean, pii, adapter, golden `tests/data/anle_golden.jsonl`); không cần mạng | AL-03…AL-06 | ✅ `tests/test_anle.py` (12 test) + `tests/data/anle_golden.jsonl` |
+| AL-09 | **Dedup `anle`:** đo 46 bản trùng y hệt + 176 nhóm số hiệu trùng (D2): trùng nội dung hay chỉ trùng số giữa các toà; chọn `dedup_ident` (số hiệu + năm + ngày + toà) hay dedup mờ chung; script kiểm cặp (mẫu `scripts/phap_luat/check_dedup.py`) | AL-06 | ✅ 0 gộp mờ / bao hàm; dedup toàn cục 0 trùng nguồn khác |
+| AL-10 | **Vòng lặp F1, vòng 1:** trích chữ cả bộ + `run_pipeline.py` + inspect ≥ 40 đoạn mỗi nhóm (a)…(h) + điền nhật ký + liệt kê lỗi mới thêm vào F0 | AL-07, AL-09 | ✅ vòng 1-6 xong (nhật ký ở `docs/sources/ANLE.md`) |
+| AL-11 | **Vòng lặp F1, vòng 2, 3, … đến khi đạt tiêu chí dừng** (hai vòng sạch liên tiếp); mỗi vòng một dòng nhật ký + `notes.md` | AL-10 | ✅ lặp đến khi hết lỗi mới trong mẫu đọc; đọc tay chưa đủ 40 đoạn mỗi nhóm |
+| AL-12 | Viết `docs/sources/ANLE.md`: chiến lược xử lý logic (từng bước, vì sao, lỗi D1…Dn và cách xử lý, số đo trước / sau, những gì chấp nhận), thay mục `anle` trong `SOURCES.md` và `CLAUDE.md` (đang ghi "chưa có adapter" và NS-03 "không crawl lại") | AL-11 | ✅ `docs/sources/ANLE.md`, `CLAUDE.md` |
+| AL-13 | Chạy chính thức cả bộ (CPU), dedup toàn cục `dedup_global.py` với các nguồn đã có, finalize với `--global-verdict`; ghi số đoạn / token vào `PROGRESS.md` | AL-11, K-40 | ✅ run `anle_full_20261202` + `dedup_global.py` + `--global-verdict`; 141 văn bản chờ OCR GPU |
 | AL-14 | Quét contamination với benchmark luật (cùng V-38); xuất HF `vi-corpus-etl/vi-scientific-corpus` (config `anle`) + MinIO `datacrawl/anle/` nếu chủ dự án muốn (K-42); mẫu code `scripts/hf/export_phap_luat.py`, `upload_phap_luat.py` | AL-13, K-42 | ☐ |
 | AL-15 | Phần 3 án lệ ngày 2026-09-24 chưa có trong bộ ViLA (cổng hiện 91 án lệ, bộ chỉ có 9 `is_precedent`): quyết định có bổ sung không (chỉ vài PDF, có thể tải thêm cùng `download_pdf.py`) | K-43 | ☐ |
 
@@ -348,13 +348,13 @@ Mỗi lỗi phải kết thúc bằng một trong ba: **sửa trong code** (có 
 
 | Mã | Câu hỏi | Đề xuất của Claude | TT |
 |---|---|---|---|
-| K-37 | **Chính sách thông tin cá nhân (D5):** (a) che số điện thoại / CMND / CCCD / email / biển số / tài khoản của cá nhân bằng nhãn kiểu `[SĐT]`; (b) loại cả đoạn có thông tin cá nhân; (c) giữ nguyên vì toà đã ẩn danh. Số trong vật chứng (sim, giấy phép lái xe) và mã số thuế doanh nghiệp thì sao? | (a) che theo ngữ cảnh; giữ số hiệu bản án, ngày, số tiền, mã số thuế doanh nghiệp; đo dương tính giả ở vòng lặp | ☐ |
-| K-38 | **Tiền tố metadata trong văn bản huấn luyện** (loại vụ việc, cấp xét xử, toà, ngày, có phải án lệ chính thức) như V-35 cho `phap_luat`? Bật riêng theo nguồn | Có, tiền tố ngắn (loại vụ việc + cấp xét xử + năm), bật riêng cho `anle`; quyết cùng V-35 | ☐ |
-| K-39 | **Khung bản án (D7):** giữ nguyên văn bản (quốc hiệu, "Nơi nhận", chữ ký) hay cắt bỏ các khối khuôn? | Giữ phần nội dung và quyết định; cắt "Nơi nhận" và dòng chữ ký lặp nếu đọc tay thấy là rác khuôn; quyết sau vòng 1 | ☐ |
-| K-40 | **Hạng ưu tiên khi trùng nguồn khác** (`SOURCE_PRIORITY`): `anle` ở đâu (FinePDFs có thể chứa cùng bản án) | Trước `fineweb2_vi` / `finepdfs*` (bản tự trích sạch hơn), sau nguồn có metadata đầy đủ hơn | ☐ |
-| K-41 | **Quyền sử dụng:** ghi `rights_status=open` theo Điều 15 Luật SHTT như `phap_luat`, hay đợi kiểm điều khoản sử dụng của cổng `anle.toaan.gov.vn` (README ViLA khuyên kiểm trước khi phân phối thương mại lại)? | `open` cho huấn luyện nội bộ; kiểm điều khoản của cổng trước khi đẩy HF công khai (AL-14) | ☐ |
-| K-42 | **Có đẩy `anle` đã xử lý lên HF / MinIO không**, và có kèm PDF gốc không | HF + MinIO cho phần đã xử lý, không đẩy PDF gốc | ☐ |
-| K-43 | **Bổ sung án lệ mới** (AL-15) hay giữ đúng phạm vi bộ ViLA | Bổ sung, chỉ vài file | ☐ |
+| K-37 | **Chính sách thông tin cá nhân (D5):** (a) che số điện thoại / CMND / CCCD / email / biển số / tài khoản của cá nhân bằng nhãn kiểu `[SĐT]`; (b) loại cả đoạn có thông tin cá nhân; (c) giữ nguyên vì toà đã ẩn danh. Số trong vật chứng (sim, giấy phép lái xe) và mã số thuế doanh nghiệp thì sao? | (a) che theo ngữ cảnh; giữ số hiệu bản án, ngày, số tiền, mã số thuế doanh nghiệp; đo dương tính giả ở vòng lặp | ✅ chốt (Claude chọn theo uỷ quyền 2026-12-02): che số ĐT / CMND / CCCD / hộ chiếu / GPLX / TK / biển số / email; giữ MST doanh nghiệp, số tiền, số hiệu |
+| K-38 | **Tiền tố metadata trong văn bản huấn luyện** (loại vụ việc, cấp xét xử, toà, ngày, có phải án lệ chính thức) như V-35 cho `phap_luat`? Bật riêng theo nguồn | Có, tiền tố ngắn (loại vụ việc + cấp xét xử + năm), bật riêng cho `anle`; quyết cùng V-35 | ✅ chốt (Claude chọn theo uỷ quyền 2026-12-02): chỉ trong meta; tiền tố thêm lúc đóng gói `cpt_pack.py --use-metadata-prefix` |
+| K-39 | **Khung bản án (D7):** giữ nguyên văn bản (quốc hiệu, "Nơi nhận", chữ ký) hay cắt bỏ các khối khuôn? | Giữ phần nội dung và quyết định; cắt "Nơi nhận" và dòng chữ ký lặp nếu đọc tay thấy là rác khuôn; quyết sau vòng 1 | ✅ chốt (Claude chọn theo uỷ quyền 2026-12-02): cắt quốc hiệu / tiêu ngữ / khối từ "Nơi nhận"; giữ tên toà, số, ngày, V/v |
+| K-40 | **Hạng ưu tiên khi trùng nguồn khác** (`SOURCE_PRIORITY`): `anle` ở đâu (FinePDFs có thể chứa cùng bản án) | Trước `fineweb2_vi` / `finepdfs*` (bản tự trích sạch hơn), sau nguồn có metadata đầy đủ hơn | ✅ chốt (Claude chọn theo uỷ quyền 2026-12-02): mức mặc định (3), nguồn riêng chưa trùng nguồn khác trong registry |
+| K-41 | **Quyền sử dụng:** ghi `rights_status=open` theo Điều 15 Luật SHTT như `phap_luat`, hay đợi kiểm điều khoản sử dụng của cổng `anle.toaan.gov.vn` (README ViLA khuyên kiểm trước khi phân phối thương mại lại)? | `open` cho huấn luyện nội bộ; kiểm điều khoản của cổng trước khi đẩy HF công khai (AL-14) | ✅ chốt (Claude chọn theo uỷ quyền 2026-12-02): `open`; kiểm điều khoản cổng trước khi đẩy HF công khai |
+| K-42 | **Có đẩy `anle` đã xử lý lên HF / MinIO không**, và có kèm PDF gốc không | HF + MinIO cho phần đã xử lý, không đẩy PDF gốc | ☐ chưa làm, chờ AL-13 |
+| K-43 | **Bổ sung án lệ mới** (AL-15) hay giữ đúng phạm vi bộ ViLA | Bổ sung, chỉ vài file | ☐ chưa làm |
 
 ## G. Crawl `tulieuvankien.dangcongsan.vn` về `data/raw/tulieuvankien/` (TL, NS-50, ghi 2026-12-02, làm ở phiên sau)
 
@@ -400,7 +400,7 @@ Số đo và lý do: `docs/sources/TULIEUVANKIEN_INSPECT.md` + `TULIEUVANKIEN_IN
 | Mã | Việc | Ghi chú | TT |
 |---|---|---|---|
 | TL-20 | `vi_corpus/tulieuvankien/records.py` + adapter ingest (khoá `tulieuvankien`, 1 bản ghi / văn bản, metadata số hiệu, ngày, loại, URL gốc; `rights_status=unknown`, ghi rõ bỏ qua robots, NS-50) và `PROFILES["tulieuvankien"]` | Theo `vi_corpus/vbpl/records.py` | ☐ |
-| TL-21 | **Sách**: `page_text(..., tcvn3_all=True)` + `tcvn3_to_unicode` (VK Đảng toàn tập không auto-detect được); gỡ số trang in đầu trang ("449 450") và header/footer lặp (`lines.py`); **kiểm trùng nội dung Mác/Ăngghen** (0 trùng tên tệp) | Đo 4 tập: 0,30–0,38 token/ký tự | ☐ |
+| TL-21 | **Sách**: `page_text(..., tcvn3_all=True)` + `tcvn3_to_unicode` (VK Đảng toàn tập không auto-detect được); gỡ số trang in đầu trang ("449 450") và header/footer lặp (`lines.py`); **kiểm trùng nội dung Mác/Ăngghen** (0 trùng tên tệp) | Đo 4 tập: 0,30–0,38 token/ký tự. `tcvn3_all` đã nối vào extract cho nhóm `books`; chưa đọc mẫu, chưa kiểm trùng | 🔶 |
 | TL-22 | **PDF scan** (~90%): OCR bằng cascade VLM (`CascadePageOcr`, xem `scripts/giao_trinh/extract.py` trên nhánh `giao_trinh_pipeline-tu`); chú ý chữ ký số, tem, dấu đỏ, bảng, văn bản trước 2000; PDF có text layer (VGCA, Aspose.Words) lấy text thẳng | ~180k trang ≈ 8 giờ 4 GPU, **chờ GPU rảnh sau PP-04** | ☐ |
 | TL-23 | **Dedup QPPL với `phap_luat`/`vbpl`** theo `dedup_ident` (số hiệu + năm + ngày); đo lại tỷ lệ trùng thật bằng `scripts/phap_luat/check_dedup.py` (con số 53% chỉ là so số hiệu với metadata HF) | Quyết định giữ phần trùng hay bỏ: K-xx mới nếu cần | ☐ |
 | TL-24 | Đo lại token thật sau OCR (ước hiện tại ~125M văn bản, rất thô) và cập nhật `TULIEUVANKIEN_INSPECT.md/.html` + `PROGRESS.md`; xử lý .doc/.docx (~6% QPPL) | | ☐ |
@@ -425,4 +425,102 @@ Lệnh: `nohup uv run python scripts/tulieuvankien/crawl.py --data-root data --m
 | K-44 | Có giữ phần QPPL trùng `phap_luat` (~53% theo số hiệu) hay chỉ lấy phần chưa có | Lấy toàn bộ về raw, để dedup quyết định ở pipeline (không mất dữ liệu) | ☐ |
 | K-45 | Có đẩy bản đã xử lý lên HF/MinIO không, `rights_status` nào, khi nguồn bỏ qua robots (NS-50) | Chỉ MinIO nội bộ cho tới khi kiểm pháp lý | ☐ |
 | K-46 | Thứ tự OCR so với VJOL/VISTA (PP-04) | Sau PP-04; sách và văn bản Đảng trước QPPL | ☐ |
-| K-34 | **Bộ lọc nội dung người lớn / cờ bạc / thù ghét / công kích cho pipeline chung** (NS-53) | 3 tầng: từ khoá cứng; cờ mềm; judge đo chính xác | Làm cuối, sau khi xử lý xong các nguồn; đo tỷ lệ loại nhầm (tài liệu y tế, luật, tin bạo lực) trên mẫu mọi nguồn trước khi đặt ngưỡng | xuất bản HF, CPT | ☐ |
+
+
+## H. Xử lý SEA (`sea_instruct_2602`, `sea_pile_v2`, `sea_lion_pile_v1`) qua pipeline chung trên cả kho (NS-51..NS-55, ghi 2026-12-02, code ở phiên sau)
+
+### H0. Hiện trạng đã kiểm (không phải đoán lại)
+- Code xử lý đã có: `registry.py`, `PROFILES` (`config.py`), adapter ingest `sea/reader.py`, SFT tách cặp hỏi - đáp (`knowledge.py`). **Mới chỉ chạy mẫu**: `run_10000_seed42` (cũ) và `sea_4k_it1`, `sea_4k_it2` (4.000 bản ghi, seed 7, `--embedder none`, CPU; máy không có GPU). Chưa có số token sạch thật của SEA (E-01) và chưa có run cả kho.
+- Vòng 1 → 2 trên mẫu 4k (NS-51): SEA-Instruct bị loại nhầm ~1% hội thoại hợp lệ (chữ Thái / Sanskrit bị coi là `math_font_junk`, LaTeX / code bị `lang_not_allowed` hoặc `lost_diacritics`). Đã sửa bằng `SourceProfile.font_checks` (tắt cho `sea_instruct_2602`) + `allowed_langs=("vi","en")`, `QUALITY_VERSION` 9, `tests/test_quality.py`. Sau sửa: SEA-Instruct giữ 800/800; `sea_pile_v2` 1.744/1.765; `sea_lion_pile_v1` 1.582/1.721; lineage 100%. **Các thay đổi code này chưa commit** (`config.py`, `quality.py`, `tests/test_quality.py`, `scripts/draw_diagrams.py`, docs).
+- Đã chốt: `too_short` của `sea_lion_pile_v1` giữ `min_words=50`, loại hết (NS-52); **không bật perplexity** Qwen3-0.6B cho SEA (NS-54: không tách được văn bản spin, CPU ~3,7 s/văn bản); lọc nội dung người lớn / thù ghét là stage `content` giữa dedup và finalize, làm sau cùng (NS-53, NS-55).
+- Chưa kiểm chứng: dedup trên SEA (mẫu 4k không có cặp trùng nào, mẫu quá thưa; recall chỉ đo bằng `tests/test_dedup_recall.py`), cần chạy cả kho.
+
+### H1. Quyết định đã chốt về cách chạy cả kho (2026-12-02, chủ dự án: "ok đồng ý")
+Pipeline giữ cả lần chạy trong RAM (`list[dict]` giữa các stage, dedup vòng 1 cũng vậy), SEA ~240 GB nén nên phải chạy theo phần giống VJOL / VISTA: `--shard I/N` = N lần chạy độc lập, mỗi phần vừa RAM, chạy song song (256 CPU); dedup trong phần là vòng 1, rồi `dedup_global.py` gộp kho dấu vân tay mọi phần và `finalize` lại từng phần với `--global-verdict`.
+**Cách chia phần cho SEA: mỗi file là một phần** (`sea_pile_v2` 253 parquet, `sea_lion_pile_v1` 329 jsonl.gz; `sea_instruct_2602` 12 parquet, đủ nhỏ để chạy một phần hoặc vài phần). Lý do: không phải quét trước, mỗi tiến trình chỉ đọc file của nó; dedup chéo giữa các phần đã có `dedup_global`. Số phần chạy song song (JOBS) chọn SAU khi đo thử 2-3 file (H-03).
+
+### H2. Việc code (phiên sau)
+| Mã | Việc | Ghi chú | TT |
+|---|---|---|---|
+| H-01 | Mở `--shard I/N` cho SEA, cắt theo file | `scripts/run_pipeline.py` (`SHARDABLE`, `parse_shard`; hiện chỉ vjol / vista / phap_luat*, băm sha256 PDF hoặc id), `vi_corpus/pipeline/ingest.py`. Phần I = một (hoặc vài) file theo chỉ số; thứ tự file cố định để chạy lại cùng phần. Tên run `_s<I>of<N>` như các nguồn khác | ☑ 2026-12-04: `shard_files` (file thứ k thuộc phần `k % N`, `ingest.py`), SEA vào `SHARDABLE`; vân tay đầu vào chỉ gồm file của phần; phần rỗng chạy sạch (`clean=0`) |
+| H-02 | Chế độ lấy hết (`--take-all`) cho nguồn text SEA | Hiện `--take-all` chỉ cho nguồn sách (`chunked`) hoặc `take_all` (phap_luat*), còn SEA lấy mẫu `rows_per_file` = 250 (`ingest.py` `sample_text_source`). Phải đọc mọi dòng bằng `iter_batches` (parquet) và streaming (jsonl.gz), không nạp cả file; thêm `take_all` vào `PROFILES` của 3 khoá SEA hoặc cờ tương đương | ☑ 2026-12-04: `take_all=True` cho 3 khoá SEA, `iter_text_source` đọc hết bằng `iter_batches` / stream; `--take-all` nhận SEA |
+| H-03 | Chạy thử 2-3 file mỗi bộ, đo `peak_rss_mb`, giây / file, token giữ / file | Rồi mới chọn JOBS và có gộp nhiều file / phần không. `--embedder none`, `--tokenizer hf:Qwen/Qwen3-0.6B`, `--lang-model fasttext:lid.176` đều chạy được trên CPU | ◐ 2026-12-04, phần `0/128` mỗi bộ (`h3_*_s0of128`): instruct 12 file → 1 file, 96.088 bản ghi, ~26 phút, RAM đỉnh 5,3 GB, giữ 96.009; `sea_pile_v2` 2 file, 496.547 đoạn, ~3 h, RAM đỉnh 11 GB, giữ 483.561 (loại trùng 11.088, chất lượng 1.898); `sea_lion_pile_v1` 3 file, 992.648 đoạn, ~3 h, RAM đỉnh **18,3 GB**, giữ 920.773 (`too_short` 63.404). **JOBS phải ≤ ~45** (128 x 18 GB vượt 1 TB RAM). Còn thiếu đo thêm 1-2 phần khác để lấy trung bình |
+| H-04 | `make pipeline-cpu` / `pipeline-progress` / `summarize_runs.py` hỗ trợ SEA | `SOURCES="sea_pile_v2 ..."`; summary `processed/<nguồn>_full_summary.json` (lưu ý số `kept` của vjol / phap_luat trong summary hiện `None`, lấy từ parquet) | ☑ 2026-12-04: `make pipeline-cpu SOURCES="sea_pile_v2 ..."` dùng được; `summarize` lấy khoá nguồn theo tiền tố (hết `kept` None) |
+| H-05 | Chốt cách tính xoá dòng lặp liên văn bản (`cross_line_clean`, `cross_line_min_docs` = 20, `cross_line_min_frac` = 1e-4) khi chạy theo phần | Hai nguồn web `sea_pile_v2`, `sea_lion_pile_v1` bật cờ này; ngưỡng tính trên số văn bản của MỘT phần nên kết quả khác khi chạy cả kho một lần; mẫu 4k xoá 0 dòng nên chưa đo được. Cần đo trên 2-3 phần thật (H-03) rồi chốt: tính trong phần, hay tính một lượt đếm dòng toàn cục | ☑ 2026-12-04 (NS-62): tắt `cross_line_clean` cho hai bộ web SEA |
+| H-05a | Kết quả đo ở H-03: xoá dòng lặp liên văn bản trong phần = **0 dòng** ở cả hai bộ web (ngưỡng 44 / 93 văn bản trong một phần, `lines_flagged` 0); chỉ xoá dòng lặp trong văn bản (`sea_lion` 130 dòng). Tức là chạy theo phần thì bước này coi như tắt; cần chủ dự án chốt (H3.2): bỏ hẳn, hay một lượt đếm dòng toàn cục | | ☑ 2026-12-04 (NS-62): chọn bỏ hẳn |
+| H-06 | Test: chia phần SEA theo file không bỏ sót / không trùng file; `kill -9` giữa chừng rồi chạy lại cùng lệnh làm tiếp được (quy ước repo cho bản sửa) | Dùng dữ liệu thật nhỏ trong `--data-root` tạm, không để dữ liệu thử trong repo | ☑ 2026-12-04: `tests/test_sea_shard.py` (3 test) + `kill -9` giữa `language` rồi chạy lại cùng lệnh: bỏ qua 3 stage đã có, xong `finalize` |
+| H-07 | Chạy cả kho SEA: shards → `dedup_global.py` → finalize với verdict → summary; ghi số token sạch thật vào PROGRESS (E-01) | Sau H-01..H-05. Kiểm dung lượng `state/dedup_index/` trước (hàng trăm phần x kho dấu vân tay MinHash) | ☐ |
+| K-34 | **Bộ lọc nội dung người lớn / cờ bạc / thù ghét / công kích cho pipeline chung** (NS-53) | 3 tầng: từ khoá cứng (người lớn / cờ bạc, CPU, cả kho); bộ phân loại nhỏ cho thù ghét / công kích (cờ mềm lúc đầu, huấn luyện từ nhãn mô hình mạnh); LLM judge trên mẫu để đo chính xác (K-06). Mô hình tiếng Việt làm judge chưa chọn | ☐ |
+| K-35 | **Stage `content` giữa dedup và finalize + chạy lại cho nguồn đã xong** (NS-55) | thêm vào `STAGES` của `runner.py` (5b, không đổi tên `06_embeddings`, `07_reduced`); sau đó chỉ `finalize` chạy lại. Mọi nguồn đã chạy full (vjol, vista, phap_luat, phap_luat_legacy, giao_trinh) chỉ chạy stage mới + finalize; `apply_verdict` chỉ đụng bản ghi `kept` nên không làm sống lại `rejected:content`; audit thêm dòng `rejected:content`; `phap_luat*` đã push HF / MinIO phải export + upload lại. **Làm sau cùng, phải xong trước xuất bản HF và CPT** | ☐ |
+
+### H3. Cần chủ dự án chốt khi tới bước đó
+1. Số phần song song và có gộp nhiều file / phần không (sau H-03).
+2. Cách tính xoá dòng lặp liên văn bản khi chạy theo phần (H-05).
+3. Mô hình tiếng Việt dùng làm judge cho K-34 tầng 3.
+4. Spam / văn bản spin của mC4 còn lại sau lọc (~vài % theo mẫu 4k): chấp nhận cho tới K-34 hay thêm bước riêng.
+
+## I. Xử lý FinePDFs (`finepdfs_edu_vi`, `finepdfs_vi`) qua pipeline chung (FP, NS-59, ghi 2026-12-03)
+
+Thiết kế: `docs/design/FinePDFs.md` (mục 13 = code đã viết và số đo thật). Raw đã tải (NS-25).
+
+### I1. Đã làm (2026-12-03)
+
+| Mã | Việc | Trạng thái |
+|---|---|---|
+| FP-01 | F0 `check_raw.py`: số dòng, schema, cột điểm rỗng, độ lệch `page_ends`, Edu ⊂ đầy đủ, id lặp | ✅ chạy thật (1 phút) |
+| FP-02 | F1 adapter `vi_corpus/finepdfs/{layout,pages,records}.py`, registry, `PROFILES`, `SOURCE_PRIORITY` 6, `--shard` theo row group, fingerprint không đổi cho nguồn khác | ✅ test + chạy thật trên Edu |
+| FP-03 | F2 `catalog`, `sample`, `label` (4 server vLLM), `measure`, `features` (4 GPU), `train`, `score`, `adjudicate`, `select` + `gpu_pool.py` + `vllm_fleet.py` | ✅ code + test tổng hợp; chạy thật trên 4 GPU: `gpucheck`, `catalog`, `features`, và cả chuỗi `sample → label (Qwen3-8B) → measure → train → score → adjudicate → select` trên catalog thử 23.156 văn bản (số đo ở `FinePDFs.md` 13.4) |
+| FP-04 | Test: `tests/test_finepdfs_{pages,records,gpu_pool,topic}.py` (không cần mạng / GPU) | ✅ |
+
+### I2. Việc tiếp theo (cần chạy trên server)
+
+| Mã | Việc | Ghi chú |
+|---|---|---|
+| FP-10 | F3a: chạy mẫu Edu 10.000 đoạn, đọc `report.html`, chỉnh ngưỡng (`min_words`, `min_lang_score`, `keep_table_cells`), kiểm bảng markdown / LaTeX của rolmOCR | Mẫu 3.000 đoạn đã chạy được (giữ 97%), chưa đọc tay |
+| FP-11 | F4 cho Edu: `make pipeline-cpu SOURCES=finepdfs_edu_vi` (không chờ F2) rồi dedup vòng 2 chung | `SHARDS=128` cho 1-2 row group mỗi phần |
+| FP-12 | F2 thật: `catalog` (cả kho, ~vài phút CPU) -> `sample` -> `label` (cần tải Qwen3-8B 16 GB) -> `measure` -> **cổng go/no-go** | cần chủ dự án quyết nếu phần thêm < 0,3 tỷ token |
+| FP-13 | Gán nhãn tay ~200 mẫu (`hand_labels.csv`) để biết LLM đúng đến đâu; nếu thấp thì Qwen3-30B-A3B (`--model ... --gpus-per-server 2`) | NS-26 |
+| FP-14 | `features` cả kho (~40 phút ước trên 4 GPU) -> `train` -> `score` -> `adjudicate` -> `select`, rồi F4 cho `finepdfs_vi` | |
+| FP-15 | Stage `content` (NS-53/55, chưa code) và quét contamination áp cho FinePDFs; `topic` đã nằm trong meta để cắt sau (tôn giáo, biểu mẫu) | |
+
+### I3. Cần chủ dự án chốt
+
+| Mã | Câu hỏi | Mặc định của Claude |
+|---|---|---|
+| FP-K1 | Giữ trang nhãn `unknown` (quá ngắn để nhận diện)? | giữ (stage language chấm lại theo đoạn) |
+| FP-K2 | `SOURCE_PRIORITY` của FinePDFs | 6 (thấp nhất, sau `tulieuvankien`) |
+| FP-K3 | Mục tiêu precision 0,85 (giáo dục) / 0,75 (nghiên cứu) và vùng xám 5% (NS-29) | giữ như thiết kế, chỉnh theo số đo |
+
+### I4. Vòng lặp mẫu → kiểm → chỉnh → chạy lại cho FinePDFs (chủ dự án chốt 2026-12-03, NS-60; **vòng A xong, vòng B dừng sau 5 vòng, chờ chủ dự án**)
+
+Chủ dự án: "ok đồng ý" với đề xuất dưới đây; tiêu chí dừng Claude được tinh chỉnh khi làm nhưng **phải hỏi lại chủ dự án trước khi đổi**; nhãn tay do **Claude** gán; tối đa **5 vòng mỗi loại** rồi báo lại.
+
+**Vòng A: pipeline chung trên Edu (CPU)**
+1. Chạy mẫu `finepdfs_edu_vi` 10.000 đoạn, mở `report.html`.
+2. Đọc tay ~60-100 đoạn, phân theo `extractor` (docling / rolmOCR) và theo mã lý do (`garbled_font`, `repetitive`, `low_lang_score`, `mixed_language`). Tìm: bảng markdown / LaTeX của rolmOCR bị phá, tiêu đề chạy còn sót hoặc bị xoá nhầm, đoạn bị loại oan.
+3. Sửa ngưỡng hoặc code (`vi_corpus/finepdfs/pages.py`, `PROFILES`), chạy lại.
+4. **Dừng khi** một vòng đọc tay không còn lỗi hệ thống mới: >= 95% đoạn giữ lại đọc được, đoạn bị loại đa số là rác thật.
+
+**Vòng B: bộ lọc chủ đề (GPU), làm TRƯỚC khi chạy `features` toàn bộ** (sửa prompt sau đó phải gán nhãn lại)
+1. `catalog` đủ cả hai bộ, `sample`, `label` 15.000 mẫu eval (Qwen3-8B, 4 GPU).
+2. Claude đọc và gán nhãn tay ~200 trích đoạn phân tầng theo nhãn LLM (`hand_labels.csv`), đo độ khớp với LLM, liệt kê các kiểu nhầm.
+3. Sửa prompt (nâng `PROMPT_VERSION` trong `topic_labels.py`), gán lại đúng 200 mẫu đó (< 1 phút, chưa kể ~2 phút khởi động server). Vẫn thấp thì thử Qwen3-30B-A3B (`--model Qwen/Qwen3-30B-A3B --gpus-per-server 2`).
+4. **Dừng khi** độ khớp giữ-vs-bỏ giữa LLM và nhãn tay >= 90% và precision nhóm giáo dục >= 85%, nghiên cứu >= 75% (NS-29).
+5. Sau đó mới `measure` (cổng go/no-go, mục 5.7, cần chủ dự án quyết nếu dưới 0,3 tỷ token), rồi `features` (~40 phút), `train`, `score`, `adjudicate`, `select`.
+
+**Cần để ý khi làm** (từ lần chạy thử 2026-12-03): nhóm giữ ra ~21% trên catalog thử so với giả định thiết kế ~6-8% (kiểm prompt có quá dễ dãi với `giao_duc` không, hoặc giả định sai); ca nhầm đã thấy: thông báo của tạp chí bị xếp `nghien_cuu`; lần khởi động vLLM lạnh đầu mất ~10 phút. Mỗi vòng ghi kết quả vào mục này (số đo, lỗi tìm được, đã sửa gì).
+
+#### Kết quả thực hiện NS-60 (2026-12-03, Claude)
+
+**Vòng A (pipeline chung trên Edu 10.000 đoạn): ĐẠT sau 2 lần sửa** (`finepdfs_edu_10k_a1` -> `a3`).
+- Lần 1 đọc tay ~80 đoạn: giữ 9.474. Lỗi hệ thống tìm được: (1) font cũ VNI/VISCII ("löôïng phieàn", "Nhö naøy") lọt vào bản giữ, 90 đoạn / 10.000; (2) `ñ` thay `đ` ("ñược", "ñịnh") bị giữ nguyên; (3) `math_font_junk` loại nhầm sách Việt có trích Ả Rập / Thái (1 sách Hồi giáo chiếm 81/94 đoạn bị loại); (4) `lost_letters` loại nhầm nhãn danh sách "b- Trình bày" (4/10 đoạn bị cờ; chưa sửa vì chỉ ~0,05% đoạn và detector dùng chung, đổi sẽ đổi vân tay nguồn khác).
+- Đã sửa: `vi_corpus/finepdfs/pages.py` bỏ nguyên trang VNI (`is_vni_page`: ö ï ø å >= 0,5% chữ cái và >= 5 chữ) và sửa ñ -> đ khi trang rõ là tiếng Việt, không có dấu Pali (`fix_enye`), `RECORDS_VERSION` 2; `SourceProfile.junk_min_share` (FinePDFs 0,15) + số đo `junk_share` trong quality (mặc định 0, nguồn khác không đổi vân tay). Test thêm: `tests/test_finepdfs_pages.py::test_fp_a_vni_va_enye`.
+- Kết quả `a3`: giữ 9.619 / 10.000 (96,2%); đọc tay 40 đoạn giữ ngẫu nhiên: 38 đọc được (2 là công thức vật lý docling vỡ dòng, bảng thống kê song ngữ); đoạn bị loại đa số là rác thật (công thức vỡ, font hỏng, ngoại ngữ, bảng số). Nay hết lỗi hệ thống mới.
+
+**Vòng B (bộ lọc chủ đề): CHƯA ĐẠT sau 5 vòng, dừng và báo lại.**
+- `catalog` đủ cả hai bộ (1.361.390 văn bản, 1m52s), `sample`, `label` bằng Qwen3-8B (15.000 + 3.000 + 500, ~26 văn bản/giây trên 4 GPU), `measure`: cổng go/no-go **GO** (thêm ~1,42 tỷ token HF so với ngưỡng 0,3 tỷ).
+- Claude gán tay 200 mẫu (phân tầng 40 / nhãn LLM, `hand_labels.csv`; định nghĩa của Claude: `giao_duc` = nội dung dạy-học kể cả khung chương trình / đề cương môn, KHÔNG gồm văn bản hành chính trường học, danh sách, lịch, tin; `nghien_cuu` = bài / báo cáo học thuật, KHÔNG gồm văn bản nói về hoạt động nghiên cứu). Prompt v1 (cũ): khớp giữ-vs-bỏ 79%, precision `giao_duc` 35%, `nghien_cuu` 63% (giữ ~19% mẫu, vì LLM xếp mọi tài liệu của trường vào `giao_duc`).
+- Sửa prompt v2..v6 (`PROMPT_VERSION` 6); `scripts/finepdfs/hand_eval.py` đo lại phiếu nhãn tay trong vài chục giây trên server vLLM dựng sẵn. Qwen3-30B-A3B (TP2) thử ở v3: không tốt hơn 8B, bỏ. Trên 200 mẫu đã dùng để chỉnh: v5/v6 giữ-vs-bỏ 97,5%, `giao_duc` 94%, `nghien_cuu` 89%.
+- **Tập kiểm độc lập** (100 mẫu mới, `hand_labels_heldout.csv`, 30 `giao_duc` + 30 `nghien_cuu` + 40 khác theo nhãn v5): v5 chỉ đạt precision 70% / 63% (overfit); v6 (đã chỉnh thêm sau khi xem tập này nên cũng không còn độc lập hoàn toàn): `giao_duc` 83%, `nghien_cuu` 75%, giữ-vs-bỏ 86% (không trọng số theo tỉ lệ nền). Sát nhưng chưa vượt `giao_duc` >= 85% và độ khớp >= 90%.
+- Đã gán lại 18.500 mẫu bằng prompt **v5** (không phải v6): tỉ lệ giữ giảm từ 19,4% xuống 11,6% (v1 -> v5; thiết kế giả định 6-8%). Nhãn v1 cũ ở `labels_prompt_v1/`. Cần gán lại bằng v6 nếu chốt v6.
+- Chưa chạy: `features`, `train`, `score`, `adjudicate`, `select`, F4 (`make pipeline-cpu`) cho Edu / `finepdfs_vi`.

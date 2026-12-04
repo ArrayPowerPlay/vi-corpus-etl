@@ -43,12 +43,12 @@ from vi_corpus.pipeline.config import RunConfig, SourceProfile
 from vi_corpus.pipeline.language import UNDETERMINED, is_mixed, vi_diacritic_ratio
 from vi_corpus.pipeline.spans import math_share, strip_math_code
 
-QUALITY_VERSION = "8"  # 2 = thêm low_lang_score, mixed_language, low_diacritic; 3 = dup_line bỏ dòng không có chữ
+QUALITY_VERSION = "9"  # 2 = thêm low_lang_score, mixed_language, low_diacritic; 3 = dup_line bỏ dòng không có chữ
 # cái (F-01), số đo hình dạng trên văn xuôi, miễn cho văn bản toàn công thức / code (F-03), lang_unknown (F-07);
 # 4 = thêm số đo garbled và mã cứng garbled_font (J-10); 5 = private_use_chars, math_font_junk, lost_diacritics, reversed_text,
 # odd_words, reference_list (J-22, J-23); 6 = J-25: lost_letters (font mất ư / ơ), reference_list nhận theo mẫu đầu dòng, từ lạ đếm theo tạp chí,
 # perplexity (high_perplexity), danh sách từ không dấu sinh từ dữ liệu; 7 = J-28: lost_diacritics bỏ đường dẫn / văn bản tiếng Anh và tính mỗi từ tối đa 3 lần,
-# lost_letters không khớp "C- section"; 8 = J-42 (1c), (5): thêm bốn số đo gibberish / tone_shift / dropped_letters / joined_words (mã loại cứng chỉ bật khi đặt ngưỡng ở HARD_DETECTOR_THRESHOLDS)
+# 9 = font_checks theo hồ sơ nguồn (SEA-Instruct tắt math_font_junk / lost_diacritics); lost_letters không khớp "C- section"; 8 = J-42 (1c), (5): thêm bốn số đo gibberish / tone_shift / dropped_letters / joined_words (mã loại cứng chỉ bật khi đặt ngưỡng ở HARD_DETECTOR_THRESHOLDS)
 MIN_VI_DIACRITIC = 0.05  # tiếng Việt có dấu bình thường ~0,2-0,3 chữ có dấu / chữ cái
 # F-03, ngưỡng khởi điểm chưa đo: văn xuôi < MATH_PROSE_WORDS từ và math_share >= MATH_SHARE_MIN thì miễn MATH_EXEMPT
 MATH_PROSE_WORDS = 20
@@ -152,6 +152,7 @@ def compute_metrics(text: str, vocab: frozenset[str] | None = None, unaccented: 
         "lines": len(lines),
         "pua_chars": len(_PUA.findall(text)),
         "junk_script_chars": len(_JUNK_SCRIPT.findall(text)),
+        "junk_share": len(_JUNK_SCRIPT.findall(text)) / n_chars,  # FP-A: tỷ lệ chữ Ấn Độ / Ả Rập / Thái trên ký tự không trắng (hồ sơ có junk_min_share dùng)
         "unaccented": unaccented_rate if n_latin >= UNACCENTED_MIN_WORDS else 0.0,
         "hyphen_lost": n_hyphen,
         "reversed_gain": gain if n_rev >= REVERSED_MIN_WORDS and rev_known >= REVERSED_MIN_REV else 0.0,
@@ -202,9 +203,9 @@ def score_metrics(m: dict, lang: str | None, profile: SourceProfile, lang_score:
         reasons.append("garbled_font")
     if m.get("pua_chars", 0) >= PUA_HARD_CHARS:
         reasons.append("private_use_chars")
-    if m.get("junk_script_chars", 0) >= JUNK_HARD_CHARS:
+    if profile.font_checks and m.get("junk_script_chars", 0) >= JUNK_HARD_CHARS and m.get("junk_share", 1.0) >= profile.junk_min_share:
         reasons.append("math_font_junk")
-    if m.get("unaccented", 0.0) >= DEFAULT_THRESHOLDS.nodiac:
+    if profile.font_checks and m.get("unaccented", 0.0) >= DEFAULT_THRESHOLDS.nodiac:
         reasons.append("lost_diacritics")
     if m.get("reversed_gain", 0.0) >= REVERSED_HARD:
         reasons.append("reversed_text")

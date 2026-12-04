@@ -28,7 +28,7 @@ def run_dirs(data_root: Path, prefix: str) -> list[Path]:
     return sorted(p for p in base.glob(f"{prefix}*") if p.is_dir()) if base.is_dir() else []
 
 
-def summarize_run(run: Path) -> dict:
+def summarize_run(run: Path, source: str = SOURCE) -> dict:
     """
     Tóm tắt một lần chạy: {"run", "finished", "chunks", "kept", "tokens_kept", "funnel", "lineage_kept", "peak_rss_mb", "seconds", "global_verdict"}.
 
@@ -36,8 +36,8 @@ def summarize_run(run: Path) -> dict:
     """
     manifest = _read(run / "manifest.json")
     audit = _read(run / "audit.json")
-    funnel = (audit.get("funnel") or {}).get(SOURCE) or {}
-    tokens = (audit.get("tokens") or {}).get(SOURCE) or {}
+    funnel = (audit.get("funnel") or {}).get(source) or {}
+    tokens = (audit.get("tokens") or {}).get(source) or {}
     done = [s for s in STAGES if s in manifest]
     return {
         "run": run.name, "finished": bool(audit), "stages_done": done,
@@ -56,7 +56,8 @@ def summarize(data_root: Path, prefix: str) -> dict:
     Returns:
         {"runs": [summarize_run...], "total": {"chunks", "kept", "tokens_kept", "funnel", "unfinished", "without_global_verdict"}}. Số tổng chỉ cộng các lần đã xong.
     """
-    runs = [summarize_run(r) for r in run_dirs(data_root, prefix)]
+    source = prefix[: -len("_full")] if prefix.endswith("_full") else SOURCE  # H-04: khoá nguồn trong audit lấy theo tiền tố (sea_pile_v2_full -> sea_pile_v2)
+    runs = [summarize_run(r, source) for r in run_dirs(data_root, prefix)]
     total = {"chunks": 0, "kept": 0, "tokens_kept": 0, "funnel": {}, "unfinished": [r["run"] for r in runs if not r["finished"]],
              "without_global_verdict": [r["run"] for r in runs if r["finished"] and not r["global_verdict"]]}
     for r in runs:

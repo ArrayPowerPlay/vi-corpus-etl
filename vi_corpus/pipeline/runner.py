@@ -84,19 +84,34 @@ INVENTORY_THREADS = 64  # số luồng stat file đầu vào khi lập vân tay 
 
 PROFILE_FIELDS = {"ingest": ("chunked",), "prepare": ("chunked", "split_long", "in_doc_line_clean", "cross_line_clean", "keep_table_cells"),
                   "quality": ("min_words", "max_words", "min_alpha", "web_checks", "allowed_langs", "min_lang_score",
-                              "odd_words", "perplexity", "rep_soft", "rep_hard", "rep_raw_hard", "digit_soft", "symbol_soft"),
+                              "odd_words", "perplexity", "rep_soft", "rep_hard", "rep_raw_hard", "digit_soft", "symbol_soft", "junk_min_share"),
                   "dedup": ("dedup_group", "dedup_ident")}
 
 
 # Trường hồ sơ thêm sau (V-32): chỉ vào vân tay khi khác mặc định, để vân tay các lần chạy cũ của nguồn khác không đổi.
-OPTIONAL_PROFILE_FIELDS = {"rep_soft": 0.3, "rep_hard": 0.5, "rep_raw_hard": 0.8, "digit_soft": 0.3, "symbol_soft": 0.35, "dedup_ident": False}
+OPTIONAL_PROFILE_FIELDS = {"rep_soft": 0.3, "rep_hard": 0.5, "rep_raw_hard": 0.8, "digit_soft": 0.3, "symbol_soft": 0.35, "dedup_ident": False, "junk_min_share": 0.0}
+
+
+ON_DEMAND_PROFILES = frozenset({"anle", "finepdfs_edu_vi", "finepdfs_vi"})  # nguồn mới (AL-07): hồ sơ chỉ vào vân tay khi nguồn có trong --mix, để vân tay lần chạy của nguồn khác không đổi
 
 
 def _profiles(cfg: RunConfig, stage_name: str) -> dict:
-    """Các trường hồ sơ nguồn mà stage này đọc, theo từng nguồn (để băm vân tay)."""
+    """Các trường hồ sơ nguồn mà stage này đọc, theo từng nguồn (để băm vân tay); nguồn trong ON_DEMAND_PROFILES chỉ tính khi có trong cfg.mix."""
     fields = PROFILE_FIELDS.get(stage_name, ())
     return {k: {f: getattr(p, f) for f in fields if f not in OPTIONAL_PROFILE_FIELDS or getattr(p, f) != OPTIONAL_PROFILE_FIELDS[f]}
-            for k, p in sorted(cfg.profiles.items())}
+            for k, p in sorted(cfg.profiles.items()) if k not in ON_DEMAND_PROFILES or k in cfg.mix}
+
+
+def _finepdfs_version() -> str:
+    """Phiên bản adapter FinePDFs (vi_corpus.finepdfs.records.RECORDS_VERSION), nhập muộn để nguồn khác không phải nạp module."""
+    from vi_corpus.finepdfs.records import RECORDS_VERSION
+    return RECORDS_VERSION
+
+
+def _anle_clean_version() -> str:
+    """Phiên bản làm sạch của adapter anle (vi_corpus.anle.records.CLEAN_VERSION), nhập muộn để nguồn khác không phải nạp module."""
+    from vi_corpus.anle.records import CLEAN_VERSION
+    return CLEAN_VERSION
 
 
 def stage_params(name: str, cfg: RunConfig) -> dict:
@@ -108,6 +123,8 @@ def stage_params(name: str, cfg: RunConfig) -> dict:
         "ingest": lambda: {"version": INGEST_VERSION, "mix": cfg.mix, "seed": cfg.seed, "rows_per_file": cfg.rows_per_file,
                            "profiles": _profiles(cfg, "ingest"), "hyphen_lm": cfg.hyphen_lm_model,
                            **({"shard": list(cfg.shard)} if cfg.shard else {}),
+                           **({"finepdfs": _finepdfs_version()} if any(k.startswith("finepdfs") for k in cfg.mix) else {}),  # đổi chẻ trang / meta của adapter thì ingest chạy lại
+                           **({"anle_clean": _anle_clean_version()} if "anle" in cfg.mix else {}),  # AL-04..06: đổi clean.py / pii.py thì ingest chạy lại
                            **({"ids_file": hashlib.sha256(Path(cfg.ids_file).read_bytes()).hexdigest()} if cfg.ids_file else {})},  # chỉ khi đặt, để vân tay các lần chạy cũ không đổi (VS-06)
         "prepare": lambda: {"normalizer": normalize.NORMALIZER_VERSION, "lines": lines.LINES_VERSION,
                             "chunk": chunk.CHUNK_VERSION, "minhash": dedup.MINHASH_VERSION, "tokenizer": cfg.tokenizer,
@@ -122,7 +139,8 @@ def stage_params(name: str, cfg: RunConfig) -> dict:
                             "perplexity": [cfg.perplexity_model, quality.PPL_HIGH] if cfg.perplexity_model else None,
                             "profiles": _profiles(cfg, "quality")},
         "dedup": lambda: {"version": dedup.DEDUP_VERSION, "minhash": dedup.MINHASH_VERSION, "keep_bands": cfg.keep_bands,
-                          "rights_gate": cfg.rights_gate, "fuzzy": cfg.fuzzy_threshold, "priority": cfg.source_priority,
+                          "rights_gate": cfg.rights_gate, "fuzzy": cfg.fuzzy_threshold,
+                          "priority": {k: v for k, v in cfg.source_priority.items() if k not in ON_DEMAND_PROFILES or k in cfg.mix},  # nguồn mới chỉ tính khi có trong --mix: vân tay lần chạy cũ không đổi
                           "profiles": _profiles(cfg, "dedup"),
                           "contained": [cfg.contained_frac, cfg.contained_min_paras, cfg.para_min_words],
                           # chỉ khi có nguồn dedup theo ident, để vân tay lần chạy của nguồn khác không đổi (V-33)
@@ -136,7 +154,7 @@ def stage_params(name: str, cfg: RunConfig) -> dict:
 
 def input_inventory(specs: dict[str, SourceSpec], data_root: Path, cfg: RunConfig) -> list:
     """Danh sách [nguồn, đường dẫn tương đối, kích thước] mọi file đầu vào của ingest (vân tay đầu vào)."""
-    entries = [(key, path) for key in sorted(cfg.mix) for path in input_files(specs[key], data_root, cfg.profile(key).chunked)]
+    entries = [(key, path) for key in sorted(cfg.mix) for path in input_files(specs[key], data_root, cfg.profile(key).chunked, cfg.shard)]
     # stat từng file trên ổ mạng mất ~10 ms; VJOL / VISTA có hàng trăm nghìn checkpoint nên stat song song bằng luồng (kết quả giữ nguyên thứ tự)
     with ThreadPoolExecutor(max_workers=INVENTORY_THREADS) as pool:
         sizes = list(pool.map(lambda e: e[1].stat().st_size, entries))
