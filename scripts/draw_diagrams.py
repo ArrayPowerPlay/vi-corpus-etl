@@ -231,16 +231,11 @@ def diagram_00() -> Diagram:
     d.link("dedup", "global", sa="r", sb="l")
     d.link("global", "final", "--global-verdict", sa="b", sb="r", fb=0.25)
     d.box("outs", 680, r["final"]["y"] + 40, 290, "out", "Kết quả của một lần chạy",
-          ["clean.parquet (status = kept), knowledge_units.parquet (CPT / SFT, split_bucket theo họ trùng), cpt_segments.parquet, audit.json, manifest.json, report.html"])
+          ["clean.parquet (status = kept, sau khi áp verdict dedup vòng 2), audit.json, manifest.json, report.html. Không sinh knowledge_units / cpt_segments (--no-knowledge, quy tắc 2026-12-04): chỉ chạy tới xong dedup, sau này tới xong stage content."])
     d.link("final", "outs", sa="r", sb="l", fa=0.75)
-    d.box("pack", 680, r["outs"]["y"] + r["outs"]["h"] + 24, 290, "step", "scripts/cpt_pack.py",
-          ["Cắt segment theo ngữ cảnh 8.192 token, ghép best-fit, EOS chỉ ở cuối văn bản thật (T-07..T-09)."])
-    d.link("outs", "pack")
-    d.box("seq", 680, r["pack"]["y"] + r["pack"]["h"] + 24, 290, "out", "Chuỗi huấn luyện CPT", ["(chưa có bước trộn tỉ lệ nguồn cpt_mix)"])
-    d.link("pack", "seq")
     d.box("par", 680, r["language"]["y"], 290, "in", "Song song", ["NeMo Curator + Ray cho language, quality, embed, OCR (sơ đồ 09); VJOL / VISTA cả kho: 128 phần song song (sơ đồ 23)."])
-    d.box("todo", 680, r["seq"]["y"] + r["seq"]["h"] + 24, 290, "plan", "Chưa có (docs/project/TASKS.md)",
-          ["Bộ chấm chất lượng bằng mô hình (L-05), semantic dedup, cpt_mix (L-06), quét nhiễm theo từng câu (L-01)."])
+    d.box("todo", 680, r["outs"]["y"] + r["outs"]["h"] + 24, 290, "plan", "Chưa có (docs/project/TASKS.md)",
+          ["Bộ chấm chất lượng bằng mô hình (L-05), semantic dedup, quét nhiễm theo từng câu (L-01)."])
     return d
 
 
@@ -279,7 +274,7 @@ def diagram_01() -> Diagram:
     d.box("fin", 30, 985, 600, "step", "finalize: luôn chạy lại (rẻ, không có vân tay)", ["xoá kết quả finalize cũ rồi ghi lại; áp --global-verdict nếu có."])
     d.link("emb", "fin")
     d.box("res", 30, 1070, 600, "out", "Kết quả trong run_dir",
-          ["01_ingest … 05_dedup (.parquet); 06_embeddings, 07_reduced nếu bật embed", "clean.parquet, knowledge_units.parquet, cpt_segments.parquet, audit.json, manifest.json, report.html"])
+          ["01_ingest … 05_dedup (.parquet); 06_embeddings, 07_reduced nếu bật embed", "clean.parquet, audit.json, manifest.json, report.html"])
     d.link("fin", "res")
     return d
 
@@ -460,28 +455,22 @@ def diagram_07() -> Diagram:
 # 08: finalize
 # --------------------------------------------------------------------------------------------------
 def diagram_08() -> Diagram:
-    """Luồng con 8: finalize (verdict vòng 2, clean, knowledge unit, segment CPT, quét nhiễm, audit, báo cáo) + cpt_pack."""
-    d = Diagram("Luồng con 8: finalize (clean, knowledge unit, segment CPT, audit, báo cáo)", "vi_corpus/pipeline/runner.py · knowledge.py · contamination.py · audit.py · report.py · cpt_pack.py")
+    """Luồng con 8: finalize (verdict vòng 2, clean, quét nhiễm, audit, báo cáo); không sinh knowledge unit / segment CPT."""
+    d = Diagram("Luồng con 8: finalize (clean, audit, báo cáo)", "vi_corpus/pipeline/runner.py · contamination.py · audit.py · report.py")
     W = 620
     d.box("in", 30, 70, W, "in", "Bản ghi sau dedup (và sau stage content khi có, kế hoạch; + 07_reduced.parquet nếu có)", [])
     d.box("gv", 30, 130, W, "cond", "Có --global-verdict?", ["có: apply_verdict (dedup_global.py) cập nhật status và họ trùng theo dedup vòng 2 (D-09), đếm superseded; không có thì họ trùng chỉ là của lần chạy này."])
     d.box("clean", 30, 240, W, "step", "clean.parquet", ["chỉ các bản ghi status = kept."])
-    d.box("ku", 30, 315, W, "step", "build_units → knowledge_units.parquet", ["CPT: mỗi đoạn giữ lại là 1 đơn vị (candidate). SFT: mỗi cặp (người → trợ lý) liền kề của SEA-Instruct là 1 đơn vị (instruction).",
-                                                                            "split_bucket = sha1(dedup_family_id) % 100: chia train / val / test sau này theo họ trùng, không chia ở tầng corpus. Hybrid ghép ở bước huấn luyện."])
-    d.box("seg", 30, 450, W, "step", "build_cpt_segments → cpt_segments.parquet", ["nối MỌI đoạn liền nhau còn giữ của cùng văn bản thành 1 segment, không giới hạn độ dài (gặp đoạn bị loại thì ngắt); kèm lineage, quyền, họ trùng, số token, cờ đầu / cuối văn bản; metadata (tiêu đề, tạp chí, năm, ngành...) ở cột riêng."])
-    d.box("con", 30, 575, W, "step", "contamination.scan", ["13-gram với configs/benchmarks/*.txt | *.jsonl; danh sách hiện RỖNG nên chưa quét gì. Chỉ đếm / đánh dấu, không loại."])
-    d.box("l01", 690, 640, 280, "plan", "Viết lại (L-01)", ["quét theo từng câu benchmark (cả đáp án), 8-gram, vòng ngữ nghĩa; chờ K-01."])
+    d.box("ku", 30, 315, W, "plan", "Không sinh knowledge unit / segment CPT", ["--no-knowledge (mặc định của make pipeline-cpu; KNOWLEDGE=1 bật lại): finalize chỉ ghi clean, audit, report. Chỉ chạy tới xong dedup, sau này tới xong stage content (quy tắc 2026-12-04)."])
+    d.box("con", 30, 450, W, "step", "contamination.scan", ["13-gram với configs/benchmarks/*.txt | *.jsonl; danh sách hiện RỖNG nên chưa quét gì. Chỉ đếm / đánh dấu, không loại."])
+    d.box("l01", 690, 450, 280, "plan", "Viết lại (L-01)", ["quét theo từng câu benchmark (cả đáp án), 8-gram, vòng ngữ nghĩa; chờ K-01."])
     d.link("con", "l01", sa="r", sb="l", dashed=True)
-    d.box("aud", 30, 665, W, "step", "audit_rows → audit.json", ["lineage_rate (đủ source_key, source_path, source_sha256) mục tiêu ≥ 0,95; phễu theo nguồn: vào → rejected:* → kept; token (và so với tokenizer khác); PII: đếm email / số điện thoại VN (không sửa text)."])
-    d.box("man", 30, 785, 300, "out", "manifest.json", ["cấu hình, vân tay, giờ, RAM đỉnh, thống kê từng stage"])
-    d.box("rep", 350, 785, 300, "out", "report.html", ["một file tự chứa: KPI, phễu, band, reason code, ví dụ, bản đồ embedding"])
-    for a, b in (("in", "gv"), ("gv", "clean"), ("clean", "ku"), ("ku", "seg"), ("seg", "con"), ("con", "aud")):
+    d.box("aud", 30, 540, W, "step", "audit_rows → audit.json", ["lineage_rate (đủ source_key, source_path, source_sha256) mục tiêu ≥ 0,95; phễu theo nguồn: vào → rejected:* → kept; token (và so với tokenizer khác); PII: đếm email / số điện thoại VN (không sửa text)."])
+    d.box("man", 30, 660, 300, "out", "manifest.json", ["cấu hình, vân tay, giờ, RAM đỉnh, thống kê từng stage"])
+    d.box("rep", 350, 660, 300, "out", "report.html", ["một file tự chứa: KPI, phễu, band, reason code, ví dụ, bản đồ embedding"])
+    for a, b in (("in", "gv"), ("gv", "clean"), ("clean", "ku"), ("ku", "con"), ("con", "aud")):
         d.link(a, b)
     d.link("aud", "man"); d.link("aud", "rep")
-    d.box("pack", 690, 450, 280, "step", "scripts/cpt_pack.py (ngoài pipeline)", ["cắt segment theo ngữ cảnh 8.192 token, ghép best-fit, EOS chỉ ở cuối văn bản thật; tiền tố metadata tắt (--use-metadata-prefix). Đổi cỡ ngữ cảnh không phải chạy lại pipeline."])
-    d.link("seg", "pack", sa="r", sb="l")
-    d.box("judge", 690, 315, 280, "step", "make_judge_sample.py (ngoài pipeline)", ["mẫu 50k phân tầng nguồn × độ dài để LLM chấm (chưa có judge)."])
-    d.link("ku", "judge", sa="r", sb="l", dashed=True)
     return d
 
 
@@ -527,9 +516,9 @@ def diagram_23() -> Diagram:
           ["run_pipeline.py --mix <nguồn>=... --take-all --shard I/N --until dedup (ingest → prepare → language → quality → dedup vòng 1). Phần chia theo sha256 PDF; mỗi phần là một lần chạy độc lập, có kho dấu vân tay riêng, RAM vừa; mỗi tiến trình 1 luồng; --embedder none."],
           mono="make pipeline-cpu ROOT=<data-root> JOBS=128 SHARDS=128 STEP=shards")
     d.box("dd", 30, 320, W, "step", "2. dedup: dedup vòng 2 toàn cục", ["scripts/dedup_global.py gộp kho dấu vân tay của MỌI phần và mọi nguồn → processed/dedup_global/verdict.parquet; bắt cả trùng giữa các phần và giữa VJOL với VISTA."], mono="STEP=dedup")
-    d.box("fi", 30, 440, W, "step", "3. finalize: N phần chạy lại với --global-verdict", ["tới hết finalize: clean, knowledge_units, cpt_segments, audit, report.html (không bản đồ)."], mono="STEP=finalize")
+    d.box("fi", 30, 440, W, "step", "3. finalize: N phần chạy lại với --global-verdict", ["--no-knowledge: clean.parquet, audit, report.html (không bản đồ, không knowledge_units / cpt_segments)."], mono="STEP=finalize")
     d.box("su", 30, 540, W, "step", "4. summary", ["summarize_runs.py: đoạn, token giữ, phễu, RAM đỉnh (peak_rss_mb), giây của từng phần → processed/<nguồn>_full_summary.json; cảnh báo phần dang dở hoặc chưa áp verdict."], mono="STEP=summary")
-    d.box("out", 30, 650, W, "out", "Kết quả", ["các clean.parquet / cpt_segments.parquet của từng phần; ghép các phần thành một đầu vào cho scripts/cpt_pack.py: chưa làm."])
+    d.box("out", 30, 650, W, "out", "Kết quả", ["các clean.parquet của từng phần (đoạn sạch ngay sau dedup); đây là phần được đẩy lên HF / MinIO."])
     for a, b in (("ck", "sh"), ("sh", "dd"), ("dd", "fi"), ("fi", "su"), ("su", "out")):
         d.link(a, b)
     d.box("stop", 700, 160, 270, "stop", "Phần lỗi → dừng", ["ghi logs/pipe_failed_<bước>.txt, không chạy bước sau. Chạy lại đúng lệnh cũ = làm tiếp phần lỗi (vân tay stage)."])
@@ -615,15 +604,15 @@ def diagram_24() -> Diagram:
           ["scripts/dedup_global.py gộp kho dấu vân tay (MinHash, không chứa text) của MỌI phần và cả hai nguồn → verdict.parquet. Bắt trùng giữa các phần và giữa VJOL với VISTA; mỗi họ gắn dedup_family_id."])
     vlink("s9", "s10", XC)
     d.box("s11", 30, d.after("s10", 30), W, "step", "11. finalize: áp verdict, xuất kết quả",
-          ["Chạy lại từng phần với --global-verdict. clean.parquet (chỉ đoạn giữ) · cpt_segments (nối các đoạn liền nhau của cùng bài, ngắt khi gặp đoạn bị loại) · split_bucket = băm(dedup_family_id) % 100 · audit (lineage_rate, phễu, đếm PII) · report.html."])
+          ["Chạy lại từng phần với --global-verdict. clean.parquet (chỉ đoạn giữ) · split_bucket = băm(dedup_family_id) % 100 · audit (lineage_rate, phễu, đếm PII) · report.html. Không sinh cpt_segments."])
     vlink("s10", "s11", XC)
     y = d.after("s11", 34)
     d.box("o1", 30, y, 200, "out", "12. vjol", ["905.636 đoạn", "166.164 bài", "1.017.171.144 token"], min_h=100)
     d.box("o2", 250, y, 200, "out", "12. vista", ["194.432 đoạn", "37.972 bài", "216.990.130 token"], min_h=100)
-    d.box("o3", 470, y, 200, "out", "12. cpt_segments", ["214.342 segment", "1.234.161.274 token", "cả hai nguồn, nối liền"], min_h=100)
+    d.box("o3", 470, y, 200, "out", "12. tổng hai nguồn", ["1.100.068 đoạn", "204.136 bài", "1.234.161.274 token"], min_h=100)
     vlink("s11", "o1", 130); vlink("s11", "o2", 350); vlink("s11", "o3", 570)
     d.box("hf", RX, y, RW, "out", "Hugging Face: vi-corpus-etl/vi-scientific-corpus",
-          ["data/vjol/*.parquet (16 phần) · data/vista/*.parquet (4 phần) · data/cpt_segments/*.parquet. Chỉ dùng MỘT trong hai: vjol + vista, hoặc cpt_segments (không cộng dồn token)."], min_h=100)
+          ["data/vjol/*.parquet (16 phần) · data/vista/*.parquet (4 phần). Chỉ đẩy đoạn sạch ngay sau dedup, không có cpt_segments."], min_h=100)
     d.link("o3", "hf", sa="r", sb="l", fa=0.5, fb=0.5)
     return d
 
@@ -685,16 +674,93 @@ def diagram_25() -> Diagram:
     vlink("s8", "s9", XC)
     d.box("r9", RX, d.boxes["s9"]["y"], RW, "in", "Phễu dedup (2026-11-28)", ["phap_luat: vòng 1 loại 2.339 đoạn, vòng 2 loại thêm 10.910 đoạn (2.851 văn bản).", "legacy: vòng 1 loại 3.075 đoạn, vòng 2 loại thêm 379.577 đoạn (90.691 văn bản)."])
     d.box("s10", 30, d.after("s9", 30), W, "step", "10. finalize: áp verdict, xuất kết quả",
-          ["Chạy lại từng phần với --global-verdict. clean.parquet (chỉ đoạn giữ) · cpt_segments (nối các đoạn liền nhau của cùng văn bản) · split_bucket = băm(dedup_family_id) % 100 · audit · report.html."])
+          ["Chạy lại từng phần với --global-verdict. clean.parquet (chỉ đoạn giữ) · split_bucket = băm(dedup_family_id) % 100 · audit · report.html. Không sinh cpt_segments."])
     vlink("s9", "s10", XC)
     y = d.after("s10", 34)
     d.box("o1", 30, y, 200, "out", "11. phap_luat", ["555.055 đoạn", "148.543 văn bản", "632.049.770 token"], min_h=100)
     d.box("o2", 250, y, 200, "out", "11. phap_luat_legacy", ["1.713.396 đoạn", "426.809 văn bản", "2.220.432.333 token"], min_h=100)
-    d.box("o3", 470, y, 200, "out", "11. cpt_segments_phap_luat", ["151.422 segment", "632.049.770 token", "legacy chưa xuất (K-33)"], min_h=100)
+    d.box("o3", 470, y, 200, "out", "11. tổng hai config", ["2.268.451 đoạn", "575.352 văn bản", "2.852.482.103 token"], min_h=100)
     vlink("s10", "o1", 130); vlink("s10", "o2", 350); vlink("s10", "o3", 570)
     d.box("hfo", RX, y, RW, "out", "12. Hugging Face: vi-corpus-etl/vi-scientific-corpus",
-          ["data/phap_luat/*.parquet (8 phần) · data/phap_luat_legacy/*.parquet (16 phần) · data/cpt_segments_phap_luat/*.parquet (2 phần). Chỉ dùng MỘT trong hai: phap_luat, hoặc cpt_segments_phap_luat. Repo private."], min_h=100)
+          ["data/phap_luat/*.parquet (8 phần) · data/phap_luat_legacy/*.parquet (16 phần). Chỉ đẩy đoạn sạch ngay sau dedup, không có cpt_segments. Repo private."], min_h=100)
     d.link("o3", "hfo", sa="r", sb="l", fa=0.5, fb=0.5)
+    return d
+
+
+# 27: ETL giáo trình cho trang Hugging Face (bản v0, chỉ CPU; không segment CPT)
+# --------------------------------------------------------------------------------------------------
+def diagram_26() -> Diagram:
+    """Sơ đồ 27: ETL giáo trình từ PDF / slide tới config `giao_trinh` trên Hugging Face (bản v0 chạy CPU), đánh số 1..11 khớp README_giao_trinh.md; không có cpt_segments."""
+    d = Diagram("ETL giáo trình: từ PDF / slide tới kho ngữ liệu (bản v0, chỉ lớp chữ, CPU)",
+                "vi-corpus-etl · số đo của run giao_trinh_full_20261120 · thứ tự các bước khớp phần giải thích trong README_giao_trinh.md", width=1200)
+    d.straight = True
+    W, RX, RW = 640, 700, 470
+    XC = 350
+
+    def vlink(a: str, b: str, x: float, label: str = "") -> None:
+        """Mũi tên thẳng đứng tại hoành độ x từ đáy khối a tới đỉnh khối b."""
+        ba, bb = d.boxes[a], d.boxes[b]
+        d.link(a, b, label, fa=(x - ba["x"]) / ba["w"], fb=(x - bb["x"]) / bb["w"])
+
+    d.box("src", 30, 70, W, "in", "giao_trinh (Google Drive: Tổng hợp giáo trình Đại học)",
+          ["raw/giao_trinh/<ngành>/<môn>/<tệp>  (rclone copy; đa số là lối tắt tới tệp người khác chia sẻ)",
+           "1.663 tệp đã trích · PDF, pptx, ppt, docx, djvu · 16 thư mục ngành · giữ cả sách tiếng Anh"])
+    d.box("s1", 30, d.after("src", 30), W, "step", "1. Kiểm kê + trích lớp chữ mọi trang (CPU)",
+          ["Gom tệp trùng nội dung theo sha256; checkpoint JSON theo sha256, nhiều tiến trình chia việc bằng khoá flock; PDF/pptx/ppt: chuyển rồi đọc từng slide; docx: từng đoạn; djvu: djvulibre.",
+           "method: text · tcvn3 (font cũ → Unicode, quyết theo từng trang) · empty · needs_ocr (ảnh scan, không có lớp chữ)."], tag="PyMuPDF")
+    vlink("src", "s1", XC)
+    d.box("r1", RX, d.boxes["s1"]["y"], RW, "in", "Số đo lượt trích lớp chữ",
+          ["1.663 tệp → 1.569 bản ghi có chữ.", "35.663 trang needs_ocr (scan thuần).", "1 PDF bị cắt cụt (tải ngắt) bị loại."])
+    d.box("s2", 30, d.after("s1", 30), W, "off", "2. Dò trang chữ hỏng do font: chưa bật ở v0",
+          ["Bộ dò dùng chung với VJOL, đã siết ngưỡng cho giáo trình sau khi đối chiếu OCR 750 + 920 trang. Thêm lý do OCR: hidden_scan (ảnh phủ kín, lớp chữ chỉ là watermark), garbled_text_layer, garbled_doc, forced_doc (sách dấu rời kiểu TeX)."], tag="chưa chạy")
+    vlink("s1", "s2", XC)
+    d.box("r2", RX, d.boxes["s2"]["y"], RW, "off", "Cũng chưa bật ở v0",
+          ["Bản cuối chạy lại từ bước 1 sau OCR: 49.223 trang cần OCR (35.663 scan + 7.228 hidden_scan + 5.331 chữ sai + 522 garbled_doc + 479 forced_doc). Chưa sửa ñ → đ, chưa che email / số điện thoại."])
+    d.box("c", 30, d.after("s2", 30), W, "cond", "Trang scan hoặc lớp chữ hỏng?", ["Không: giữ text / tcvn3 / empty, đi thẳng tới checkpoint. Có: cần OCR bằng GPU (bước 3)."])
+    vlink("s2", "c", XC)
+    d.box("s3", 30, d.after("c", 30), 420, "off", "3. OCR chuỗi VLM (GPU): chưa chạy ở v0",
+          ["Qwen3-VL-8B qua vLLM (mỗi GPU một server) → trang bị guard báo thì chạy lại với repetition_penalty 1,10 → vẫn lỗi thì PaddleOCR + VietOCR → vẫn lỗi thì bỏ trang (flagged). Mỗi trang OCR được cache.",
+           "Ở v0 trang needs_ocr thành trang rỗng; tài liệu thiếu trang ghi no_text_layer_pages (536 tài liệu, 6.805 trang)."], tag="4×A100")
+    vlink("c", "s3", 240, "có")
+    d.box("ck", 30, d.after("s3", 30), W, "out", "Checkpoint: interim/giao_trinh_text/<sha256>.json",
+          ["pages[{text, method, tier, status}], extract_version. Mọi bước sau chỉ đọc file này."])
+    vlink("s3", "ck", 240)
+    vlink("c", "ck", 560, "không")
+    d.box("r3", RX, d.boxes["s3"]["y"], RW, "in", "Đo trên lượt OCR thử (chưa đăng)",
+          ["49.223 trang: ok 49.047 · trắng 173 · flagged 3 (0,01%); 96,7% do Qwen3-VL-8B đọc ngay lượt đầu; ~0,9 trang/giây trên 4 GPU."])
+    d.box("s4", 30, d.after("ck", 30), W, "step", "4. Dựng bản ghi + làm sạch ở mức tài liệu (CPU, lúc ingest)",
+          ["Một bản ghi cho mỗi tệp (sha256). Bỏ trang needs_ocr. Sách PDF/djvu: bỏ tiêu đề / số trang lặp, ghép dòng xuyên ranh giới trang thành đoạn. Slide, Word: mỗi dòng một đoạn, giữ mọi dòng. Chưa che email / số điện thoại. Không lưu xuống đĩa: sửa luật không phải trích lại."])
+    vlink("ck", "s4", XC)
+    d.box("s5", 30, d.after("s4", 30), W, "step", "5. Nối metadata từ cấu trúc thư mục",
+          ["nganh, mon (từ <ngành>/<môn>), format (phần mở rộng), pages (số trang / slide), source_path. Không có tiêu đề, năm, DOI. rights_status = quarantine (bản quyền chưa rõ)."])
+    vlink("s4", "s5", XC)
+    d.box("s6", 30, d.after("s5", 30), W, "step", "6. prepare: chuẩn hoá, xoá dòng lặp, cắt đoạn",
+          ["Unicode NFC, bỏ ký tự vô hình, font Symbol → Unicode. Xoá dòng lặp (dòng ngắn lặp từ 3 lần). Cắt theo token Qwen3: mục tiêu 1.024, tối đa 2.048; đoạn cuối < 256 gộp vào đoạn trước. Mỗi đoạn giữ hash của CẢ tài liệu gốc."])
+    vlink("s5", "s6", XC)
+    d.box("r6", RX, d.boxes["s6"]["y"], RW, "in", "Pipeline chung, một lần chạy",
+          ["Không chia phần (--shard chỉ có ở vjol / vista): toàn bộ giáo trình chạy trong khoảng 12 phút, RAM đỉnh 18,5 GB (ở bước prepare)."])
+    d.box("s7", 30, d.after("s6", 30), W, "step", "7. language: nhận diện ngôn ngữ",
+          ["fastText lid.176 theo từng đoạn; language = ngôn ngữ chiếm nhiều chữ cái nhất. Giữ vi + en; ngôn ngữ khác (fr, de, zh ...) ~190 đoạn bị loại."], tag="fastText")
+    vlink("s6", "s7", XC)
+    d.box("r7", RX, d.boxes["s7"]["y"], RW, "in", "Đoạn giữ lại, theo token", ["en 24,76 triệu (56%) · vi 19,56 triệu (44%).", "869 đoạn mang nhãn mixed_language."])
+    d.box("s8", 30, d.after("s7", 30), W, "step", "8. quality: điểm 0–100, band, reason code",
+          ["Lỗi cứng → band D (loại): too_short, low_alpha, garbled_font, private_use_chars ... Lỗi mềm trừ điểm (repetitive, digit_heavy ...). Band A từ 85 · B từ 70 · C từ 55 · D còn lại. Ngưỡng là bản đầu, chưa chỉnh riêng cho sách."])
+    vlink("s7", "s8", XC)
+    d.box("r8", RX, d.boxes["s8"]["y"], RW, "stop", "Bị loại ở bước này",
+          ["Band D: 3.949 đoạn (không vào config).", "Mã nhiều nhất: repetitive 2.693, odd_word_length 2.412, low_lang_score 2.159, garbled_font 1.553, private_use_chars 963, low_alpha 835."])
+    d.box("s9", 30, d.after("s8", 30), W, "step", "9. dedup (nội bộ giáo trình)",
+          ["Theo tài liệu gốc: exact (sha256 văn bản) → fuzzy MinHash (128 hoán vị, shingle 5 từ, Jaccard ≥ 0,8) → bao hàm (≥ 80% nằm trong tài liệu lớn hơn) → đoạn y hệt. Mỗi họ trùng giữ một bản, ưu tiên điểm chất lượng cao."])
+    vlink("s8", "s9", XC)
+    d.box("r9", RX, d.boxes["s9"]["y"], RW, "in", "Phễu (run giao_trinh_full_20261120)",
+          ["43.700 đoạn vào → loại 3.949 (chất lượng) → loại 1.133 (trùng: exact 487, fuzzy 466, bao hàm 180) → giữ 38.618 (88,4%).", "34 nhóm trùng nhiều tài liệu, lớn nhất 32."])
+    d.box("s10", 30, d.after("s9", 30), W, "step", "10. finalize: xuất kết quả (không có dedup vòng 2)",
+          ["clean.parquet (chỉ đoạn giữ) · split_bucket = băm(dedup_family_id) % 100 · audit lineage 100% · report.html. Không sinh cpt_segments. Chưa có dedup vòng 2 toàn cục: chưa khử trùng lặp với VJOL / VISTA."])
+    vlink("s9", "s10", XC)
+    y = d.after("s10", 34)
+    d.box("o1", 30, y, 310, "out", "11. giao_trinh", ["38.618 đoạn", "1.403 tài liệu", "44.317.684 token"], min_h=100)
+    d.box("hf", 360, y, 310, "out", "Hugging Face (private)", ["vi-corpus-etl/vi-scientific-corpus", "data/giao_trinh/*.parquet"], min_h=100)
+    vlink("s10", "o1", 185); vlink("s10", "hf", 515)
+    d.box("note", RX, y, RW, "in", "Chỉ đẩy đoạn sạch ngay sau dedup", ["Không có cpt_segments; MinIO chỉ nhận data thuần."], min_h=100)
     return d
 
 
@@ -702,7 +768,7 @@ DIAGRAMS = {
     "00": ("00_pipeline", diagram_00), "01": ("01_runner", diagram_01), "02": ("02_ingest", diagram_02),
     "03": ("03_prepare", diagram_03), "04": ("04_language", diagram_04), "05": ("05_quality", diagram_05),
     "06": ("06_dedup", diagram_06), "07": ("07_embed_reduce", diagram_07), "08": ("08_finalize", diagram_08),
-    "22": ("22_vjol_vista", diagram_22), "23": ("23_shard_run", diagram_23), "24": ("24_vista_vjol_hf", diagram_24), "25": ("25_vbpl_hf", diagram_25),
+    "22": ("22_vjol_vista", diagram_22), "23": ("23_shard_run", diagram_23), "24": ("24_vista_vjol_hf", diagram_24), "25": ("25_vbpl_hf", diagram_25), "27": ("27_giao_trinh_hf", diagram_26),
 }
 
 

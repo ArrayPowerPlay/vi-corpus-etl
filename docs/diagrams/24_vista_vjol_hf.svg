@@ -141,9 +141,9 @@
 <polyline points="350.0,1680.0 350.0,1710.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
 <rect x="30" y="1829" width="640" height="90" rx="8" fill="#e9f5ee" stroke="#3f9b6b" stroke-width="1.6"/>
 <text x="42" y="1851" font-size="14" font-weight="700" fill="#1b2733">11. finalize: áp verdict, xuất kết quả</text>
-<text x="42" y="1868.5" font-size="12" fill="#1b2733" xml:space="preserve">Chạy lại từng phần với --global-verdict. clean.parquet (chỉ đoạn giữ) · cpt_segments</text>
-<text x="42" y="1885.0" font-size="12" fill="#1b2733" xml:space="preserve">(nối các đoạn liền nhau của cùng bài, ngắt khi gặp đoạn bị loại) · split_bucket =</text>
-<text x="42" y="1901.5" font-size="12" fill="#1b2733" xml:space="preserve">băm(dedup_family_id) % 100 · audit (lineage_rate, phễu, đếm PII) · report.html.</text>
+<text x="42" y="1868.5" font-size="12" fill="#1b2733" xml:space="preserve">Chạy lại từng phần với --global-verdict. clean.parquet (chỉ đoạn giữ) · split_bucket =</text>
+<text x="42" y="1885.0" font-size="12" fill="#1b2733" xml:space="preserve">băm(dedup_family_id) % 100 · audit (lineage_rate, phễu, đếm PII) · report.html. Không</text>
+<text x="42" y="1901.5" font-size="12" fill="#1b2733" xml:space="preserve">sinh cpt_segments.</text>
 <polyline points="350.0,1799.5 350.0,1829.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
 <rect x="30" y="1952" width="200" height="100" rx="8" fill="#e3eefb" stroke="#2a78d6" stroke-width="1.6"/>
 <text x="42" y="1974" font-size="14" font-weight="700" fill="#1b2733">12. vjol</text>
@@ -156,18 +156,17 @@
 <text x="262" y="2008.0" font-size="12" fill="#1b2733" xml:space="preserve">37.972 bài</text>
 <text x="262" y="2024.5" font-size="12" fill="#1b2733" xml:space="preserve">216.990.130 token</text>
 <rect x="470" y="1952" width="200" height="100" rx="8" fill="#e3eefb" stroke="#2a78d6" stroke-width="1.6"/>
-<text x="482" y="1974" font-size="14" font-weight="700" fill="#1b2733">12. cpt_segments</text>
-<text x="482" y="1991.5" font-size="12" fill="#1b2733" xml:space="preserve">214.342 segment</text>
-<text x="482" y="2008.0" font-size="12" fill="#1b2733" xml:space="preserve">1.234.161.274 token</text>
-<text x="482" y="2024.5" font-size="12" fill="#1b2733" xml:space="preserve">cả hai nguồn, nối liền</text>
+<text x="482" y="1974" font-size="14" font-weight="700" fill="#1b2733">12. tổng hai nguồn</text>
+<text x="482" y="1991.5" font-size="12" fill="#1b2733" xml:space="preserve">1.100.068 đoạn</text>
+<text x="482" y="2008.0" font-size="12" fill="#1b2733" xml:space="preserve">204.136 bài</text>
+<text x="482" y="2024.5" font-size="12" fill="#1b2733" xml:space="preserve">1.234.161.274 token</text>
 <polyline points="130.0,1918.5 130.0,1952.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
 <polyline points="350.0,1918.5 350.0,1952.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
 <polyline points="570.0,1918.5 570.0,1952.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
 <rect x="700" y="1952" width="470" height="100" rx="8" fill="#e3eefb" stroke="#2a78d6" stroke-width="1.6"/>
 <text x="712" y="1974" font-size="14" font-weight="700" fill="#1b2733">Hugging Face: vi-corpus-etl/vi-scientific-corpus</text>
-<text x="712" y="1991.5" font-size="12" fill="#1b2733" xml:space="preserve">data/vjol/*.parquet (16 phần) · data/vista/*.parquet (4 phần) ·</text>
-<text x="712" y="2008.0" font-size="12" fill="#1b2733" xml:space="preserve">data/cpt_segments/*.parquet. Chỉ dùng MỘT trong hai: vjol +</text>
-<text x="712" y="2024.5" font-size="12" fill="#1b2733" xml:space="preserve">vista, hoặc cpt_segments (không cộng dồn token).</text>
+<text x="712" y="1991.5" font-size="12" fill="#1b2733" xml:space="preserve">data/vjol/*.parquet (16 phần) · data/vista/*.parquet (4 phần).</text>
+<text x="712" y="2008.0" font-size="12" fill="#1b2733" xml:space="preserve">Chỉ đẩy đoạn sạch ngay sau dedup, không có cpt_segments.</text>
 <polyline points="670.0,2002.0 700.0,2002.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
 <rect x="30" y="2080" width="18" height="14" rx="3" fill="#eef2f7" stroke="#7a8aa0"/><text x="54" y="2091" font-size="11.5" fill="#455566">đầu vào / dữ liệu</text>
 <rect x="187" y="2080" width="18" height="14" rx="3" fill="#e9f5ee" stroke="#3f9b6b"/><text x="211" y="2091" font-size="11.5" fill="#455566">bước xử lý (CPU)</text>

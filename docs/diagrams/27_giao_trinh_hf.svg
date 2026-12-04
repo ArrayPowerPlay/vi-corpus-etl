@@ -1,0 +1,150 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1820" width="1200" height="1820" font-family="DejaVu Sans, Arial, sans-serif">
+<title>ETL giáo trình: từ PDF / slide tới kho ngữ liệu (bản v0, chỉ lớp chữ, CPU)</title>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#455566"/></marker></defs>
+<rect width="1200" height="1820" fill="#ffffff"/>
+<text x="600.0" y="30" text-anchor="middle" font-size="19" font-weight="700" fill="#1b2733">ETL giáo trình: từ PDF / slide tới kho ngữ liệu (bản v0, chỉ lớp chữ, CPU)</text>
+<text x="600.0" y="50" text-anchor="middle" font-size="12" fill="#6a7a8a">vi-corpus-etl · số đo của run giao_trinh_full_20261120 · thứ tự các bước khớp phần giải thích trong README_giao_trinh.md</text>
+<rect x="30" y="70" width="640" height="106" rx="8" fill="#eef2f7" stroke="#7a8aa0" stroke-width="1.6"/>
+<text x="42" y="92" font-size="14" font-weight="700" fill="#1b2733">giao_trinh (Google Drive: Tổng hợp giáo trình Đại học)</text>
+<text x="42" y="109.5" font-size="12" fill="#1b2733" xml:space="preserve">raw/giao_trinh/&lt;ngành&gt;/&lt;môn&gt;/&lt;tệp&gt;  (rclone copy; đa số là lối tắt tới tệp người khác</text>
+<text x="42" y="126.0" font-size="12" fill="#1b2733" xml:space="preserve">chia sẻ)</text>
+<text x="42" y="142.5" font-size="12" fill="#1b2733" xml:space="preserve">1.663 tệp đã trích · PDF, pptx, ppt, docx, djvu · 16 thư mục ngành · giữ cả sách tiếng</text>
+<text x="42" y="159.0" font-size="12" fill="#1b2733" xml:space="preserve">Anh</text>
+<rect x="30" y="206" width="640" height="122" rx="8" fill="#e9f5ee" stroke="#3f9b6b" stroke-width="1.6"/>
+<text x="42" y="228" font-size="14" font-weight="700" fill="#1b2733">1. Kiểm kê + trích lớp chữ mọi trang (CPU)</text>
+<text x="660" y="226" text-anchor="end" font-family="DejaVu Sans Mono, Menlo, monospace" font-size="11" fill="#455566">PyMuPDF</text>
+<text x="42" y="245.5" font-size="12" fill="#1b2733" xml:space="preserve">Gom tệp trùng nội dung theo sha256; checkpoint JSON theo sha256, nhiều tiến trình chia</text>
+<text x="42" y="262.0" font-size="12" fill="#1b2733" xml:space="preserve">việc bằng khoá flock; PDF/pptx/ppt: chuyển rồi đọc từng slide; docx: từng đoạn; djvu:</text>
+<text x="42" y="278.5" font-size="12" fill="#1b2733" xml:space="preserve">djvulibre.</text>
+<text x="42" y="295.0" font-size="12" fill="#1b2733" xml:space="preserve">method: text · tcvn3 (font cũ → Unicode, quyết theo từng trang) · empty · needs_ocr (ảnh</text>
+<text x="42" y="311.5" font-size="12" fill="#1b2733" xml:space="preserve">scan, không có lớp chữ).</text>
+<polyline points="350.0,176.0 350.0,206.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="700" y="206" width="470" height="90" rx="8" fill="#eef2f7" stroke="#7a8aa0" stroke-width="1.6"/>
+<text x="712" y="228" font-size="14" font-weight="700" fill="#1b2733">Số đo lượt trích lớp chữ</text>
+<text x="712" y="245.5" font-size="12" fill="#1b2733" xml:space="preserve">1.663 tệp → 1.569 bản ghi có chữ.</text>
+<text x="712" y="262.0" font-size="12" fill="#1b2733" xml:space="preserve">35.663 trang needs_ocr (scan thuần).</text>
+<text x="712" y="278.5" font-size="12" fill="#1b2733" xml:space="preserve">1 PDF bị cắt cụt (tải ngắt) bị loại.</text>
+<rect x="30" y="358" width="640" height="90" rx="8" fill="#f5f5f5" stroke="#9a9a9a" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="42" y="380" font-size="14" font-weight="700" fill="#1b2733">2. Dò trang chữ hỏng do font: chưa bật ở v0</text>
+<text x="660" y="378" text-anchor="end" font-family="DejaVu Sans Mono, Menlo, monospace" font-size="11" fill="#455566">chưa chạy</text>
+<text x="42" y="397.5" font-size="12" fill="#1b2733" xml:space="preserve">Bộ dò dùng chung với VJOL, đã siết ngưỡng cho giáo trình sau khi đối chiếu OCR 750 + 920</text>
+<text x="42" y="414.0" font-size="12" fill="#1b2733" xml:space="preserve">trang. Thêm lý do OCR: hidden_scan (ảnh phủ kín, lớp chữ chỉ là watermark),</text>
+<text x="42" y="430.5" font-size="12" fill="#1b2733" xml:space="preserve">garbled_text_layer, garbled_doc, forced_doc (sách dấu rời kiểu TeX).</text>
+<polyline points="350.0,328.5 350.0,358.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="700" y="358" width="470" height="106" rx="8" fill="#f5f5f5" stroke="#9a9a9a" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="712" y="380" font-size="14" font-weight="700" fill="#1b2733">Cũng chưa bật ở v0</text>
+<text x="712" y="397.5" font-size="12" fill="#1b2733" xml:space="preserve">Bản cuối chạy lại từ bước 1 sau OCR: 49.223 trang cần OCR</text>
+<text x="712" y="414.0" font-size="12" fill="#1b2733" xml:space="preserve">(35.663 scan + 7.228 hidden_scan + 5.331 chữ sai + 522</text>
+<text x="712" y="430.5" font-size="12" fill="#1b2733" xml:space="preserve">garbled_doc + 479 forced_doc). Chưa sửa ñ → đ, chưa che email /</text>
+<text x="712" y="447.0" font-size="12" fill="#1b2733" xml:space="preserve">số điện thoại.</text>
+<rect x="30" y="477" width="640" height="56" rx="8" fill="#fff4dc" stroke="#d19a1f" stroke-width="1.6"/>
+<text x="42" y="499" font-size="14" font-weight="700" fill="#1b2733">Trang scan hoặc lớp chữ hỏng?</text>
+<text x="42" y="516.5" font-size="12" fill="#1b2733" xml:space="preserve">Không: giữ text / tcvn3 / empty, đi thẳng tới checkpoint. Có: cần OCR bằng GPU (bước 3).</text>
+<polyline points="350.0,447.5 350.0,477.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="30" y="563" width="420" height="156" rx="8" fill="#f5f5f5" stroke="#9a9a9a" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="42" y="585" font-size="14" font-weight="700" fill="#1b2733">3. OCR chuỗi VLM (GPU): chưa chạy ở v0</text>
+<text x="440" y="583" text-anchor="end" font-family="DejaVu Sans Mono, Menlo, monospace" font-size="11" fill="#455566">4×A100</text>
+<text x="42" y="602.5" font-size="12" fill="#1b2733" xml:space="preserve">Qwen3-VL-8B qua vLLM (mỗi GPU một server) → trang bị</text>
+<text x="42" y="619.0" font-size="12" fill="#1b2733" xml:space="preserve">guard báo thì chạy lại với repetition_penalty 1,10 → vẫn</text>
+<text x="42" y="635.5" font-size="12" fill="#1b2733" xml:space="preserve">lỗi thì PaddleOCR + VietOCR → vẫn lỗi thì bỏ trang</text>
+<text x="42" y="652.0" font-size="12" fill="#1b2733" xml:space="preserve">(flagged). Mỗi trang OCR được cache.</text>
+<text x="42" y="668.5" font-size="12" fill="#1b2733" xml:space="preserve">Ở v0 trang needs_ocr thành trang rỗng; tài liệu thiếu</text>
+<text x="42" y="685.0" font-size="12" fill="#1b2733" xml:space="preserve">trang ghi no_text_layer_pages (536 tài liệu, 6.805</text>
+<text x="42" y="701.5" font-size="12" fill="#1b2733" xml:space="preserve">trang).</text>
+<polyline points="240.0,533.5 240.0,563.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="244.0" y="537.2" width="18.8" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="246.0" y="548.2" text-anchor="start" font-size="11.5" fill="#455566">có</text>
+<rect x="30" y="748" width="640" height="56" rx="8" fill="#e3eefb" stroke="#2a78d6" stroke-width="1.6"/>
+<text x="42" y="770" font-size="14" font-weight="700" fill="#1b2733">Checkpoint: interim/giao_trinh_text/&lt;sha256&gt;.json</text>
+<text x="42" y="787.5" font-size="12" fill="#1b2733" xml:space="preserve">pages[{text, method, tier, status}], extract_version. Mọi bước sau chỉ đọc file này.</text>
+<polyline points="240.0,718.5 240.0,748.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<polyline points="560.0,533.5 560.0,748.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="564.0" y="629.8" width="38.0" height="15" fill="#ffffff" opacity="0.9"/>
+<text x="566.0" y="640.8" text-anchor="start" font-size="11.5" fill="#455566">không</text>
+<rect x="700" y="563" width="470" height="73" rx="8" fill="#eef2f7" stroke="#7a8aa0" stroke-width="1.6"/>
+<text x="712" y="585" font-size="14" font-weight="700" fill="#1b2733">Đo trên lượt OCR thử (chưa đăng)</text>
+<text x="712" y="602.5" font-size="12" fill="#1b2733" xml:space="preserve">49.223 trang: ok 49.047 · trắng 173 · flagged 3 (0,01%); 96,7%</text>
+<text x="712" y="619.0" font-size="12" fill="#1b2733" xml:space="preserve">do Qwen3-VL-8B đọc ngay lượt đầu; ~0,9 trang/giây trên 4 GPU.</text>
+<rect x="30" y="834" width="640" height="106" rx="8" fill="#e9f5ee" stroke="#3f9b6b" stroke-width="1.6"/>
+<text x="42" y="856" font-size="14" font-weight="700" fill="#1b2733">4. Dựng bản ghi + làm sạch ở mức tài liệu (CPU, lúc ingest)</text>
+<text x="42" y="873.5" font-size="12" fill="#1b2733" xml:space="preserve">Một bản ghi cho mỗi tệp (sha256). Bỏ trang needs_ocr. Sách PDF/djvu: bỏ tiêu đề / số</text>
+<text x="42" y="890.0" font-size="12" fill="#1b2733" xml:space="preserve">trang lặp, ghép dòng xuyên ranh giới trang thành đoạn. Slide, Word: mỗi dòng một đoạn,</text>
+<text x="42" y="906.5" font-size="12" fill="#1b2733" xml:space="preserve">giữ mọi dòng. Chưa che email / số điện thoại. Không lưu xuống đĩa: sửa luật không phải</text>
+<text x="42" y="923.0" font-size="12" fill="#1b2733" xml:space="preserve">trích lại.</text>
+<polyline points="350.0,804.5 350.0,834.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="30" y="970" width="640" height="73" rx="8" fill="#e9f5ee" stroke="#3f9b6b" stroke-width="1.6"/>
+<text x="42" y="992" font-size="14" font-weight="700" fill="#1b2733">5. Nối metadata từ cấu trúc thư mục</text>
+<text x="42" y="1009.5" font-size="12" fill="#1b2733" xml:space="preserve">nganh, mon (từ &lt;ngành&gt;/&lt;môn&gt;), format (phần mở rộng), pages (số trang / slide),</text>
+<text x="42" y="1026.0" font-size="12" fill="#1b2733" xml:space="preserve">source_path. Không có tiêu đề, năm, DOI. rights_status = quarantine (bản quyền chưa rõ).</text>
+<polyline points="350.0,940.0 350.0,970.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="30" y="1073" width="640" height="90" rx="8" fill="#e9f5ee" stroke="#3f9b6b" stroke-width="1.6"/>
+<text x="42" y="1095" font-size="14" font-weight="700" fill="#1b2733">6. prepare: chuẩn hoá, xoá dòng lặp, cắt đoạn</text>
+<text x="42" y="1112.5" font-size="12" fill="#1b2733" xml:space="preserve">Unicode NFC, bỏ ký tự vô hình, font Symbol → Unicode. Xoá dòng lặp (dòng ngắn lặp từ 3</text>
+<text x="42" y="1129.0" font-size="12" fill="#1b2733" xml:space="preserve">lần). Cắt theo token Qwen3: mục tiêu 1.024, tối đa 2.048; đoạn cuối &lt; 256 gộp vào đoạn</text>
+<text x="42" y="1145.5" font-size="12" fill="#1b2733" xml:space="preserve">trước. Mỗi đoạn giữ hash của CẢ tài liệu gốc.</text>
+<polyline points="350.0,1043.0 350.0,1073.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="700" y="1073" width="470" height="90" rx="8" fill="#eef2f7" stroke="#7a8aa0" stroke-width="1.6"/>
+<text x="712" y="1095" font-size="14" font-weight="700" fill="#1b2733">Pipeline chung, một lần chạy</text>
+<text x="712" y="1112.5" font-size="12" fill="#1b2733" xml:space="preserve">Không chia phần (--shard chỉ có ở vjol / vista): toàn bộ giáo</text>
+<text x="712" y="1129.0" font-size="12" fill="#1b2733" xml:space="preserve">trình chạy trong khoảng 12 phút, RAM đỉnh 18,5 GB (ở bước</text>
+<text x="712" y="1145.5" font-size="12" fill="#1b2733" xml:space="preserve">prepare).</text>
+<rect x="30" y="1192" width="640" height="73" rx="8" fill="#e9f5ee" stroke="#3f9b6b" stroke-width="1.6"/>
+<text x="42" y="1214" font-size="14" font-weight="700" fill="#1b2733">7. language: nhận diện ngôn ngữ</text>
+<text x="660" y="1212" text-anchor="end" font-family="DejaVu Sans Mono, Menlo, monospace" font-size="11" fill="#455566">fastText</text>
+<text x="42" y="1231.5" font-size="12" fill="#1b2733" xml:space="preserve">fastText lid.176 theo từng đoạn; language = ngôn ngữ chiếm nhiều chữ cái nhất. Giữ vi +</text>
+<text x="42" y="1248.0" font-size="12" fill="#1b2733" xml:space="preserve">en; ngôn ngữ khác (fr, de, zh ...) ~190 đoạn bị loại.</text>
+<polyline points="350.0,1162.5 350.0,1192.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="700" y="1192" width="470" height="73" rx="8" fill="#eef2f7" stroke="#7a8aa0" stroke-width="1.6"/>
+<text x="712" y="1214" font-size="14" font-weight="700" fill="#1b2733">Đoạn giữ lại, theo token</text>
+<text x="712" y="1231.5" font-size="12" fill="#1b2733" xml:space="preserve">en 24,76 triệu (56%) · vi 19,56 triệu (44%).</text>
+<text x="712" y="1248.0" font-size="12" fill="#1b2733" xml:space="preserve">869 đoạn mang nhãn mixed_language.</text>
+<rect x="30" y="1295" width="640" height="90" rx="8" fill="#e9f5ee" stroke="#3f9b6b" stroke-width="1.6"/>
+<text x="42" y="1317" font-size="14" font-weight="700" fill="#1b2733">8. quality: điểm 0–100, band, reason code</text>
+<text x="42" y="1334.5" font-size="12" fill="#1b2733" xml:space="preserve">Lỗi cứng → band D (loại): too_short, low_alpha, garbled_font, private_use_chars ... Lỗi</text>
+<text x="42" y="1351.0" font-size="12" fill="#1b2733" xml:space="preserve">mềm trừ điểm (repetitive, digit_heavy ...). Band A từ 85 · B từ 70 · C từ 55 · D còn</text>
+<text x="42" y="1367.5" font-size="12" fill="#1b2733" xml:space="preserve">lại. Ngưỡng là bản đầu, chưa chỉnh riêng cho sách.</text>
+<polyline points="350.0,1265.0 350.0,1295.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="700" y="1295" width="470" height="106" rx="8" fill="#fdecea" stroke="#c94a3f" stroke-width="1.6"/>
+<text x="712" y="1317" font-size="14" font-weight="700" fill="#1b2733">Bị loại ở bước này</text>
+<text x="712" y="1334.5" font-size="12" fill="#1b2733" xml:space="preserve">Band D: 3.949 đoạn (không vào config).</text>
+<text x="712" y="1351.0" font-size="12" fill="#1b2733" xml:space="preserve">Mã nhiều nhất: repetitive 2.693, odd_word_length 2.412,</text>
+<text x="712" y="1367.5" font-size="12" fill="#1b2733" xml:space="preserve">low_lang_score 2.159, garbled_font 1.553, private_use_chars</text>
+<text x="712" y="1384.0" font-size="12" fill="#1b2733" xml:space="preserve">963, low_alpha 835.</text>
+<rect x="30" y="1414" width="640" height="90" rx="8" fill="#e9f5ee" stroke="#3f9b6b" stroke-width="1.6"/>
+<text x="42" y="1436" font-size="14" font-weight="700" fill="#1b2733">9. dedup (nội bộ giáo trình)</text>
+<text x="42" y="1453.5" font-size="12" fill="#1b2733" xml:space="preserve">Theo tài liệu gốc: exact (sha256 văn bản) → fuzzy MinHash (128 hoán vị, shingle 5 từ,</text>
+<text x="42" y="1470.0" font-size="12" fill="#1b2733" xml:space="preserve">Jaccard ≥ 0,8) → bao hàm (≥ 80% nằm trong tài liệu lớn hơn) → đoạn y hệt. Mỗi họ trùng</text>
+<text x="42" y="1486.5" font-size="12" fill="#1b2733" xml:space="preserve">giữ một bản, ưu tiên điểm chất lượng cao.</text>
+<polyline points="350.0,1384.5 350.0,1414.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="700" y="1414" width="470" height="90" rx="8" fill="#eef2f7" stroke="#7a8aa0" stroke-width="1.6"/>
+<text x="712" y="1436" font-size="14" font-weight="700" fill="#1b2733">Phễu (run giao_trinh_full_20261120)</text>
+<text x="712" y="1453.5" font-size="12" fill="#1b2733" xml:space="preserve">43.700 đoạn vào → loại 3.949 (chất lượng) → loại 1.133 (trùng:</text>
+<text x="712" y="1470.0" font-size="12" fill="#1b2733" xml:space="preserve">exact 487, fuzzy 466, bao hàm 180) → giữ 38.618 (88,4%).</text>
+<text x="712" y="1486.5" font-size="12" fill="#1b2733" xml:space="preserve">34 nhóm trùng nhiều tài liệu, lớn nhất 32.</text>
+<rect x="30" y="1533" width="640" height="90" rx="8" fill="#e9f5ee" stroke="#3f9b6b" stroke-width="1.6"/>
+<text x="42" y="1555" font-size="14" font-weight="700" fill="#1b2733">10. finalize: xuất kết quả (không có dedup vòng 2)</text>
+<text x="42" y="1572.5" font-size="12" fill="#1b2733" xml:space="preserve">clean.parquet (chỉ đoạn giữ) · split_bucket = băm(dedup_family_id) % 100 · audit lineage</text>
+<text x="42" y="1589.0" font-size="12" fill="#1b2733" xml:space="preserve">100% · report.html. Không sinh cpt_segments. Chưa có dedup vòng 2 toàn cục: chưa khử</text>
+<text x="42" y="1605.5" font-size="12" fill="#1b2733" xml:space="preserve">trùng lặp với VJOL / VISTA.</text>
+<polyline points="350.0,1503.5 350.0,1533.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="30" y="1656" width="310" height="100" rx="8" fill="#e3eefb" stroke="#2a78d6" stroke-width="1.6"/>
+<text x="42" y="1678" font-size="14" font-weight="700" fill="#1b2733">11. giao_trinh</text>
+<text x="42" y="1695.5" font-size="12" fill="#1b2733" xml:space="preserve">38.618 đoạn</text>
+<text x="42" y="1712.0" font-size="12" fill="#1b2733" xml:space="preserve">1.403 tài liệu</text>
+<text x="42" y="1728.5" font-size="12" fill="#1b2733" xml:space="preserve">44.317.684 token</text>
+<rect x="360" y="1656" width="310" height="100" rx="8" fill="#e3eefb" stroke="#2a78d6" stroke-width="1.6"/>
+<text x="372" y="1678" font-size="14" font-weight="700" fill="#1b2733">Hugging Face (private)</text>
+<text x="372" y="1695.5" font-size="12" fill="#1b2733" xml:space="preserve">vi-corpus-etl/vi-scientific-corpus</text>
+<text x="372" y="1712.0" font-size="12" fill="#1b2733" xml:space="preserve">data/giao_trinh/*.parquet</text>
+<polyline points="185.0,1622.5 185.0,1656.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<polyline points="515.0,1622.5 515.0,1656.0" fill="none" stroke="#455566" stroke-width="1.6" marker-end="url(#ah)"/>
+<rect x="700" y="1656" width="470" height="100" rx="8" fill="#eef2f7" stroke="#7a8aa0" stroke-width="1.6"/>
+<text x="712" y="1678" font-size="14" font-weight="700" fill="#1b2733">Chỉ đẩy đoạn sạch ngay sau dedup</text>
+<text x="712" y="1695.5" font-size="12" fill="#1b2733" xml:space="preserve">Không có cpt_segments; MinIO chỉ nhận data thuần.</text>
+<rect x="30" y="1784" width="18" height="14" rx="3" fill="#eef2f7" stroke="#7a8aa0"/><text x="54" y="1795" font-size="11.5" fill="#455566">đầu vào / dữ liệu</text>
+<rect x="187" y="1784" width="18" height="14" rx="3" fill="#e9f5ee" stroke="#3f9b6b"/><text x="211" y="1795" font-size="11.5" fill="#455566">bước xử lý (CPU)</text>
+<rect x="337" y="1784" width="18" height="14" rx="3" fill="#fff4dc" stroke="#d19a1f"/><text x="361" y="1795" font-size="11.5" fill="#455566">rẽ nhánh / điều kiện</text>
+<rect x="513" y="1784" width="18" height="14" rx="3" fill="#fdecea" stroke="#c94a3f"/><text x="537" y="1795" font-size="11.5" fill="#455566">loại / dừng</text>
+<rect x="632" y="1784" width="18" height="14" rx="3" fill="#e3eefb" stroke="#2a78d6"/><text x="656" y="1795" font-size="11.5" fill="#455566">đầu ra</text>
+<rect x="719" y="1784" width="18" height="14" rx="3" fill="#f5f5f5" stroke="#9a9a9a" stroke-dasharray="4 3"/><text x="743" y="1795" font-size="11.5" fill="#455566">có code, chưa chạy / tắt ở bản v0</text>
+</svg>
