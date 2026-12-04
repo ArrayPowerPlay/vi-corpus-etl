@@ -172,7 +172,8 @@ def extract_pdf(path, get_ocr: Callable[[], object | None], detect_garbled: bool
                 garbled_unaccented: frozenset[str] | None = None, ocr_cache=None,
                 ocr_all_producers: Sequence[tuple[str, str]] = (), rescue_empty: bool = False,
                 ocr_all_groups: Sequence[tuple[str, str]] = (),
-                ocr_all_if: Callable[[Sequence[str | None]], str | None] | None = None) -> list[dict]:
+                ocr_all_if: Callable[[Sequence[str | None]], str | None] | None = None,
+                tcvn3_all: bool = False) -> list[dict]:
     """
     Trích text từng trang của một PDF.
 
@@ -194,6 +195,8 @@ def extract_pdf(path, get_ocr: Callable[[], object | None], detect_garbled: bool
         ocr_all_groups: Các cặp (producer, creator) của nhóm font xấu, so khớp NGUYÊN (không phải đầu / chuỗi con như ocr_all_producers), do phép thử scripts/vjol/font_canary.py tìm ra (J-42 (4)); lý do REASON_FONT_GROUP.
         ocr_all_if: Hàm nhận lớp chữ từng trang (None cho trang không có lớp chữ) và trả về một mã lý do nếu CẢ BÀI phải OCR lại, None nếu không (J-42 (3): vi_corpus.vjol.reocr.reocr_reason);
                  chỉ gọi khi bài chưa bị đưa đi OCR cả bài bởi producer / nhóm font. Chỉ có tác dụng khi detect_garbled bật.
+        tcvn3_all: True thì đổi MỌI span từ TCVN3 sang Unicode, không chờ is_tcvn3 nhận ra (sách Văn kiện Đảng toàn tập không tự nhận được, TL-21);
+                 mặc định tắt, các nguồn khác chạy y như trước.
         rescue_empty: True thì trang không có chữ và không có ảnh nhúng được vẽ ra thử (page_has_ink): có nội dung thì OCR (REASON_NO_TEXT), trắng thì
                  method "empty" kèm reason REASON_BLANK (J-33 B). Mặc định tắt, giáo trình chạy y như trước.
 
@@ -212,7 +215,7 @@ def extract_pdf(path, get_ocr: Callable[[], object | None], detect_garbled: bool
         if doc.needs_pass:
             raise ValueError("PDF có mật khẩu")
         texts = [page_text(page) for page in doc]
-        tcvn3 = is_tcvn3("".join(texts))
+        tcvn3 = tcvn3_all or is_tcvn3("".join(texts))
         if tcvn3:  # font TCVN3 không mang tên .Vn...: đổi mọi span (đọc lại, tránh đổi 2 lần)
             texts = [page_text(page, tcvn3_all=True) for page in doc]
         # PDF có bảng ToUnicode hỏng cho ra surrogate lẻ (vd U+D835), không ghi được checkpoint UTF-8: thay bằng U+FFFD và ghi log đường dẫn để tìm file
