@@ -203,3 +203,17 @@ def test_embed_reduce_viz_tfidf(tmp_path):
     report = (run / "report.html").read_text(encoding="utf-8")
     assert "reduce" in manifest and "Bản đồ embedding" in report
     assert 'id="emb-data"' in report and 'data-k="pca-status"' in report and not (run / "viz").exists()
+
+
+def test_finalize_khong_sinh_knowledge_khi_tat(tmp_path):
+    """build_knowledge=False: finalize chỉ ghi clean.parquet + audit + report, không có knowledge_units / cpt_segments (chỉ chạy tới xong dedup)."""
+    d = tmp_path / "raw/sea_vi/sea_pile_v2/vi"
+    d.mkdir(parents=True)
+    pq.write_table(pa.table({"text": [vi_text(25, i) for i in range(20)]}), d / "a.parquet")
+    cfg = make_cfg(mix={"sea_pile_v2": 20}, rows_per_file=1000, chunk_target_tokens=200, chunk_max_tokens=300, chunk_min_tokens=80,
+                   embed_spec=None, build_knowledge=False)
+    run = tmp_path / "run"
+    manifest = run_pipeline(SOURCES, tmp_path, run, cfg)
+    assert (run / "clean.parquet").exists() and (run / "audit.json").exists()
+    assert not (run / "knowledge_units.parquet").exists() and not (run / "cpt_segments.parquet").exists()
+    assert manifest["finalize"]["clean_rows"] > 0 and manifest["finalize"]["cpt_segments"] == 0

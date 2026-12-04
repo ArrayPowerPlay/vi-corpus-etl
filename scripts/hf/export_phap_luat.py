@@ -6,10 +6,8 @@ Ví dụ:
 Kết quả trong <data-root>/processed/hf_export_phap_luat/:
     data/phap_luat/train-XXXXX-of-NNNNN.parquet            đoạn sạch của văn bản hiện hành (bảng gộp site + HF), metadata pháp lý làm phẳng
     data/phap_luat_legacy/train-XXXXX-of-NNNNN.parquet     đoạn sạch của legacy_content (HF), metadata legacy làm phẳng
-    data/cpt_segments_phap_luat/phap_luat-XXXXX-of-NNNNN.parquet  segment CPT của phap_luat, cùng schema với cpt_segments của VJOL / VISTA / giáo trình
-                                                           (config RIÊNG, không trộn vào cpt_segments để config cũ không đổi nghĩa)
     export_stats.json                                      số dòng / token / band / loại văn bản / hiệu lực, dùng viết README_vbpl.md
-Segment CPT của legacy KHÔNG xuất (K-33 chưa chốt có đưa legacy vào mix hay không). Không động tới mạng; chạy lại thì ghi đè.
+Không xuất segment CPT (quy tắc 2026-12-04: chỉ đẩy data ngay sau dedup). Không động tới mạng; chạy lại thì ghi đè.
 """
 
 import argparse
@@ -48,16 +46,6 @@ META_COLS = {
                          ("ngay_ban_hanh", "issuance_date"), ("co_quan_ban_hanh", "issuing_authority"), ("hieu_luc", "hieu_luc"),
                          ("lineage_url", "lineage_url")],
 }
-CPT_COLS = [  # đúng schema config cpt_segments của VJOL / VISTA / giáo trình (viewer đòi cùng cột)
-    ("segment_id", pa.string()), ("parent_doc_id", pa.string()), ("source_key", pa.string()), ("text", pa.string()),
-    ("token_count", pa.int64()), ("title", pa.string()), ("journal_title", pa.string()), ("year", pa.int64()),
-    ("language", pa.string()), ("domain", pa.string()), ("rights_status", pa.string()), ("license", pa.string()),
-    ("dedup_family_id", pa.string()), ("split_bucket", pa.int64()), ("doc_ids", pa.list_(pa.string())),
-    ("quality_bands", pa.list_(pa.string())), ("chunk_start", pa.int64()), ("chunk_end", pa.int64()),
-    ("chunk_token_counts", pa.list_(pa.int64())), ("chunk_char_offsets", pa.list_(pa.int64())),
-    ("doc_start", pa.bool_()), ("doc_end", pa.bool_()), ("doc_complete", pa.bool_()), ("break_reason", pa.string()),
-    ("source_path", pa.string()), ("source_sha256", pa.string()),
-]
 
 
 def split_bucket(family: str) -> int:
@@ -93,37 +81,21 @@ def flatten_clean(rows: list[dict], source: str) -> pa.Table:
     return pa.table(cols, schema=schema)
 
 
-def flatten_cpt(rows: list[dict]) -> pa.Table:
-    """Đổi các dòng cpt_segments.parquet thành bảng theo CPT_COLS; `year` và `journal_title` để trống (văn bản pháp luật không có)."""
-    cols: dict[str, list] = {n: [] for n, _ in CPT_COLS}
-    for r in rows:
-        for name, typ in CPT_COLS:
-            if name in ("year", "journal_title"):
-                cols[name].append(None)
-            elif pa.types.is_list(typ) and not pa.types.is_string(typ.value_type):
-                cols[name].append(list(r.get(name) or []))
-            elif name == "doc_ids":
-                cols[name].append(list(r.get(name) or []))
-            else:
-                cols[name].append(r.get(name))
-    return pa.table(cols, schema=pa.schema(CPT_COLS))
-
-
 def write_group(dirs: list[str], fname: str, out_path: str, kind: str, source: str, batch_rows: int = 4000) -> dict:
     """
     Ghi các file `fname` của một nhóm phần vào một file parquet zstd (ra `.part` rồi đổi tên); trả về số dòng, token, byte.
 
-    `kind` = "clean" (làm phẳng theo `source`) hoặc "cpt_segments".
+    `kind` luôn là "clean" (làm phẳng theo `source`); không còn xuất segment CPT.
     """
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_suffix(".parquet.part")
-    schema = clean_schema(source) if kind == "clean" else pa.schema(CPT_COLS)
+    schema = clean_schema(source)
     rows = tokens = 0
     with pq.ParquetWriter(tmp, schema, compression="zstd", compression_level=6) as w:
         for d in dirs:
             for batch in pq.ParquetFile(Path(d) / fname).iter_batches(batch_size=batch_rows):
-                table = flatten_clean(batch.to_pylist(), source) if kind == "clean" else flatten_cpt(batch.to_pylist())
+                table = flatten_clean(batch.to_pylist(), source)
                 w.write_table(table)
                 rows += table.num_rows
                 tokens += sum(x or 0 for x in table.column("token_count").to_pylist())
@@ -134,26 +106,24 @@ def write_group(dirs: list[str], fname: str, out_path: str, kind: str, source: s
 def shard_dirs(runs: Path, source: str, shards: int) -> list[Path]:
     """Thư mục của mọi phần của một nguồn; dừng nếu thiếu phần hoặc thiếu file kết quả."""
     dirs = [runs / f"{source}_full_s{i}of{shards}" for i in range(shards)]
-    missing = [d.name for d in dirs if not (d / "clean.parquet").exists() or not (d / "cpt_segments.parquet").exists()]
+    missing = [d.name for d in dirs if not (d / "clean.parquet").exists()]
     if missing:
-        raise SystemExit(f"{source}: thiếu clean/cpt_segments ở {len(missing)} phần, ví dụ {missing[:3]}")
+        raise SystemExit(f"{source}: thiếu clean ở {len(missing)} phần, ví dụ {missing[:3]}")
     return dirs
 
 
-def plan(runs: Path, out: Path, shards: int, files: dict[str, int], cpt_files: int) -> list[tuple]:
+def plan(runs: Path, out: Path, shards: int, files: dict[str, int]) -> list[tuple]:
     """Danh sách đối số cho `write_group`: nhóm phần liên tiếp của từng nguồn thành từng file đầu ra."""
     tasks = []
     for source in ("phap_luat", "phap_luat_legacy"):
         dirs = [str(d) for d in shard_dirs(runs, source, shards)]
-        specs = [("clean", "clean.parquet", files[source])]
-        if source == "phap_luat":
-            specs.append(("cpt_segments", "cpt_segments.parquet", cpt_files))  # legacy không xuất segment (K-33)
+        specs = [("clean", "clean.parquet", files[source])]  # không xuất segment CPT
         for kind, fname, n_files in specs:
             per = -(-len(dirs) // n_files)
             groups = [dirs[i:i + per] for i in range(0, len(dirs), per)]
             for gi, group in enumerate(groups):
                 name = f"train-{gi:05d}-of-{len(groups):05d}.parquet" if kind == "clean" else f"{source}-{gi:05d}-of-{len(groups):05d}.parquet"
-                path = out / "data" / (source if kind == "clean" else "cpt_segments_phap_luat") / name
+                path = out / "data" / source / name
                 tasks.append((group, fname, str(path), kind, source))
     return tasks
 
@@ -186,14 +156,6 @@ def collect_stats(out: Path) -> dict:
                        "chunks_by_loai_van_ban": dict(lv.most_common(15)),
                        "year_min": min(years) if years else None, "year_max": max(years) if years else None,
                        "bytes": sum(f.stat().st_size for f in files)}
-    seg_rows = seg_tokens = 0
-    seg_files = sorted((out / "data" / "cpt_segments_phap_luat").glob("phap_luat-*.parquet"))
-    for f in seg_files:
-        t = pq.read_table(f, columns=["token_count"])
-        seg_rows += t.num_rows
-        seg_tokens += sum(x or 0 for x in t.column("token_count").to_pylist())
-    res["cpt_segments"] = {"files": len(seg_files), "segments": seg_rows, "tokens": seg_tokens,
-                           "bytes": sum(f.stat().st_size for f in seg_files)}
     return res
 
 
@@ -204,7 +166,6 @@ def main() -> int:
     p.add_argument("--shards", type=int, default=64, help="Số phần của lần chạy V-37 (mặc định 64).")
     p.add_argument("--files-phap-luat", type=int, default=8)
     p.add_argument("--files-legacy", type=int, default=16)
-    p.add_argument("--cpt-files", type=int, default=2)
     p.add_argument("--workers", type=int, default=16)
     p.add_argument("--out", type=Path, default=None, help="Mặc định <data-root>/processed/hf_export_phap_luat.")
     args = p.parse_args()
@@ -213,7 +174,7 @@ def main() -> int:
     out = args.out or args.data_root / "processed" / "hf_export_phap_luat"
     if out.exists():
         shutil.rmtree(out)
-    tasks = plan(runs, out, args.shards, {"phap_luat": args.files_phap_luat, "phap_luat_legacy": args.files_legacy}, args.cpt_files)
+    tasks = plan(runs, out, args.shards, {"phap_luat": args.files_phap_luat, "phap_luat_legacy": args.files_legacy})
     written = []
     with ProcessPoolExecutor(args.workers) as pool:
         for r in pool.map(write_group, *zip(*tasks)):
@@ -225,7 +186,6 @@ def main() -> int:
     for k in ("phap_luat", "phap_luat_legacy"):
         s = stats[k]
         log.info("%s: %s đoạn của %s văn bản, %s token, %.1f GB", k, s["chunks"], s["docs"], s["tokens"], s["bytes"] / 1e9)
-    log.info("cpt_segments (phap_luat): %s segment, %s token", stats["cpt_segments"]["segments"], stats["cpt_segments"]["tokens"])
     return 0
 
 

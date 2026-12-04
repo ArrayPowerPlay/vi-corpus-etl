@@ -4,9 +4,8 @@
 Ví dụ (luôn chạy --dry-run trước):
     uv run --no-sync python scripts/hf/upload_anle.py --data-root data --dry-run
     uv run --no-sync python scripts/hf/upload_anle.py --data-root data
-Việc làm: (1) đẩy `data/anle/*` và `data/cpt_segments_anle/*` (chỉ các đường dẫn này); (2) vá README.md của repo (thêm 2 config, một dòng
-vào bảng tài liệu, một đoạn mô tả; in diff trước) và đẩy `README_anle.md` trong MỘT commit. Không bao giờ tạo repo hay đổi chế độ riêng tư:
-dừng nếu repo không tồn tại hoặc không private. Token đọc từ HF_TOKEN (.env hoặc biến môi trường).
+Việc làm: (1) đẩy `data/anle/*` (không cpt_segments); (2) vá README.md của repo (config `anle`, một dòng bảng tài liệu, một đoạn mô tả; in diff trước)
+và đẩy `README_anle.md` trong MỘT commit riêng. Dừng nếu repo không tồn tại hoặc không private. Token đọc từ HF_TOKEN (.env).
 """
 
 import argparse
@@ -22,7 +21,7 @@ from huggingface_hub import CommitOperationAdd, HfApi, hf_hub_download  # noqa: 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PATTERNS = ["data/anle/*.parquet"]
-README_ANLE = REPO_ROOT / "docs" / "sources" / "README_anle.md"
+README_ANLE = REPO_ROOT / "docs" / "sources" / "read_me" / "README_anle.md"
 YAML_CONFIG = "- config_name: anle\n  data_files: data/anle/*.parquet\n"
 DOC_ROW = "| [README_anle.md](README_anle.md) | pipeline chi tiết của bản án / án lệ (`anle`: PDF gốc, làm sạch, che PII, dedup, số đo, hạn chế) |\n"
 PARA = ("**Bản án, án lệ** (`anle`, config riêng): 11.685 đoạn của 1.661 văn bản, khoảng 12,99M token, đoạn sạch ngay sau bước dedup. "

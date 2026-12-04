@@ -5,7 +5,7 @@
 # Các bước (STEP), theo thứ tự; STEP=all chạy hết, dừng ngay nếu một bước có phần lỗi (xem <ROOT>/logs/pipe_failed_<bước>.txt):
 #   shards    ingest -> dedup vòng 1 cho từng phần (--until dedup), song song JOBS tiến trình
 #   dedup     dedup vòng 2 toàn cục (scripts/dedup_global.py) gộp mọi phần của mọi nguồn
-#   finalize  chạy lại từng phần với --global-verdict tới hết finalize (knowledge units, CPT segments, báo cáo); không embed
+#   finalize  chạy lại từng phần với --global-verdict, ghi clean.parquet + báo cáo; KHÔNG sinh knowledge units / CPT segments (--no-knowledge; KNOWLEDGE=1 để bật lại); không embed
 #   summary   bảng tổng hợp từng nguồn (đoạn, token, RAM đỉnh, giây) -> <ROOT>/processed/<nguồn>_full_summary.json
 # Chạy lại đúng lệnh cũ thì dùng lại kết quả stage đã xong (vân tay stage). PIPE_ARGS phải GIỐNG NHAU giữa các lần chạy.
 # Trang needs_ocr bị bỏ qua (VJOL / VISTA: thành trang rỗng): đây là bản CPU thuần, sau OCR GPU phải chạy lại (PP-01).
@@ -28,7 +28,7 @@ export DATA_ROOT SHARDS SEED VERDICT PIPE_ARGS="${PIPE_ARGS:-}"
 # Phần lỗi được ghi vào $FAILED để bước sau biết dừng; nhật ký từng phần nằm ở <ROOT>/logs/<nguồn>_pipe_s<i>of<N>.log.
 run_part() {
   local src="$1" i="$2" extra=() pa=($PIPE_ARGS)
-  if [ "$PHASE" = shards ]; then extra=(--until dedup); else extra=(--global-verdict "$VERDICT"); fi
+  if [ "$PHASE" = shards ]; then extra=(--until dedup); else extra=(--global-verdict "$VERDICT"); [ "${KNOWLEDGE:-0}" = 1 ] || extra+=(--no-knowledge); fi
   uv run --no-sync python scripts/run_pipeline.py --data-root "$DATA_ROOT" --mix "$src=1" --take-all --shard "$i/$SHARDS" \
     --seed "$SEED" --embedder none --run-name "${src}_full_s${i}of${SHARDS}" "${extra[@]}" ${pa[@]+"${pa[@]}"} \
     >> "$DATA_ROOT/logs/${src}_pipe_s${i}of${SHARDS}.log" 2>&1 || echo "$src $i" >> "$FAILED"

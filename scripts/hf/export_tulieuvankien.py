@@ -5,9 +5,8 @@ Ví dụ:
     uv run --no-sync python scripts/hf/export_tulieuvankien.py --data-root data
 Kết quả trong <data-root>/processed/hf_export_tulieuvankien/:
     data/tulieuvankien/train-XXXXX-of-NNNNN.parquet               đoạn sạch (chỉ đoạn giữ), metadata làm phẳng (nhom, so_hieu, title, ...)
-    data/cpt_segments_tulieuvankien/tulieuvankien-XXXXX-of-NNNNN.parquet   segment CPT, cùng schema với cpt_segments của các nguồn khác (config RIÊNG)
     export_stats.json                                             số dòng / token / theo nhóm, dùng viết README_tulieuvankien.md
-Không động tới mạng; chạy lại thì ghi đè.
+Không xuất segment CPT (quy tắc 2026-12-04: chỉ đẩy data ngay sau dedup). Không động tới mạng; chạy lại thì ghi đè.
 """
 
 import argparse
@@ -25,7 +24,7 @@ import pyarrow.parquet as pq
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import export_phap_luat as ep  # noqa: E402  — dùng lại schema chung, split_bucket, flatten_cpt
+import export_phap_luat as ep  # noqa: E402  — dùng lại schema chung, split_bucket
 
 log = logging.getLogger("hf_export_tulieuvankien")
 
@@ -62,10 +61,10 @@ def write_file(src: Path, out: Path, kind: str, n_files: int, prefix: str) -> li
         path = out / f"{prefix}-{gi:05d}-of-{len(groups):05d}.parquet"
         tmp = path.with_suffix(".parquet.part")
         rows = tokens = 0
-        schema = SCHEMA if kind == "clean" else pa.schema(ep.CPT_COLS)
+        schema = SCHEMA
         with pq.ParquetWriter(tmp, schema, compression="zstd", compression_level=6) as w:
             for batch in pf.iter_batches(batch_size=2000, row_groups=rgs):
-                t = flatten_clean(batch.to_pylist()) if kind == "clean" else ep.flatten_cpt(batch.to_pylist())
+                t = flatten_clean(batch.to_pylist())
                 w.write_table(t)
                 rows += t.num_rows
                 tokens += sum(x or 0 for x in t.column("token_count").to_pylist())
@@ -95,17 +94,10 @@ def collect_stats(out: Path) -> dict:
             band[b] += 1
             fmt[fm or "(html)"] += 1
             src[s] += 1
-    seg = sorted((out / "data" / "cpt_segments_tulieuvankien").glob("*.parquet"))
-    seg_rows = seg_tokens = 0
-    for f in seg:
-        t = pq.read_table(f, columns=["token_count"])
-        seg_rows += t.num_rows
-        seg_tokens += sum(x or 0 for x in t.column("token_count").to_pylist())
     return {"tulieuvankien": {"files": len(files), "chunks": rows, "tokens": tokens, "docs": len(docs),
                               "chunks_by_nhom": dict(by_nhom), "tokens_by_nhom": dict(tok_nhom),
                               "docs_by_nhom": {k: len(v) for k, v in docs_nhom.items()}, "chunks_by_band": dict(band),
-                              "chunks_by_format": dict(fmt), "chunks_by_source": dict(src), "bytes": sum(f.stat().st_size for f in files)},
-            "cpt_segments": {"files": len(seg), "segments": seg_rows, "tokens": seg_tokens, "bytes": sum(f.stat().st_size for f in seg)}}
+                              "chunks_by_format": dict(fmt), "chunks_by_source": dict(src), "bytes": sum(f.stat().st_size for f in files)}}
 
 
 def main() -> int:
@@ -122,7 +114,6 @@ def main() -> int:
     if out.exists():
         shutil.rmtree(out)
     written = write_file(run / "clean.parquet", out / "data" / "tulieuvankien", "clean", args.files, "train")
-    written += write_file(run / "cpt_segments.parquet", out / "data" / "cpt_segments_tulieuvankien", "cpt", 1, "tulieuvankien")
     stats = collect_stats(out)
     stats["files_written"] = written
     stats["run"] = args.run

@@ -363,7 +363,7 @@ def run_pipeline(specs: dict[str, SourceSpec], data_root: Path, run_dir: Path, c
 
 def finalize(rows: list[dict], run_dir: Path, cfg: RunConfig, counter, with_report: bool, red_path: Path) -> dict:
     """
-    Stage finalize: (tuỳ chọn) áp verdict dedup vòng 2, ghi clean / knowledge unit / segment CPT, audit, report.
+    Stage finalize: (tuỳ chọn) áp verdict dedup vòng 2, ghi clean (và knowledge unit / segment CPT nếu cfg.build_knowledge), audit, report.
 
     cpt_blocks.parquet của bản cũ (nếu còn) bị xoá để không bị dùng nhầm (T-07).
 
@@ -377,9 +377,12 @@ def finalize(rows: list[dict], run_dir: Path, cfg: RunConfig, counter, with_repo
         stats["global_verdict"] = {"path": cfg.global_verdict, **apply_verdict(rows, Path(cfg.global_verdict))}
     kept = [r for r in rows if r["status"] == "kept"]
     n_clean = io.write_rows(run_dir / "clean.parquet", kept)
-    units = knowledge.build_units(rows, counter)
-    n_units = knowledge.write_units(run_dir / "knowledge_units.parquet", units)
-    n_segments = knowledge.write_segments(run_dir / "cpt_segments.parquet", knowledge.build_cpt_segments(rows))
+    if cfg.build_knowledge:
+        units = knowledge.build_units(rows, counter)
+        n_units = knowledge.write_units(run_dir / "knowledge_units.parquet", units)
+        n_segments = knowledge.write_segments(run_dir / "cpt_segments.parquet", knowledge.build_cpt_segments(rows))
+    else:  # chỉ tới xong dedup: không knowledge unit, không segment CPT
+        units, n_units, n_segments = [], 0, 0
     bench = contamination.load_benchmarks(Path(cfg.benchmarks_dir) if cfg.benchmarks_dir else None)
     compare = {}
     for spec in cfg.compare_tokenizers:

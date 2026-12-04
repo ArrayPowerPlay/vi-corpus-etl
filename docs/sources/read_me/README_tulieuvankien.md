@@ -13,9 +13,8 @@ Hai config này nằm trong repo `vi-corpus-etl/vi-scientific-corpus` (xem [READ
 | config | nội dung | số đoạn / segment | số văn bản | token (Qwen3) |
 |---|---|---|---|---|
 | `tulieuvankien` | đoạn sạch (chỉ đoạn giữ) | 94.439 | 3.888 | 112.993.991 |
-| `cpt_segments_tulieuvankien` | các đoạn liền nhau của cùng văn bản nối thành segment | 4.475 segment | | 112.993.991 |
 
-`cpt_segments_tulieuvankien` chứa lại đúng văn bản của `tulieuvankien` ở dạng nối liền, **không** cộng thêm token; chỉ dùng một trong hai. Cột `nhom`:
+Cột `nhom`:
 
 | nhom | nghĩa | đoạn | văn bản | token |
 |---|---|---|---|---|
@@ -48,7 +47,7 @@ prepare                     NFC, bỏ ký tự vô hình, xoá dòng lặp (đ�
 language                    fastText lid.176 theo đoạn, chỉ giữ tiếng Việt
 quality                     điểm 0-100, band A/B/C/D, loại D (3.552 đoạn)
 dedup                       exact + MinHash + bao hàm (21.221 đoạn trùng: exact 21.108, mờ 95, bao hàm 18)
-finalize                    clean.parquet (94.439 đoạn giữ), cpt_segments, audit lineage, report.html
+finalize                    clean.parquet (94.439 đoạn giữ), audit lineage, report.html
 ```
 
 ## Giải thích từng bước

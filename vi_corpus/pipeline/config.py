@@ -237,7 +237,9 @@ class RunConfig:
         shard:                (I, N): chỉ đọc các PDF có sha256 thuộc phần I trong N phần (băm ổn định) của nguồn sách VJOL / VISTA (VS-06), để chạy cả kho thành N lần chạy
                               nhỏ vừa RAM; dedup vòng 2 (scripts/dedup_global.py) gộp các phần. None = đọc hết.
         ids_file:             File danh sách ID (mỗi dòng `<nguồn>:<id>`) để lấy ĐÚNG các văn bản đó thay cho lấy mẫu ngẫu nhiên; chỉ nguồn phap_luat / phap_luat_legacy (V-33). None = lấy mẫu.
-        global_verdict:       Đường dẫn verdict.parquet của dedup vòng 2 (D-09); có thì áp vào trước khi sinh knowledge unit.
+        global_verdict:       Đường dẫn verdict.parquet của dedup vòng 2 (D-09); có thì áp vào trước khi ghi clean.parquet (và knowledge unit nếu bật).
+        build_knowledge:      True (mặc định) = finalize sinh thêm knowledge_units.parquet + cpt_segments.parquet; False = chỉ ghi clean.parquet, audit, report
+                              (quy tắc 2026-12-04: chỉ chạy tới xong dedup, sau này tới xong bước content; không sinh segment CPT).
         profiles:             Hồ sơ theo nguồn.
     """
 
@@ -279,6 +281,7 @@ class RunConfig:
     shard: tuple[int, int] | None = None
     ids_file: str | None = None
     global_verdict: str | None = None
+    build_knowledge: bool = True
     syllables: str | None = None
     unaccented: str | None = None
     perplexity_model: str | None = None

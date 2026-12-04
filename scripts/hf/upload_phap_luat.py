@@ -4,8 +4,8 @@
 Ví dụ (luôn chạy --dry-run trước):
     uv run --no-sync python scripts/hf/upload_phap_luat.py --data-root data --dry-run
     uv run --no-sync python scripts/hf/upload_phap_luat.py --data-root data
-Việc làm: (1) đẩy `data/phap_luat/*`, `data/phap_luat_legacy/*`, `data/cpt_segments_phap_luat/*` (chỉ các đường dẫn này); (2) vá README.md của repo
-(thêm 3 config vào khối YAML, một dòng vào bảng tài liệu và một đoạn mô tả; in diff trước), đẩy `README_vbpl.md` và ảnh `assets/vbpl_pipeline.{png,svg}` trong MỘT commit.
+Việc làm: (1) đẩy `data/phap_luat/*`, `data/phap_luat_legacy/*`, (không cpt_segments; chỉ các đường dẫn này); (2) vá README.md của repo
+(thêm 2 config vào khối YAML, một dòng vào bảng tài liệu và một đoạn mô tả; in diff trước), đẩy `README_vbpl.md` và ảnh `assets/vbpl_pipeline.{png,svg}` trong MỘT commit.
 Không bao giờ tạo repo hay đổi chế độ riêng tư: dừng nếu repo không tồn tại hoặc không private. Token đọc từ HF_TOKEN (.env hoặc biến môi trường), không ghi ra log.
 `--readme-only` chỉ làm bước (2); `--data-only` chỉ làm bước (1).
 """
@@ -23,41 +23,41 @@ from dotenv import load_dotenv  # noqa: E402
 from huggingface_hub import CommitOperationAdd, HfApi, hf_hub_download  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-PATTERNS = ["data/phap_luat/*.parquet", "data/phap_luat_legacy/*.parquet", "data/cpt_segments_phap_luat/*.parquet"]
-README_VBPL = REPO_ROOT / "docs" / "sources" / "README_vbpl.md"
+PATTERNS = ["data/phap_luat/*.parquet", "data/phap_luat_legacy/*.parquet"]
+README_VBPL = REPO_ROOT / "docs" / "sources" / "read_me" / "README_vbpl.md"
 IMAGES = {REPO_ROOT / "docs" / "diagrams" / "25_vbpl_hf.png": "assets/vbpl_pipeline.png",
           REPO_ROOT / "docs" / "diagrams" / "25_vbpl_hf.svg": "assets/vbpl_pipeline.svg"}
 YAML_CONFIGS = ("- config_name: phap_luat\n  data_files: data/phap_luat/*.parquet\n"
-                "- config_name: phap_luat_legacy\n  data_files: data/phap_luat_legacy/*.parquet\n"
-                "- config_name: cpt_segments_phap_luat\n  data_files: data/cpt_segments_phap_luat/*.parquet\n")
+                "- config_name: phap_luat_legacy\n  data_files: data/phap_luat_legacy/*.parquet\n")
 DOC_ROW = "| [README_vbpl.md](README_vbpl.md) | pipeline chi tiết của văn bản pháp luật (`phap_luat`, `phap_luat_legacy`: crawl vbpl.vn, gộp, dedup theo định danh, số đo, hạn chế) |\n"
 
 
 def patch_card(card: str, stats: dict) -> str:
     """
-    Vá README.md của repo: thêm 3 config vào YAML (trước `cpt_segments`), một dòng vào bảng tài liệu, một đoạn mô tả pháp luật sau bảng config.
+    Vá README.md của repo: thêm 2 config vào YAML, một dòng vào bảng tài liệu, một đoạn mô tả.
 
     Idempotent: card đã có `config_name: phap_luat` thì trả lại nguyên. Dừng (ValueError) nếu không tìm thấy mốc cần chèn.
     """
     if "config_name: phap_luat\n" in card:
         return card
-    marker_yaml = "- config_name: cpt_segments\n"
     marker_doc = "| [README_giao_trinh.md](README_giao_trinh.md) | pipeline chi tiết của giáo trình"
-    marker_para = "`cpt_segments` chứa lại đúng văn bản của ba config trên"
-    for m in (marker_yaml, marker_doc, marker_para):
+    marker_para = "\n## Pipeline ETL chung"
+    head, sep, rest = card.partition("\n---\n")
+    if not card.startswith("---") or not sep:
+        raise ValueError("README.md trên repo không có khối YAML đầu file")
+    card = head + "\n" + YAML_CONFIGS.rstrip("\n") + sep + rest
+    for m in (marker_doc, marker_para):
         if card.count(m) != 1:
             raise ValueError(f"README.md trên repo đã đổi: không tìm đúng một mốc {m!r}")
-    pl, lg, seg = stats["phap_luat"], stats["phap_luat_legacy"], stats["cpt_segments"]
+    pl, lg = stats["phap_luat"], stats["phap_luat_legacy"]
     n = lambda v: f"{v:,}".replace(",", ".")  # noqa: E731 — số kiểu Việt (dấu chấm ngăn nghìn)
-    para = (f"**Văn bản pháp luật** là nhóm config riêng, không nằm trong tổng ba nguồn học thuật ở trên: `phap_luat` ({n(pl['chunks'])} đoạn của {n(pl['docs'])} văn bản, "
-            f"{n(pl['tokens'])} token; vbpl.vn gộp dataset HF), `phap_luat_legacy` ({n(lg['chunks'])} đoạn của {n(lg['docs'])} văn bản, {n(lg['tokens'])} token; `legacy_content` của dataset HF) và "
-            f"`cpt_segments_phap_luat` ({n(seg['segments'])} segment, nối liền lại đúng văn bản của `phap_luat`, không cộng thêm token). Config `cpt_segments` ở trên **không** chứa văn bản pháp luật. "
-            "Chi tiết, số đo và hạn chế: [README_vbpl.md](README_vbpl.md).\n\n")
-    card = card.replace(marker_yaml, YAML_CONFIGS + marker_yaml)
+    para = (f"**Văn bản pháp luật** là nhóm config riêng: `phap_luat` ({n(pl['chunks'])} đoạn của {n(pl['docs'])} văn bản, {n(pl['tokens'])} token; vbpl.vn gộp dataset HF) và "
+            f"`phap_luat_legacy` ({n(lg['chunks'])} đoạn của {n(lg['docs'])} văn bản, {n(lg['tokens'])} token; `legacy_content` của dataset HF); đoạn sạch ngay sau bước dedup. "
+            "Chi tiết, số đo và hạn chế: [README_vbpl.md](README_vbpl.md).\n")
     i = card.index(marker_doc)
     j = card.index("\n", i) + 1
     card = card[:j] + DOC_ROW + card[j:]
-    return card.replace(marker_para, para + marker_para)
+    return card.replace(marker_para, "\n" + para + marker_para)
 
 
 def main() -> int:
@@ -100,7 +100,7 @@ def main() -> int:
         return 0
     if not args.readme_only:
         api.upload_folder(repo_id=args.repo_id, repo_type="dataset", folder_path=folder, allow_patterns=PATTERNS,
-                          commit_message=f"Thêm phap_luat, phap_luat_legacy, cpt_segments_phap_luat (pipeline CPU, V-37): {stats['phap_luat']['chunks']} + {stats['phap_luat_legacy']['chunks']} đoạn")
+                          commit_message=f"Thêm phap_luat, phap_luat_legacy (pipeline CPU, ngay sau dedup, V-37): {stats['phap_luat']['chunks']} + {stats['phap_luat_legacy']['chunks']} đoạn")
     if ops:
         api.create_commit(repo_id=args.repo_id, repo_type="dataset", operations=ops,
                           commit_message="README: thêm config pháp luật, README_vbpl.md và sơ đồ pipeline")

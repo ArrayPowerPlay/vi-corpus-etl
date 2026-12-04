@@ -39,7 +39,7 @@ def main() -> int:
     args = p.parse_args()
     run = args.data_root / "processed" / "pipeline_runs" / args.run_name
     out = args.out or args.data_root / "processed" / "hf_export_anle"
-    for f in ("clean.parquet", "cpt_segments.parquet"):
+    for f in ("clean.parquet",):
         if not (run / f).exists():
             raise SystemExit(f"Thiếu {run / f}")
     if out.exists():

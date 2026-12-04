@@ -15,7 +15,7 @@ Sơ đồ theo code hiện tại (nguồn SVG: [diagrams/00_pipeline.svg](../dia
 
 ![Luồng xử lý vi-corpus-etl](../diagrams/00_pipeline.svg)
 
-Luồng con của từng module (cùng thư mục `docs/diagrams/`). **Các sơ đồ 00–08, 22, 23 được vẽ lại ngày 2026-11-19 theo code hiện tại bằng `scripts/draw_diagrams.py`** (sửa nội dung trong file đó rồi chạy lại, không sửa SVG bằng tay); khung nét đứt là phần chưa có code. Sơ đồ 09–13 vẽ tay, vẫn khớp code.
+Luồng con của từng module (cùng thư mục `docs/diagrams/`). **Các sơ đồ 00–08, 22, 23 (và 24, 25) được vẽ lại ngày 2026-11-19 theo code hiện tại bằng `scripts/draw_diagrams.py`** (sửa nội dung trong file đó rồi chạy lại, không sửa SVG bằng tay); khung nét đứt là phần chưa có code. Sơ đồ 09–13 vẽ tay, vẫn khớp code.
 
 | Sơ đồ | Module | Nội dung |
 |---|---|---|
@@ -135,7 +135,7 @@ Chi tiết quyết định ở `docs/project/DECISION_LOG.md` (mã J-xx, VS-xx, 
 | OCR | Lưu `text_md` (markdown gốc của OCR VLM) cạnh `text`; pipeline chưa đọc (`text_format` luôn "plain"). | T-06 |
 | ngoài pipeline | `vi_corpus/source_probe/` + `scripts/source_probe/probe_hf.py`: kiểm nhanh chất lượng nguồn ứng viên từ mẫu từ xa bằng stage language + quality. | NS-11 |
 
-**Giới hạn đã biết**: mọi stage vẫn giữ cả lần chạy trong RAM (chưa có shard / Arrow theo D-06 cho SEA); `make pipeline-cpu` mới thử với `uv` giả, chưa chạy trên dữ liệu thật; embedder mặc định vẫn là `multilingual-e5-base`, chưa chuyển sang Qwen3-Embedding (K-07).
+**Giới hạn đã biết**: mọi stage vẫn giữ cả lần chạy trong RAM (chưa có shard / Arrow theo D-06 cho SEA); `make pipeline-cpu` đã chạy thật cả kho cho VJOL, VISTA, `phap_luat*`, `anle`, `tulieuvankien` (RAM mỗi phần vài trăm MB tới ~55 GB tuỳ nguồn); SEA đang chạy (NS-62); embedder mặc định vẫn là `multilingual-e5-base`, chưa chuyển sang Qwen3-Embedding (K-07).
 
 ## 10. Stage `content`: lọc nội dung người lớn / cờ bạc / thù ghét / công kích (kế hoạch, NS-53, NS-55, K-34, K-35)
 
@@ -146,3 +146,6 @@ Chi tiết quyết định ở `docs/project/DECISION_LOG.md` (mã J-xx, VS-xx, 
 - **3 tầng**: (1) từ khoá theo mật độ, CPU, cả kho, loại cứng nhóm người lớn / cờ bạc; (2) bộ phân loại nhỏ cho thù ghét / công kích (cờ mềm lúc đầu), huấn luyện từ nhãn của mô hình mạnh; (3) LLM judge trên mẫu (K-06) để đo độ chính xác và gán nhãn. Mô hình tiếng Việt dùng làm judge chưa chọn.
 - **Lưu ý**: họ trùng có đại diện bị lọc thì mất cả họ; `state/dedup_index/` vẫn chứa đoạn bị lọc; `phap_luat*` đã đẩy lên HF / MinIO trước khi có bộ lọc nên lọc xong phải export + upload lại; audit cần một dòng riêng cho `rejected:content`.
 
+## Quy tắc chạy và đẩy dữ liệu (2026-12-04)
+
+Pipeline chỉ chạy tới **xong dedup** (sau này tới xong bước `content` lọc nội dung nhạy cảm), và chỉ đẩy đoạn sạch ở thời điểm đó lên HF / MinIO. **Không sinh và không đẩy `cpt_segments` / knowledge unit cho bất kỳ nguồn nào**: `run_pipeline.py --no-knowledge` (mặc định trong `make pipeline-cpu`; `KNOWLEDGE=1` bật lại) làm finalize chỉ ghi `clean.parquet` (sau khi áp verdict dedup vòng 2), audit và report. MinIO chỉ nhận data thuần; HF luôn có `README_<nguồn>.md`.

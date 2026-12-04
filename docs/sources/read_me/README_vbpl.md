@@ -18,10 +18,8 @@ Hai config này nằm trong repo `vi-corpus-etl/vi-scientific-corpus` cùng vớ
 |---|---|---|---|---|
 | `phap_luat` | vbpl.vn gộp dataset HF (theo ID) | 555.055 | 148.543 | 632.049.770 |
 | `phap_luat_legacy` | `legacy_content` của dataset HF | 1.713.396 | 426.809 | 2.220.432.333 |
-| `cpt_segments_phap_luat` | các đoạn liền nhau của cùng văn bản nối thành segment | 151.422 segment | | 632.049.770 |
 
-`cpt_segments_phap_luat` chứa lại đúng văn bản của `phap_luat` ở dạng nối liền, **không** cộng thêm vào tổng token; chỉ dùng một trong hai. Segment của `phap_luat_legacy`
-chưa xuất (chưa chốt có đưa phần legacy vào cơ cấu huấn luyện hay không, K-33). Mọi đoạn đều tiếng Việt (`language = vi`); band A / B / C = 532.173 / 19.564 / 3.318 (`phap_luat`),
+Mọi đoạn đều tiếng Việt (`language = vi`); band A / B / C = 532.173 / 19.564 / 3.318 (`phap_luat`),
 1.578.618 / 111.419 / 23.359 (`phap_luat_legacy`).
 
 ```python
@@ -57,7 +55,7 @@ Số thứ tự khớp với sơ đồ ở đầu trang.
    mà không phải bản trùng; ở ngưỡng chung 0,8 khoảng một nửa số văn bản bị loại là gộp nhầm. Đọc tay 360 cặp bị gộp: 0 cặp gộp nhầm. Loại 2.339 đoạn (`phap_luat`) và 3.075 đoạn (legacy).
 9. **dedup vòng 2 toàn cục** (`scripts/dedup_global.py`): gộp kho dấu vân tay của mọi phần và mọi nguồn, bắt trùng giữa các phần và giữa bản site với legacy; khi trùng giữ bản site (hạng ưu tiên 3) hơn legacy (hạng 4).
    Loại thêm 10.910 đoạn (2.851 văn bản) của `phap_luat` và 379.577 đoạn (90.691 văn bản) của legacy; họ trùng lớn nhất 53 văn bản.
-10. **finalize.** Chạy lại từng phần với `--global-verdict`: `clean.parquet` (chỉ đoạn giữ), `cpt_segments`, `split_bucket = băm(dedup_family_id) % 100`, audit lineage, `report.html`. Không chia train / val / test ở tầng ngữ liệu.
+10. **finalize.** Chạy lại từng phần với `--global-verdict`: `clean.parquet` (chỉ đoạn giữ), `split_bucket = băm(dedup_family_id) % 100`, audit lineage, `report.html`. Không chia train / val / test ở tầng ngữ liệu.
 11. **Kết quả:** phễu số đoạn qua pipeline và hai vòng dedup (cộng khớp với manifest của 128 phần):
 
     | | `phap_luat` | `phap_luat_legacy` |
@@ -72,7 +70,7 @@ Số thứ tự khớp với sơ đồ ở đầu trang.
 
     Bảng ở mục "Các config" là kết quả cuối. Theo tình trạng hiệu lực (`phap_luat`, số đoạn): hết hiệu lực toàn bộ 258.016 · còn hiệu lực 230.892 · hết hiệu lực một phần 41.629 · chưa xác định 13.987 · còn lại dưới 10.000. Giữ **mọi** văn bản kể cả hết hiệu lực (NS-39).
     Theo loại: Quyết định 284.721 đoạn, Thông tư 94.345, Nghị quyết 66.414, Nghị định 46.478, Luật 9.631.
-12. **Hugging Face:** `data/phap_luat/*.parquet` (8 phần), `data/phap_luat_legacy/*.parquet` (16 phần), `data/cpt_segments_phap_luat/*.parquet` (2 phần). Repo private.
+12. **Hugging Face:** `data/phap_luat/*.parquet` (8 phần), `data/phap_luat_legacy/*.parquet` (16 phần). Repo private. Chỉ đẩy đoạn sạch ngay sau bước dedup, không đẩy segment CPT.
 
 ## Cột
 
@@ -83,7 +81,6 @@ Chung: `doc_id` (đoạn), `parent_doc_id` (văn bản; rỗng khi văn bản kh
   Ngày ở dạng `dd/mm/yyyy`; nhiều trường có thể rỗng.
 - `phap_luat_legacy`: `legacy_id`, `so_hieu`, `title`, `loai_van_ban`, `ngay_ban_hanh` (`yyyy-mm-dd`), `co_quan_ban_hanh`, `hieu_luc`, `lineage_url`. Giá trị `loai_van_ban` và `hieu_luc` của legacy bằng tiếng Anh
   (`Decision`, `In effect`, `Expired` ...), khác bản site; ID legacy **không cùng hệ** với ID của bản hiện hành, nên không ghép theo ID được.
-- `cpt_segments_phap_luat`: như `cpt_segments` của các nguồn khác; `title`, `year`, `journal_title` để trống.
 
 ## Những gì chưa làm
 
