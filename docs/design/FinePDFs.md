@@ -1,6 +1,6 @@
 # FinePDFs (`finepdfs_edu_vi`, `finepdfs_vi`): thiết kế pipeline xử lý
 
-> Lập 2026-11-20 sau khi chủ dự án chốt các quyết định NS-25 … NS-30 (`docs/project/DECISION_LOG.md`). **Trạng thái: raw đã tải; mọi thứ còn lại là thiết kế, chưa có dòng code nào.** Mục 12 liệt kê code sẽ viết và thứ tự. Mọi ngưỡng ở đây là điểm khởi đầu, chưa kiểm trên dữ liệu thật.
+> Lập 2026-11-20 sau khi chủ dự án chốt các quyết định NS-25 … NS-30 (`docs/project/DECISION_LOG.md`). **Trạng thái (2026-12-03, NS-59): code F0, F1, F2 và nối vào pipeline chung đã viết và thử trên dữ liệu thật ở quy mô nhỏ (xem mục 13); CHƯA chạy cả kho** (catalog, LLM gán nhãn, embedding toàn bộ, bộ phân loại, chạy chia phần đều chưa chạy). Mọi ngưỡng ở đây là điểm khởi đầu, chưa kiểm trên dữ liệu thật.
 > Danh mục nguồn và lý do chọn: `docs/sources/SOURCES.md`, `docs/sources/SOURCE_CANDIDATES.md` (mục 6, số đo mẫu 300). Pipeline chung mà tài liệu này bám theo: `docs/design/PIPELINE.md`.
 
 ## 1. Tóm tắt
@@ -47,8 +47,8 @@ Tải bằng `hf download --include "data/vie_Latn/*" --local-dir data/raw/<key>
 | `is_truncated` | cả hai | PDF dài bị cắt cụt |
 | `extractor` | cả hai | `docling` (có lớp chữ) hoặc `rolmOCR` (OCR) |
 | `page_ends` | cả hai | vị trí kết thúc từng trang trong `text` (xem 3.3) |
-| `fw_edu_scores` | cả hai | điểm "giáo dục" từng trang |
-| `fw_edu_v2_scores`, `dclm_scores`, `ocr_quality_scores` | **chỉ bộ đầy đủ** | Edu **không có** ba cột này |
+| `fw_edu_scores` | cả hai | điểm "giáo dục" của HF. **Đo 2026-12-03: KHÔNG theo từng trang** (chỉ 12-25% văn bản có số điểm bằng số trang; văn bản 752 trang chỉ có 2 điểm), nên chỉ dùng max / mean cả văn bản |
+| `fw_edu_v2_scores`, `dclm_scores`, `ocr_quality_scores` | chỉ có ở lược đồ bộ đầy đủ | **Đo 2026-12-03: ba cột này rỗng (null) ở MỌI dòng của bộ đầy đủ đã tải** (1,23 triệu dòng), nên không có điểm OCR theo trang; chỉ còn `per_page_languages` và pipeline chung để lọc trang xấu |
 | `minhash_cluster_size`, `duplicate_count` | cả hai | dedup của HF (tham khảo; dedup của ta mới là quyết định) |
 
 ### 3.3 Số đo trên Edu (quét cả 131.190 dòng, không dùng mẫu)
@@ -61,6 +61,8 @@ Tải bằng `hf download --include "data/vie_Latn/*" --local-dir data/raw/<key>
 | `duplicate_count > 0` | 18,7% |
 | Số trang | trung vị 4, trung bình 20, lớn nhất 15.379 |
 | `page_ends[-1] == len(text)` | ~83% (mẫu 2.000); 17% còn lại lệch nhỏ (vài ký tự đến ~2%, cả hai chiều) |
+
+**Đo thêm 2026-12-03 (`check_raw.py`, mẫu 24 row group mỗi bộ):** `page_ends` và `per_page_languages` luôn cùng độ dài (100%); `page_ends[-1] − len(text)` từ −209 đến +65; Edu ⊂ bộ đầy đủ hoàn toàn (131.176 id duy nhất của Edu đều có trong bộ đầy đủ; **id HF không duy nhất**: 14 id lặp ở Edu, 313 ở bộ đầy đủ, là cùng một PDF / WARC offset tách thành nhiều phần văn bản khác nhau, nên `doc_id` thêm 8 ký tự sha256 văn bản); `id` có hai dạng (`<urn:uuid:…>` và trần), phải chuẩn hoá trước khi nối Edu với bộ đầy đủ; docling đã có dòng trống phân đoạn, rolmOCR có bảng markdown + LaTeX.
 
 **Hệ quả cho thiết kế:** `page_ends` là vị trí ký tự **gần đúng**, không dùng làm ranh giới chính xác. Chẻ trang phải kẹp vào `[0, len(text)]`, snap về dấu xuống dòng gần nhất trong cửa sổ nhỏ, và trang cuối kéo tới hết văn bản. Độ lệch được đo ở bước F0 trên cả hai bộ trước khi code chẻ trang.
 
@@ -80,7 +82,7 @@ flowchart TD
     SEL -->|"id nhóm giáo dục / nghiên cứu\ntrừ id đã có trong Edu"| ING2["F1 ingest finepdfs_vi\n(chẻ trang, làm sạch trang)"]
     R1 --> ING1["F1 ingest finepdfs_edu_vi\n(toàn bộ)"]
     SEL -->|"nhãn topic"| ING1
-    ING1 --> PIPE["pipeline chung\nprepare → language → quality → dedup vòng 1\n(--take-all --shard I/N, CPU)"]
+    ING1 --> PIPE["pipeline chung\nprepare → language → quality → dedup vòng 1\n→ content (kế hoạch NS-55)\n(--take-all --shard I/N, CPU)"]
     ING2 --> PIPE
     PIPE --> D2["dedup_global.py (vòng 2)\nchung với mọi nguồn khác"]
     D2 --> FIN["finalize\nclean · knowledge_units · cpt_segments\n(--global-verdict)"]
@@ -220,9 +222,9 @@ Dùng cơ chế "nguồn sách đã có trang" (`chunked=True`, như giáo trìn
 1. Chẻ `text` thành các trang theo `page_ends` (kẹp, snap về `\n` gần nhất, trang cuối đến hết văn bản; xem 3.3).
 2. Trang bị loại khỏi văn bản (thành trang rỗng, giữ chỉ số trang) nếu:
    - `per_page_languages[i]` không thuộc `{vie_Latn, eng_Latn}` (NS-28);
-   - `ocr_quality_scores[i]` dưới ngưỡng (chỉ bộ đầy đủ; ngưỡng đặt sau khi xem phân bố ở F3);
+   - (bỏ mục `ocr_quality_scores`: cột rỗng, xem 3.2); trang nhãn `unknown` (quá ngắn để nhận diện: tiêu đề, mục lục) được GIỮ;
    - trang gần như rỗng chữ cái.
-3. `clean_pages` dùng chung (`vi_corpus/common/pdf_text.py`): bỏ tiêu đề / chân trang lặp ≥ 3 trang, bỏ dòng chỉ có chữ số (số trang), ghép dòng xuyên ranh giới trang. **Chỉ áp cho văn bản docling nhiều trang**; với văn bản rolmOCR dạng markdown (có tiêu đề `#`, bảng), cần kiểm ở F3 rằng ghép dòng không phá cấu trúc markdown (nếu phá thì bỏ bước 3 cho nguồn này và chỉ giữ bước 1–2). Văn bản một trang bỏ qua bước 3.
+3. **Đã chốt khác thiết kế ban đầu (NS-59):** KHÔNG dùng `clean_pages` dùng chung, vì nó xoá dòng trống rồi ghép dòng theo dấu câu, phá cấu trúc đoạn của docling và bảng markdown của rolmOCR. Bộ làm sạch riêng `vi_corpus/finepdfs/pages.py` chỉ bỏ nguyên dòng ở mép trang: số trang (dòng chỉ chữ số) và tiêu đề / chân trang chạy (khoá lặp từ ≥ 3 trang và ≥ 20% số trang giữ lại; dòng bảng `|`, tiêu đề `#`, dòng đánh số có cấu trúc như "Câu 1.", "Bài 2:", "Điều 3" không bao giờ bị coi là tiêu đề chạy, vì đề thi nhiều trong Edu). Ghép lại không đổi gì khác (hai trang giữ liền nhau nối đúng như văn bản gốc).
 4. Không sửa nội dung khác (giữ bảng markdown, LaTeX; `keep_table_cells=True` ở profile).
 
 ### 6.4 Lọc id và chia phần
@@ -305,7 +307,7 @@ data/
 └── logs/finepdfs_download.log, finepdfs_filter_*.log, finepdfs_{…}_pipe_s<i>of<N>.log
 ```
 
-## 12. Code sẽ viết (chưa viết)
+## 12. Code (bản thiết kế ban đầu; trạng thái thật ở mục 13)
 
 | File | Việc |
 |---|---|
@@ -319,3 +321,72 @@ data/
 | `tests/test_finepdfs_*.py` | chẻ trang (kể cả `page_ends` lệch), lọc id, chia phần, bộ lọc chủ đề với dữ liệu giả |
 
 Quy ước repo vẫn áp dụng: docstring đầu file và mọi hàm bằng tiếng Việt có dấu; ghi mọi quyết định mới vào `DECISION_LOG.md`.
+
+## 13. Đã code (2026-12-03, NS-59): bản đồ code và cách chạy
+
+### 13.1 Bản đồ file
+
+| File | Việc |
+|---|---|
+| `vi_corpus/finepdfs/layout.py` | đường dẫn, `normalize_id`, đơn vị = row group, chia phần `shard_units`, tập id Edu, đọc `selected_ids` / `topics` |
+| `vi_corpus/finepdfs/pages.py` | chẻ trang theo `page_ends` (kẹp, đẩy về đầu dòng, lossless), bỏ trang sai ngôn ngữ / trống, bỏ tiêu đề - số trang |
+| `vi_corpus/finepdfs/records.py` | adapter ingest (F1): `iter_records(shard=, token_budget=)`, lọc `finepdfs_vi` theo `selected_ids` trừ Edu, nối `topic` |
+| `vi_corpus/finepdfs/check.py`, `scripts/finepdfs/check_raw.py` | F0: kiểm raw (`processed/finepdfs_filter/check_raw.json`) |
+| `vi_corpus/finepdfs/catalog.py` | một lượt quét CPU: đặc trưng rẻ + 5.000 ký tự đầu + 1.000 ký tự giữa của mọi văn bản, mỗi row group một file |
+| `vi_corpus/finepdfs/gpu_pool.py` | chạy việc trên N GPU: mỗi GPU một tiến trình, hàng đợi chung (GPU nhanh làm nhiều hơn), việc lỗi không dừng việc khác, kill -9 rồi chạy lại làm nốt |
+| `vi_corpus/finepdfs/vllm_fleet.py` | N server vLLM (mỗi GPU một server, hoặc TP2 cho mô hình lớn) + client chọn server rảnh nhất, server tự tắt khi tiến trình cha chết |
+| `vi_corpus/finepdfs/topic_labels.py`, `topic_llm.py` | nhãn, prompt (có hash), gán nhãn bằng LLM trên đội server, ghi nối JSONL, chạy lại bỏ qua id đã có |
+| `vi_corpus/finepdfs/topic_embed.py` | embedding Qwen3-Embedding-0.6B (gộp token cuối, ~512 token đầu) trên nhiều GPU qua `gpu_pool` |
+| `vi_corpus/finepdfs/topic_sample.py`, `topic_model.py`, `topic_select.py` | lấy mẫu eval / bơm thêm / Edu, hồi quy logistic + isotonic + ngưỡng theo precision, đo tỷ lệ nền + cổng, phiếu nhãn tay, vùng xám, chọn cuối |
+| `scripts/finepdfs/filter.py` | F2 theo bước `catalog, sample, label, measure, features, train, score, adjudicate, select`, `gpucheck`, `all` |
+| `vi_corpus/pipeline/{config,ingest,runner}.py`, `scripts/run_pipeline.py`, `vi_corpus/common/registry.py` | hai nguồn trong registry, `PROFILES` (chunked + take_all), `SOURCE_PRIORITY` 6, `--shard` mở cho `finepdfs_*`; hồ sơ / hạng ưu tiên / phiên bản adapter chỉ vào vân tay khi nguồn có trong `--mix` (không đổi vân tay các lần chạy cũ) |
+
+### 13.2 Quyết định thực thi (Claude chọn, chủ dự án chưa duyệt từng điểm)
+
+- **Chia phần theo row group** (`k % N`), không theo băm id: mỗi phần chỉ đọc đúng các row group của mình (băm id bắt mọi phần đọc lại cả 16 GB). Edu có 132 row group, bộ đầy đủ 1.230: `SHARDS=128` cho phần 1-2 row group (Edu) và ~10 (bộ đầy đủ).
+- **`doc_id` = `<nguồn>:<uuid>:<8 ký tự sha256 văn bản>`** (id HF lặp, xem 3.3). `source_sha256` = sha256 của `text` gốc.
+- **`SOURCE_PRIORITY` = 6** (không phải 4 như mục 6.1): 4 và 5 đã dùng cho `phap_luat_legacy` / `tulieuvankien`; FinePDFs vẫn thấp nhất.
+- **Mẫu chạy thử** (không `--take-all`): đọc row group theo thứ tự ngẫu nhiên, 50 văn bản ngẫu nhiên mỗi row group, dừng khi đủ 3× số token cần; stage chunk lấy mẫu xuống số đoạn yêu cầu.
+- **Vùng xám**: ngưỡng thấp đặt để vùng xám chiếm 5% số văn bản chưa có trong Edu (chia đều hai nhóm); `finepdfs_vi` chưa có `selected_ids.parquet` thì ingest BÁO LỖI (không lặng lẽ nạp 1,23 triệu văn bản).
+- **Chia dữ liệu huấn luyện theo băm id**: eval → train 50% / calib 25% (isotonic + ngưỡng) / test 25% (số đo báo cáo); mẫu bơm thêm chỉ vào train. Không để ngưỡng được chọn và đo trên cùng một tập.
+- **Điểm nhóm giữ** = xác suất đã hiệu chỉnh isotonic của từng nhóm (`giao_duc`, `nghien_cuu`); ngưỡng cao là ngưỡng thấp nhất đạt precision mục tiêu (0,85 / 0,75) xét tại ranh giới giữa các giá trị điểm khác nhau (điểm isotonic có nhiều giá trị bằng nhau; chọn theo vị trí k làm precision thật tụt xuống ~0,18, test bắt được lỗi này).
+
+### 13.3 Cách chạy (từ gốc repo, sau `source /home/jovyan/dinh/env.sh`)
+
+```bash
+R=<data-root>
+uv run python scripts/finepdfs/check_raw.py --data-root $R                                  # F0 (1 phút)
+# F1 + F3: Edu không phải chờ F2. Chạy mẫu, xem report.html, chỉnh ngưỡng:
+uv run --no-sync python scripts/run_pipeline.py --data-root $R --mix finepdfs_edu_vi=10000 --total 10000 --embedder none --run-name finepdfs_edu_10k
+# F2 (bộ lọc chủ đề), mỗi bước chạy lại được:
+F="uv run --no-sync python scripts/finepdfs/filter.py --data-root $R"
+$F --step gpucheck --gpus 0,1,2,3          # mỗi tiến trình thấy đúng 1 GPU
+$F --step catalog --jobs 64                # CPU, ~vài phút (đo: 24 row group / 19 giây với 32 tiến trình)
+$F --step sample                           # eval 15.000 + bơm thêm 3.000 + Edu 500
+$F --step label --gpus 0,1,2,3             # 4 server vLLM Qwen3-8B song song
+$F --step measure                          # tỷ lệ nền, cổng go/no-go, phiếu nhãn tay hand_labels.csv  -> DỪNG, hỏi chủ dự án nếu dưới ngưỡng
+$F --step features --gpus 0,1,2,3          # embedding toàn bộ, 4 tiến trình GPU
+$F --step train; $F --step score
+$F --step adjudicate --gpus 0,1,2,3        # vùng xám -> LLM tầng 2
+$F --step select                           # selected_ids.parquet + topics.parquet + report.json
+# F4: cả kho, CPU, chia phần (sau F2 cho finepdfs_vi):
+make pipeline-cpu ROOT=$R SOURCES="finepdfs_edu_vi finepdfs_vi" SHARDS=128 JOBS=128
+```
+
+### 13.4 Số đo thật lần đầu (2026-12-03, một phần dữ liệu)
+
+| Việc | Kết quả |
+|---|---|
+| F0 `check_raw` | 1 phút; Edu 131.190 dòng (131.176 id duy nhất), bộ đầy đủ 1.230.200 dòng (1.229.887 id duy nhất); Edu ⊂ bộ đầy đủ |
+| Ingest Edu phần 5/64 (2 row group) | 1.999 văn bản trong 7,7 giây; 42.249 trang, bỏ 756 trang sai ngôn ngữ (1,8%) + 150 trang trống, bỏ 7.670 dòng tiêu đề / số trang; chẻ trang lossless trên 1.000 văn bản |
+| Pipeline chung trên mẫu Edu 3.000 đoạn (từ 900 văn bản, 9.200 đoạn) | giữ 2.906 / 3.000; band A 2.844; mã nhiều nhất: `low_lang_score` 139, `mixed_language` 121, `repetitive` 75, `garbled_font` 33; lineage 100%; 1,5 phút (CPU) |
+| Catalog (24 row group, 23.156 văn bản) | 19 giây, 32 tiến trình; 47 MB |
+| `gpucheck` 4 GPU | mỗi tiến trình thấy đúng 1 GPU, việc chia đều 4/4/4/4 |
+| Embedding Qwen3-Embedding-0.6B (24 file catalog) | chia đều 6/6/6/6 việc cho 4 GPU; ~136-153 văn bản/giây mỗi GPU (~470 token/văn bản), ước ~40 phút cho 1,36 triệu văn bản trên 4 GPU (chưa chạy cả bộ); lần đầu khởi động mất ~6 phút do cache lạnh trên ổ mạng (nạp lại ~16 giây) |
+| Đội vLLM 4 server (Qwen3-0.6B, 800 văn bản) | 4 server dựng song song, mỗi server nhận ~205 yêu cầu (đều); 92 văn bản/giây; server tắt sạch, GPU giải phóng; khởi động lạnh lần đầu 627 giây (4 server biên dịch cùng lúc) |
+| **F2 trọn chuỗi trên catalog thử** (24 row group = 23.156 văn bản; Qwen3-8B thật, 4 GPU): `sample` → `label` → `measure` → `train` → `score` → `adjudicate` → `select` | chạy hết không lỗi trong ~9 phút. Gán nhãn 2.000 văn bản (eval 1.500 + bơm thêm 300 + Edu 200): **20-28 văn bản/giây trên 4×Qwen3-8B** (ước ~10 phút cho eval 15.000; ~40 phút cho ~60.000 văn bản vùng xám), `parse_error` 3/2.000; khởi động 4 server Qwen3-8B 150 giây (lần 1) và 105 giây (lần 2, có cache biên dịch). Tầng 2 gán 1.416 văn bản vùng xám |
+| Tỷ lệ nhãn LLM trên eval 1.500 (catalog thử) | `hanh_chinh_phap_luat` 52%, `khac` 22%, `giao_duc` 14%, `nghien_cuu` 6,7%, `tai_chinh_doanh_nghiep` 5,5%: nhóm giữ ~21%, **cao hơn nhiều so với giả định thiết kế (~6-8%, mục 5.1)**; phải xem lại bằng số đo trên catalog đủ và nhãn tay ~200 mẫu trước khi tin |
+| Bộ phân loại trên 1.797 nhãn (quá ít, chỉ để chạy thử) | `giao_duc` không đạt precision 0,85 trên tập hiệu chỉnh nên ngưỡng cao = 1,01 (mọi văn bản `giao_duc` vào vùng xám / LLM); `nghien_cuu`: precision 0,65, recall 0,85 trên test; độ khớp với nhãn LLM trên 200 văn bản Edu 73,5% (giữ / bỏ 80%). Số này sẽ khác khi có 15-18 nghìn nhãn |
+| Cổng go/no-go trên catalog thử | **vô nghĩa** (catalog chỉ có ~12.000 / 1.230.200 văn bản, Edu chỉ phủ 9%); `measure` nay tự phát hiện catalog thiếu (< 99% số dòng raw) và trả `go: null` kèm lý do thay vì phán |
+
+Việc chưa kiểm: chạy cả kho (catalog đủ, `label` 18.000 mẫu, `features` ~1,36 triệu văn bản), nhãn tay, chia phần `make pipeline-cpu` cho FinePDFs, dedup vòng 2 với các nguồn khác, vẽ lại sơ đồ (`scripts/draw_diagrams.py` chưa có FinePDFs F1/F2).
