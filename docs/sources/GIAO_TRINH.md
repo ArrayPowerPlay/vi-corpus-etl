@@ -4,7 +4,8 @@
 > ngày 30/09/2026. Chạy: `uv run python scripts/giao_trinh/extract.py --data-root <root> [--no-ocr] [--device cuda|cpu] [--limit-files N] [--retry-skipped] [--status]`
 > (xuất `processed/giao_trinh/giao_trinh.parquet` tự động ở cuối mỗi lần chạy). Code: `vi_corpus/giao_trinh/` (`extract.py`, `records.py`),
 > `vi_corpus/common/pdf_text.py` (`extract_pdf`, `clean_pages`). Đã thử E2E với dữ liệu tổng hợp (kill -9 rồi chạy lại đúng lệnh cũ);
-> **OCR thật chưa chạy** (cần GPU trên server, `uv run --group ocr`). Chưa làm (theo yêu cầu "chỉ xử lý thô"): phân loại `doc_type`/`language`
+> **Cập nhật 2026-12-04**: phần "OCR chưa chạy" và "chỉ xử lý thô" bên dưới là mô tả ban đầu (2026-09-30), nay đã cũ: OCR GPU bằng chuỗi VLM đã chạy xong (49.223 trang, 2026-11-23, GT-09) và pipeline chung (language, quality, dedup nội bộ) đã chạy cả kho (2026-11-25, GT-10: 53.720 đoạn / 62,15M token Qwen3); code và quyết định GT-xx nằm ở nhánh `giao_trinh_pipeline-tu` (xem `docs/project/PROGRESS.md` mục 1c, `docs/sources/SOURCES.md`).
+> Mô tả ban đầu: ~~OCR thật chưa chạy~~. Chưa làm lúc đó (theo yêu cầu "chỉ xử lý thô"): phân loại `doc_type`/`language`
 > (mục 5), quality, dedup ngoài sha256 file (mục 6). **2026-10-08 (D-05, R-14)**: đã thêm parser docx, doc / ppt (LibreOffice), djvu
 > (djvulibre), html, epub ở `vi_corpus/common/parsers/`, nhận định dạng theo nội dung đầu file; máy thiếu LibreOffice / djvulibre thì file bị
 > `skipped` (`needs_libreoffice` / `needs_djvulibre`), cài xong chạy lại với `--retry-skipped`. Parser mới chưa thử trên file thật của Drive.

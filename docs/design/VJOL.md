@@ -1,6 +1,6 @@
 # VJOL: pipeline xử lý bài báo khoa học (PDF → clean corpus)
 
-> Lập 2026-11-20 từ mã nguồn, `docs/sources/VJOL_PIPELINE.html` (giải thích dài, có hình, số đo ngày 2026-11-05), `docs/project/DECISION_LOG.md` (J-xx, PP-xx) và số đo thật trong `data/processed/ocr_count/` (2026-11-19). Tài liệu này là **bản tóm lược thiết kế dạng Markdown**; chi tiết từng cơ chế và lý do (mục "10. Mỗi cơ chế sinh ra từ lỗi nào") nằm ở trang HTML.
+> Lập 2026-11-20 từ mã nguồn, `docs/sources/html/VJOL_PIPELINE.html` (giải thích dài, có hình, số đo ngày 2026-11-05), `docs/project/DECISION_LOG.md` (J-xx, PP-xx) và số đo thật trong `data/processed/ocr_count/` (2026-11-19). Tài liệu này là **bản tóm lược thiết kế dạng Markdown**; chi tiết từng cơ chế và lý do (mục "10. Mỗi cơ chế sinh ra từ lỗi nào") nằm ở trang HTML.
 > VISTA dùng chung bộ xử lý này: xem `docs/design/VISTA.md` (chỉ ghi phần khác). Pipeline chung: `docs/design/PIPELINE.md`.
 
 ## 1. Tóm tắt

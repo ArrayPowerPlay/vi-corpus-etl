@@ -1,6 +1,6 @@
 # VISTA: khảo sát dữ liệu và kế hoạch xử lý
 
-> Lập 2026-11-05 (VS-01 trong `docs/project/DECISION_LOG.md`); chủ dự án đã trả lời đủ 6 câu hỏi (VS-02, VS-03, mục 5). **Trạng thái 2026-11-19: V0 xong (đã chép về server, VS-05), V1 (code) và chạy cả kho (VS-04, VS-06) xong; lớp chữ (`--no-ocr`) và pipeline CPU chia phần chạy bằng `make count-ocr` / `make pipeline-cpu` (PP-01, PP-03, `docs/project/SERVER_TASK.md` S-27, S-28); OCR GPU chờ (PP-04); V2 (đo CPU producer cũ, độ trùng tóm tắt với trang đầu) và bảng font / lệch dấu riêng của VISTA chưa làm.** Kết quả chạy thật chưa được ghi vào tài liệu.
+> Lập 2026-11-05 (VS-01 trong `docs/project/DECISION_LOG.md`); chủ dự án đã trả lời đủ 6 câu hỏi (VS-02, VS-03, mục 5). **Trạng thái 2026-11-19 (cập nhật 2026-12-04: pipeline CPU 128 phần xong, giữ 194.432 đoạn / ~217M token, NS-48, NS-55): V0 xong (đã chép về server, VS-05), V1 (code) và chạy cả kho (VS-04, VS-06) xong; lớp chữ (`--no-ocr`) và pipeline CPU chia phần chạy bằng `make count-ocr` / `make pipeline-cpu` (PP-01, PP-03, `docs/project/SERVER_TASK.md` S-27, S-28); OCR GPU chờ (PP-04); V2 (đo CPU producer cũ, độ trùng tóm tắt với trang đầu) và bảng font / lệch dấu riêng của VISTA chưa làm.** Kết quả chạy thật chưa được ghi vào tài liệu.
 > Nguyên tắc: xử lý VISTA **giống hệt VJOL** (trích text 2 lượt PyMuPDF -> chuỗi VLM, bộ dò chữ hỏng, làm sạch lúc sinh bản ghi, nối metadata, pipeline dùng chung), chỉ viết phần khác nhau.
 
 ## 1. Dữ liệu trên MinIO (đã xem 2026-11-05)

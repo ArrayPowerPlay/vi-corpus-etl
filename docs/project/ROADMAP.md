@@ -1,8 +1,8 @@
 # Lộ trình (theo bảng mục tiêu tuần)
 
-> Bảng mục tiêu đầy đủ W1–W8 và trạng thái từng mục nằm ở [`PROGRESS.md`](PROGRESS.md) (cập nhật 2026-11-19). File này chỉ tóm tắt lộ trình và thứ tự triển khai code. Việc cần chốt / đo / code cho pipeline CPT + SFT: [`TASKS.md`](TASKS.md); việc phải chạy trên server: [`SERVER_TASK.md`](SERVER_TASK.md).
+> Bảng mục tiêu đầy đủ W1–W8 và trạng thái từng mục nằm ở [`PROGRESS.md`](PROGRESS.md) (cập nhật 2026-12-04). File này chỉ tóm tắt lộ trình và thứ tự triển khai code. Việc cần chốt / đo / code cho pipeline CPT + SFT: [`TASKS.md`](TASKS.md); việc phải chạy trên server: [`SERVER_TASK.md`](SERVER_TASK.md).
 
-| Tuần | Trọng tâm | Mục tiêu chính | Việc trong repo | Trạng thái (2026-11-19) |
+| Tuần | Trọng tâm | Mục tiêu chính | Việc trong repo | Trạng thái (2026-12-04) |
 |---|---|---|---|---|
 | W1 | Kiểm kê nguồn + thiết kế ingestion | ≥20 nguồn ứng viên (sách / giáo trình, VJOL / VISTA, social, coding, standards); mỗi nguồn có owner, license, domain; clean corpus schema; thiết kế NeMo Curator; knowledge unit + instruction schema; ma trận CPT / SFT / Hybrid | `docs/sources/SOURCES.md`, `docs/sources/SOURCE_CANDIDATES.md`, `docs/design/PIPELINE.md`, source registry | 🟡 gần xong |
 | W2 | Ingestion PoC | ≥10 nguồn giá trị cao, ≥3 domain học thuật; ≥1B raw token; ≥300M clean token; parse → language → boilerplate → exact / fuzzy dedup; ≥100k knowledge candidates; audit chất lượng + contamination scan; ≥95% lineage | stage `ingest` … `dedup`, `finalize`, audit, `scripts/vjol`, `scripts/vista`, `scripts/stbook`, `scripts/giao_trinh` | 🟡 đang làm |
@@ -18,8 +18,8 @@
 1. ✅ Đổi tên + tài liệu.
 2. ✅ Source registry + schema + adapter SEA.
 3. ✅ language / normalize / quality / dedup (2 vòng), knowledge unit, audit, report, bản đồ embedding.
-4. ✅ Adapter stbook (OCR chuỗi VLM), giáo trình, VJOL, VISTA (trích text + bản ghi). 🟡 OCR GPU các trang `needs_ocr` của VJOL / VISTA và chạy cả kho còn chờ.
-5. ✅ `cpt_segments` + `scripts/cpt_pack.py`; 🟡 `cpt_mix`, bộ chấm chất lượng bằng mô hình, quét nhiễm theo từng câu (TASKS L-01, L-05, L-06) chưa làm.
-6. ⬜ Adapter ingest cho các nguồn đã chọn nhưng chưa có code: `phap_luat`, `anle`, `wiki_vi`, `fineweb2_vi`, `finepdfs_*`, `luanvan_vnu`.
+4. ✅ Adapter stbook (OCR chuỗi VLM), giáo trình, VJOL, VISTA (trích text + bản ghi). ✅ Pipeline CPU cả kho đã chạy cho giáo trình, VJOL, VISTA. 🟡 OCR GPU các trang `needs_ocr` của VJOL / VISTA (PP-04) còn chờ.
+5. ✅ `cpt_segments` + `scripts/cpt_pack.py` (code còn, nhưng không dựng / không đẩy cho nguồn nào từ 2026-12-04); 🟡 `cpt_mix`, bộ chấm chất lượng bằng mô hình, quét nhiễm theo từng câu (TASKS L-01, L-05, L-06) chưa làm.
+6. ✅ Adapter ingest `phap_luat` + `phap_luat_legacy`, `anle`, `tulieuvankien` (đã chạy cả kho bằng CPU), `finepdfs_*` (code xong, chưa chạy cả kho). ⬜ Còn chưa có adapter: `wiki_vi`, `fineweb2_vi`, `luanvan_vnu`. 🟡 SEA đang chạy cả kho (NS-62). ⬜ Stage `content` (K-34 / K-35) chưa code.
 
 Ghi chú: ảnh mục tiêu gốc còn cột "Acceptance / KPI" bị cắt ở bên phải ở các tuần đầu; số W3 (raw ≥30B / clean ≥15B) chưa xác nhận (R-10, TASKS K-08).

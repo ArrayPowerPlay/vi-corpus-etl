@@ -3,7 +3,7 @@
 <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#455566"/></marker></defs>
 <rect width="1000" height="987" fill="#ffffff"/>
 <text x="500.0" y="30" text-anchor="middle" font-size="19" font-weight="700" fill="#1b2733">Luồng con 5: quality (điểm 0-100, band, reason code)</text>
-<text x="500.0" y="50" text-anchor="middle" font-family="DejaVu Sans Mono, Menlo, monospace" font-size="11" fill="#6a7a8a">vi_corpus/pipeline/quality.py · config.py (SourceProfile) · common/garbled.py · common/defects.py</text>
+<text x="500.0" y="50" text-anchor="middle" font-size="12" fill="#6a7a8a">vi_corpus/pipeline/quality.py · config.py (SourceProfile) · common/garbled.py · common/defects.py</text>
 <rect x="30" y="70" width="620" height="30" rx="8" fill="#eef2f7" stroke="#7a8aa0" stroke-width="1.6"/>
 <text x="42" y="92" font-size="14" font-weight="700" fill="#1b2733">03_language.parquet</text>
 <rect x="30" y="130" width="620" height="139" rx="8" fill="#e9f5ee" stroke="#3f9b6b" stroke-width="1.6"/>

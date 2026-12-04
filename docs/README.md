@@ -2,14 +2,18 @@
 
 ETL xây **corpus tiếng Việt cho LLM** từ nhiều nguồn, có truy vết nguồn gốc (provenance) cho từng bản ghi. Mục tiêu và quy mô: hàng tỷ token sạch (mức làm việc ≥10B, W7), ≥95% truy vết nguồn, dedup exact + fuzzy, knowledge unit cho CPT / SFT / Hybrid.
 
-| Nguồn | Nội dung | Trạng thái (2026-11-19) |
+| Nguồn | Nội dung | Trạng thái (2026-12-04) |
 |---|---|---|
-| SEA (3 bộ của AI Singapore) | Văn bản web + hội thoại instruct, phần tiếng Việt | **Tải** xong (Phần A); đọc vào pipeline chung bằng `vi_corpus/sea/reader.py` |
+| SEA (3 bộ của AI Singapore) | Văn bản web + hội thoại instruct, phần tiếng Việt | **Tải** xong (Phần A); pipeline chung cả kho **đang chạy** theo 128 phần (`sea_instruct_2602` xong tới dedup, `sea_pile_v2` 45/128, `sea_lion_pile_v1` chưa bắt đầu; NS-62) |
 | stbook.vn | Sách NXB Chính trị quốc gia Sự thật (PDF dạng ảnh) | Đã tải; **OCR** toàn bộ bằng chuỗi VLM đã chạy xong (Phần B) |
 | Giáo trình (Google Drive) | Giáo trình đại học 16 ngành (PDF, pptx, ...), tải bằng rclone | **Trích text + OCR GPU xong** (49.223 trang, 2026-11-23); pipeline CPU cả kho xong: giữ 53.720 đoạn, 62,15 triệu token Qwen3 (`docs/project/PROGRESS.md` mục 1c; code và GT-xx ở nhánh `giao_trinh_pipeline-tu`) |
-| VJOL | Bài báo khoa học (PDF theo năm + metadata tạp chí), chỉ xử lý | **Trích text + làm sạch** (Phần G); lớp chữ cả kho đã trích, OCR GPU chờ |
-| VISTA | Bài báo khoa học (PDF), chỉ xử lý, dùng chung bộ xử lý với VJOL | Code xong, chạy cả kho (Phần H); OCR GPU chờ |
-| Nguồn đã chọn, chưa có code | `phap_luat`, `anle` (đã tải), `wiki_vi`, `fineweb2_vi`, `luanvan_vnu`; **`finepdfs_edu_vi`, `finepdfs_vi` đã có code ingest + bộ lọc chủ đề 4 GPU từ 2026-12-03 (NS-59, `docs/design/FinePDFs.md` mục 13), chưa chạy cả kho** | Xem `docs/sources/SOURCES.md` |
+| VJOL | Bài báo khoa học (PDF theo năm + metadata tạp chí), chỉ xử lý | **Trích text + làm sạch** (Phần G); lớp chữ + pipeline CPU cả kho xong (905.636 đoạn giữ), OCR GPU chờ |
+| VISTA | Bài báo khoa học (PDF), chỉ xử lý, dùng chung bộ xử lý với VJOL | Code xong, pipeline CPU cả kho xong (194.432 đoạn / ~217M token, Phần H); OCR GPU chờ |
+| `phap_luat` + `vbpl` | Văn bản pháp luật: dataset HF + crawl vbpl.vn | **Xong bản CPU** (2026-11-28): 555.055 đoạn / 632M token; `phap_luat_legacy` 1,71 triệu đoạn / 2,22 tỉ token; đã đẩy HF + MinIO |
+| `anle` | Bản án, án lệ (anle.toaan.gov.vn) | **Xong bản CPU** (2026-12-04): 11.685 đoạn / 1.661 văn bản / 12,99M token; 137 văn bản chờ OCR GPU |
+| `tulieuvankien` | Văn kiện Đảng, pháp luật, sách, tin (tulieuvankien.dangcongsan.vn) | Crawl xong (2026-12-02); **xong bản CPU chưa OCR** (2026-12-04): 94.439 đoạn / 112,99M token; 130.805 trang scan chờ OCR GPU |
+| `finepdfs_edu_vi`, `finepdfs_vi` | FinePDFs tiếng Việt (HF) | Đã tải; code ingest + bộ lọc chủ đề 4 GPU xong (NS-59, `docs/design/FinePDFs.md` mục 13); **chưa chạy cả kho**, bộ lọc chủ đề chờ chủ dự án quyết (NS-61) |
+| Nguồn đã chọn, chưa có code | `wiki_vi`, `fineweb2_vi`, `luanvan_vnu` | Xem `docs/sources/SOURCES.md` (có bảng nguồn nào đã xong pipeline) |
 
 ## Mục lục tài liệu (`docs/`)
 
@@ -20,20 +24,21 @@ ETL xây **corpus tiếng Việt cho LLM** từ nhiều nguồn, có truy vết 
 | | [`PROGRESS.md`](project/PROGRESS.md) | tiến độ so với bảng Milestone W1–W8 |
 | | [`ROADMAP.md`](project/ROADMAP.md) | lộ trình theo tuần + thứ tự triển khai code |
 | | [`TASKS.md`](project/TASKS.md) | việc cần chốt (K), cần đo (E), cần code (L) cho pipeline CPT + SFT |
-| | [`SERVER_TASK.md`](project/SERVER_TASK.md) | việc phải chạy trên GPU server, lệnh + cách đọc kết quả (S-0 … S-29) |
+| | [`SERVER_TASK.md`](project/SERVER_TASK.md) | việc phải chạy trên GPU server, lệnh + cách đọc kết quả (S-0 … S-29; S-31 của giáo trình, GT-15, nằm ở nhánh `giao_trinh_pipeline-tu`) |
 | `design/` | [`PROJECT_ARCHITECTURE.md`](design/PROJECT_ARCHITECTURE.md) | cây thư mục code, cấu trúc `data/`, luồng từng nguồn |
 | | [`PIPELINE.md`](design/PIPELINE.md) | thiết kế pipeline chung, sơ đồ, các đợt thay đổi |
-| | [`FinePDFs.md`](design/FinePDFs.md), [`VJOL.md`](design/VJOL.md), [`VISTA.md`](design/VISTA.md) | pipeline chi tiết từng nguồn PDF (có sơ đồ Mermaid): FinePDFs (thiết kế, chưa code), VJOL, VISTA (đang chạy) |
+| | [`FinePDFs.md`](design/FinePDFs.md), [`VJOL.md`](design/VJOL.md), [`VISTA.md`](design/VISTA.md) | pipeline chi tiết từng nguồn PDF (có sơ đồ Mermaid): FinePDFs (thiết kế + code F0–F2, chưa chạy cả kho), VJOL, VISTA (đã chạy cả kho bằng CPU) |
 | `sources/` | [`SOURCES.md`](sources/SOURCES.md) | danh mục nguồn đã chọn (owner, license, domain, trạng thái) |
 | | [`SOURCE_CANDIDATES.md`](sources/SOURCE_CANDIDATES.md) | khảo sát nguồn ứng viên + kiểm chất lượng trên mẫu |
-| | [`GIAO_TRINH.md`](sources/GIAO_TRINH.md), [`VISTA.md`](sources/VISTA.md), [`LUAN_AN.md`](sources/LUAN_AN.md), [`PHAP_LUAT.md`](sources/PHAP_LUAT.md) | chiến lược / kế hoạch xử lý từng nguồn |
+| | [`GIAO_TRINH.md`](sources/GIAO_TRINH.md), [`VISTA.md`](sources/VISTA.md), [`LUAN_AN.md`](sources/LUAN_AN.md), [`PHAP_LUAT.md`](sources/PHAP_LUAT.md), [`ANLE.md`](sources/ANLE.md), [`TULIEUVANKIEN_INSPECT.md`](sources/TULIEUVANKIEN_INSPECT.md) | chiến lược / kế hoạch / khảo sát xử lý từng nguồn |
+| | [`read_me/`](sources/read_me/) (`README_vbpl.md`, `README_anle.md`, `README_tulieuvankien.md`) | README từng nguồn đẩy kèm lên Hugging Face (sơ đồ pipeline + cách xử lý); `README_giao_trinh.md` và `README_vista_vjol.md` đã đẩy lên HF nhưng **chưa có bản trong repo** |
 | | [`PERMISSION_EMAILS.md`](sources/PERMISSION_EMAILS.md) | thư xin phép dữ liệu (bản nháp, chờ duyệt) |
-| | [`VJOL_PIPELINE.html`](sources/VJOL_PIPELINE.html) | trang giải thích pipeline VJOL (mở bằng trình duyệt) |
-| | [`VBPL_CRAWL_REPORT.html`](sources/VBPL_CRAWL_REPORT.html) | báo cáo thí nghiệm chiến lược crawl vbpl.vn: so sánh cách lấy dữ liệu, rate limit, chống crawl, quy mô, thời gian (NS-23; mở bằng trình duyệt) |
-| | [`CC_C4_KHAO_SAT.html`](sources/CC_C4_KHAO_SAT.html) | khảo sát Common Crawl, C4/mC4 và các bộ tiếng Việt dẫn xuất (CC-100, OSCAR, CulturaX, MADLAD, HPLT, FineWeb-2, SEA, Viettel, BKAI...): nguồn gốc, hậu xử lý, quy mô (văn bản / GB / token), đo mẫu, có hợp huấn luyện LLM nội bộ không (2026-12-04; mở bằng trình duyệt) |
+| | [`VJOL_PIPELINE.html`](sources/html/VJOL_PIPELINE.html) | trang giải thích pipeline VJOL (mở bằng trình duyệt) |
+| | [`VBPL_CRAWL_REPORT.html`](sources/html/VBPL_CRAWL_REPORT.html) | báo cáo thí nghiệm chiến lược crawl vbpl.vn: so sánh cách lấy dữ liệu, rate limit, chống crawl, quy mô, thời gian (NS-23; mở bằng trình duyệt) |
+| | [`CC_C4_KHAO_SAT.html`](sources/html/CC_C4_KHAO_SAT.html) | khảo sát Common Crawl, C4/mC4 và các bộ tiếng Việt dẫn xuất (CC-100, OSCAR, CulturaX, MADLAD, HPLT, FineWeb-2, SEA, Viettel, BKAI...): nguồn gốc, hậu xử lý, quy mô (văn bản / GB / token), đo mẫu, có hợp huấn luyện LLM nội bộ không (2026-12-04; mở bằng trình duyệt) |
 | `training/` | [`SUGGESTION_v2.md`](training/SUGGESTION_v2.md) | đề xuất pipeline CPT + SFT đầy đủ (bản hiện hành, chưa phải quyết định) |
 | | [`SUGGESTION.md`](training/SUGGESTION.md) | bản đề xuất đầu tiên + thuật ngữ |
-| `diagrams/` | `*.svg` | sơ đồ luồng chính và luồng con (`scripts/draw_diagrams.py` vẽ lại 00–08, 22, 23) |
+| `diagrams/` | `*.svg` | sơ đồ luồng chính và luồng con (`scripts/draw_diagrams.py` vẽ lại 00–08, 22, 23, 24, 25) |
 
 Quy ước: mọi file `.md` trừ `CLAUDE.md` nằm trong `docs/`; quyết định mới ghi vào `project/DECISION_LOG.md`.
 
@@ -442,7 +447,7 @@ Mục đích: kiểm tra pipeline và chất lượng dữ liệu trước khi c
 | 5b | `content` (**kế hoạch**, K-34 / K-35, NS-55; chưa có code) | Lọc nội dung người lớn / cờ bạc / thù ghét / công kích: đổi `status` `kept` → `rejected:content`. Chen giữa `dedup` và `embed` / `finalize`, nên nguồn đã chạy full chỉ cần chạy stage này + `finalize` | cập nhật `status` trong `05_dedup.parquet` |
 | 6 | `embed` | Vector hóa văn bản — **song song nhiều GPU** | `06_embeddings.parquet` |
 | 7 | `reduce` | Gom cụm HDBSCAN trên embedding gốc; PCA + UMAP xuống 2D chỉ để vẽ (cuML nếu có, không thì scikit-learn/umap-learn) | `07_reduced.parquet` |
-| 8 | `finalize` | Bộ sạch, knowledge unit, segment CPT, quét nhiễm benchmark, audit, bản đồ plotly, báo cáo | `clean.parquet`, `knowledge_units.parquet`, `cpt_segments.parquet`, `audit.json`, `report.html` (đã nhúng bản đồ) |
+| 8 | `finalize` | Áp verdict dedup toàn cục, bộ sạch, quét nhiễm benchmark, audit, bản đồ plotly, báo cáo; **knowledge unit + segment CPT chỉ sinh khi KHÔNG có `--no-knowledge`** (từ 2026-12-04 mặc định tắt trong `make pipeline-cpu`, không nguồn nào được dựng hay đẩy `cpt_segments`) | `clean.parquet`, `audit.json`, `report.html` (đã nhúng bản đồ); thêm `knowledge_units.parquet`, `cpt_segments.parquet` nếu không có `--no-knowledge` |
 
 Mọi kết quả nằm ở `<data-root>/processed/pipeline_runs/<run-name>/` (mặc định `run_<total>_seed<seed>`). Mỗi stage có checkpoint kèm **vân tay** (tham số của stage + phiên bản code + dữ liệu đầu vào): chạy lại thì stage nào đã có file và vân tay khớp sẽ được bỏ qua; đổi tham số (tokenizer, ngưỡng, bộ nhúng...) hoặc dữ liệu `raw/` thì stage đó và các stage sau tự chạy lại (log ghi rõ). Muốn cố ý dùng lại kết quả cũ: thêm `--keep-stale`.
 
@@ -781,7 +786,7 @@ make pipeline-progress ROOT=<data-root> [SHARDS=128]     # tiến độ + giờ 
 
 | Việc | Lệnh | Ghi chú |
 |---|---|---|
-| Kiểm nhanh chất lượng nguồn ứng viên từ mẫu từ xa (NS-11) | `uv run --no-sync --with zstandard python scripts/source_probe/probe_hf.py --data-root <root> [--only a,b] [--n 300]` | không tải cả bộ; ghi `processed/source_probe/summary.json`; kết quả: `docs/sources/SOURCE_CANDIDATES.md` mục 6; thêm kind `jsonl_stream` / `txt_xz_stream` / `local_parquet` cho nhóm CC/C4 (kết quả: `docs/sources/CC_C4_KHAO_SAT.html`) |
+| Kiểm nhanh chất lượng nguồn ứng viên từ mẫu từ xa (NS-11) | `uv run --no-sync --with zstandard python scripts/source_probe/probe_hf.py --data-root <root> [--only a,b] [--n 300]` | không tải cả bộ; ghi `processed/source_probe/summary.json`; kết quả: `docs/sources/SOURCE_CANDIDATES.md` mục 6; thêm kind `jsonl_stream` / `txt_xz_stream` / `local_parquet` cho nhóm CC/C4 (kết quả: `docs/sources/html/CC_C4_KHAO_SAT.html`) |
 | Tải án lệ (NS-03) | `uv run python scripts/anle/download.py --data-root <root>` | ghi `raw/anle/` |
 | Thử OCR nội bộ VNPT trên 30 + 30 PDF (OI-01) | `uv run python scripts/ocr_internal/trial_vjol_vista.py --data-root <root> [--dry-run] [--limit-files N]`, rồi `scripts/ocr_internal/review_report.py` | cần khoá `ACCESS_TOKEN`, `TOKEN_ID`, `TOKEN_KEY` trong `.env`; chưa chạy thật |
 | Vẽ lại sơ đồ pipeline | `uv run python scripts/draw_diagrams.py [--png]` | sửa nội dung trong file đó rồi chạy lại |

@@ -2,7 +2,7 @@
 
 > Viết 2026-11-28. Việc cụ thể và vòng lặp ngưỡng nay ở `docs/project/TASKS.md` mục E6 (NS-39…NS-43); mục 8 dưới đây đã chốt: K-29 bỏ, K-34 hoãn OCR, K-35 giữ hết + tiền tố hiệu lực (hướng b). Căn cứ: `docs/project/TASKS.md` mục E (V-xx), `DECISION_LOG.md` NS-01, NS-24, NS-31…NS-38, và số đo thật trong
 > `data/processed/phap_luat/merge_report.json`, `data/processed/phap_luat_legacy_check/`, `data/processed/pipeline_runs/phap_luat_smoke/`
-> (smoke 300 + 300 văn bản). Đây là **kế hoạch**, chưa có quyết định mới nào của chủ dự án ở đây; điểm cần chốt nằm ở mục 8.
+> (smoke 300 + 300 văn bản). Đây là **kế hoạch** (đã thực hiện: cả kho chạy 2026-11-28, kết quả ở mục 10, NS-47; quyết định từ NS-39 đã chốt); điểm cần chốt nằm ở mục 8.
 > Mã việc mới đặt là `V-27…V-45` (tiếp V-26 của `TASKS.md`).
 
 ## 1. Hiện trạng (đã có, không làm lại)
