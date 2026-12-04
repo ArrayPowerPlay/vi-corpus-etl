@@ -209,10 +209,13 @@ def test_mien_xoa_dong_cho_van_ban_co_code_hoac_bang():
     _, st = clean_rows(rows, make_cfg())
     assert rows[0]["text"] == code and rows[1]["text"] == table  # chỉ nhãn số trang chắc chắn bị bỏ
     assert st["per_source"]["stbook"]["in_doc_exempt_docs"] == 2
-    web = [{"doc_id": f"w{i}", "source_key": "sea_pile_v2", "text": f"{SENT[i % 5]} {i}\n}}\nĐăng ký nhận bản tin"}
+    web = [{"doc_id": f"w{i}", "source_key": "web_test", "text": f"{SENT[i % 5]} {i}\n}}\nĐăng ký nhận bản tin"}
            for i in range(25)]
     web[0]["text"] = code + "\nĐăng ký nhận bản tin"
-    _, st = clean_rows(web, make_cfg(cross_line_min_docs=20, cross_line_min_frac=0.0001))
+    from vi_corpus.pipeline.config import PROFILES, SourceProfile
+
+    profiles = {**PROFILES, "web_test": SourceProfile(web_checks=True, cross_line_clean=True)}  # SEA tắt cờ này từ NS-62, nên dùng hồ sơ riêng cho test
+    _, st = clean_rows(web, make_cfg(profiles=profiles, cross_line_min_docs=20, cross_line_min_frac=0.0001))
     assert web[0]["text"] == code  # "}" giữ, câu mời đăng ký bị xoá
     assert all("}" not in r["text"] and "Đăng ký" not in r["text"] for r in web[1:])
 
