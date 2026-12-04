@@ -524,3 +524,46 @@ Chủ dự án: "ok đồng ý" với đề xuất dưới đây; tiêu chí d�
 - **Tập kiểm độc lập** (100 mẫu mới, `hand_labels_heldout.csv`, 30 `giao_duc` + 30 `nghien_cuu` + 40 khác theo nhãn v5): v5 chỉ đạt precision 70% / 63% (overfit); v6 (đã chỉnh thêm sau khi xem tập này nên cũng không còn độc lập hoàn toàn): `giao_duc` 83%, `nghien_cuu` 75%, giữ-vs-bỏ 86% (không trọng số theo tỉ lệ nền). Sát nhưng chưa vượt `giao_duc` >= 85% và độ khớp >= 90%.
 - Đã gán lại 18.500 mẫu bằng prompt **v5** (không phải v6): tỉ lệ giữ giảm từ 19,4% xuống 11,6% (v1 -> v5; thiết kế giả định 6-8%). Nhãn v1 cũ ở `labels_prompt_v1/`. Cần gán lại bằng v6 nếu chốt v6.
 - Chưa chạy: `features`, `train`, `score`, `adjudicate`, `select`, F4 (`make pipeline-cpu`) cho Edu / `finepdfs_vi`.
+
+## J. Cấu trúc lại MinIO `datacrawl` theo `raw/` + `processed/` và đẩy phần còn thiếu (ghi 2026-12-04, chủ dự án yêu cầu; **dừng giữa chừng vì MinIO trả 403**)
+
+### J0. Quy ước đích (chủ dự án chốt 2026-12-04; cũng ghi trong `CLAUDE.md` mục "Storage layout")
+
+- `raw/<nguồn>/` = dữ liệu thô của mọi nguồn, tên thư mục giống `data/raw/` cục bộ (`raw/vjol`, `raw/vista`, `raw/anle`, `raw/sea_vi`, `raw/stbook`...).
+- `processed/<nguồn>/cpu/` và `processed/<nguồn>/gpu/` khi nguồn có cả hai bản; nguồn không chia thì `processed/<nguồn>/`.
+- Hugging Face chỉ chứa bản đã xử lý bằng CPU, không chứa raw; mỗi lần đẩy kèm một `README_<nguồn>.md` (vẽ pipeline + mô tả cách xử lý).
+- Bucket `datacrawl` còn các thư mục không phải của repo này (`datasets/`, `iknown/`, `test/`): không đụng.
+
+### J1. Hiện trạng đã kiểm trước khi di chuyển (rclone, `source /home/jovyan/dinh/minio.env`)
+
+| Đường dẫn cũ | Nội dung | Đích |
+|---|---|---|
+| `vjol.info.vn/` | PDF thô VJOL `<năm>/` + `metadata/*.jsonl` | `raw/vjol/` |
+| `sti.vista.gov.vn/` | PDF thô VISTA `<năm>/`, `unknown/`, `metadata/` (~234 GB) | `raw/vista/` |
+| `transfer/raw/sea_vi/` | SEA tải về (1.788 object, 225 GiB) | `raw/sea_vi/` |
+| `transfer/raw/stbook/` (+ `crawl.log`) | PDF stbook (715 object, 92,7 GiB) | `raw/stbook/` |
+| `vbpl/{export,merged,dedup_global,runs,summary}` | bản CPU đã xử lý `phap_luat` + `phap_luat_legacy` (NS-47, V-45; 289 object, 3,25 GiB) | `processed/phap_luat/cpu/` |
+| `giao_trinh/train-00000-of-00001.parquet` | 38.618 chunk giáo trình đã xử lý bằng CPU (GT-10) | `processed/giao_trinh/cpu/` |
+| `vi-corpus/pdf_text_layer/{vjol,vista,manifest.jsonl}` | PDF 2 lớp gom bằng `scripts/collect_text_layer_pdfs.py` | `processed/pdf_text_layer/` (dùng chung 2 nguồn, không tách) |
+| `transfer/{processed,interim,state,logs}` | rác thử tháng 10 (bakeoff, mẫu 10k, OCR cũ, log) | `archive/transfer_2026-10/` |
+
+**Không thấy dữ liệu VJOL đã chạy GPU đầy đủ trên MinIO**: `vjol.info.vn/` chỉ có PDF thô + metadata, không có parquet đã xử lý. Chỉ có kết quả CPU của `phap_luat*` và `giao_trinh`. Chưa có `stbook`, `vjol`, `vista`, `anle`, `sea_*`, `tulieuvankien`, `finepdfs_*` đã xử lý.
+
+### J2. Chuyện đã xảy ra khi di chuyển (2026-12-04 ~03:57–04:12 UTC)
+
+Chạy 11 lệnh `rclone move minio:datacrawl/<cũ> minio:datacrawl/<đích>` song song (server-side copy rồi xoá nguồn). Giữa chừng MinIO bắt đầu trả `403` (HeadObject / CopyObject) và `504`, rồi **mọi lệnh liệt kê (`rclone lsd`, `lsf`) đều `AccessDenied` kể cả cấp bucket**. Nguyên nhân chưa rõ (nghi quá tải do 11 lệnh song song + 16 transfers, hoặc khoá bị chặn / hết hạn). Đã dừng, không thử lại dồn dập.
+
+- rclone chỉ xoá nguồn sau khi copy thành công, nên **chưa mất dữ liệu nào**; trạng thái là *lẫn lộn*: một số file đã ở đích (và đã xoá ở nguồn), một số có ở cả hai nơi, phần lớn còn ở nguồn. Số file đã chuyển thành công theo log: giao_trinh 1/1 (xong), vbpl 36/289, sea_vi 17/1788, stbook 12/715, vjol 3, vista 3, pdf_text_layer 1, `transfer/{processed,interim,state,logs}` 32 / 25 / 49 / 23 (logs xong).
+- Log nằm ở thư mục scratchpad của phiên (có thể mất); không cần để mà tiếp tục, vì `rclone move` chạy lại là idempotent.
+
+### J3. Việc làm ở phiên sau (theo thứ tự)
+
+| Mã | Việc | TT |
+|---|---|---|
+| MN-01 | Tìm nguyên nhân 403: `rclone lsd minio:datacrawl` còn lỗi không, khoá trong `/home/jovyan/dinh/minio.env` còn hiệu lực không (hỏi chủ dự án / quản trị MinIO nếu bị chặn) | ☐ |
+| MN-02 | Chạy lại từng lệnh **nối tiếp, `--transfers 4 --checkers 8`**, bắt đầu từ cái nhỏ: `vbpl` -> `processed/phap_luat/cpu`, `transfer/{processed,interim,state}` -> `archive/transfer_2026-10/`, `vi-corpus/pdf_text_layer` -> `processed/pdf_text_layer`, rồi `vjol.info.vn` -> `raw/vjol`, `sti.vista.gov.vn` -> `raw/vista`, `transfer/raw/stbook` -> `raw/stbook` (+ `crawl.log`), `transfer/raw/sea_vi` -> `raw/sea_vi`. `rclone move` bỏ qua file đã copy giống hệt (chỉ xoá nguồn). Nếu server-side copy cứ lỗi thì dùng `rclone copy` rồi `rclone check` rồi mới `rclone delete` nguồn | ☐ |
+| MN-03 | Sau khi xong: `rclone lsf minio:datacrawl --max-depth 1` phải còn `raw/ processed/ archive/` + 3 thư mục không phải của repo; không còn `vjol.info.vn/ sti.vista.gov.vn/ vbpl/ giao_trinh/ vi-corpus/ transfer/` | ☐ |
+| MN-04 | **Sau MN-03** sửa đường dẫn MinIO trong tài liệu / code: `CLAUDE.md` (bảng VISTA, mục VJOL/VISTA/phap_luat), `docs/sources/VISTA.md`, `docs/design/VISTA.md`, `docs/project/SERVER_TASK.md` (S-23, VISTA), `vi_corpus/vista/layout.py`, `vi_corpus/common/registry.py`, `scripts/collect_text_layer_pdfs.py` (đầu ra), `TASKS.md` V-45 (`datacrawl/vbpl/` -> `datacrawl/processed/phap_luat/cpu/`). Chưa sửa vì dữ liệu chưa chuyển xong | ☐ |
+| MN-05 | Đẩy phần còn thiếu lên `raw/`: `raw/anle/` (1.844 PDF + `documents-*.parquet`), `raw/tulieuvankien/` (26,1 GB + `index.jsonl`; chờ K-45 vì robots), `raw/giao_trinh/` (rclone Drive, quyền chưa rõ: hỏi trước), `raw/vbpl/` (to; chỉ khi chủ dự án yêu cầu), `raw/phap_luat/`, `raw/finepdfs_*` (có thể tải lại từ HF, ưu tiên thấp) | ☐ |
+| MN-06 | Đẩy bản đã xử lý vào `processed/<nguồn>/cpu/` (parquet chunk, `cpt_segments`, `verdict`, `report`) cho: `anle` (K-42), `giao_trinh` (đã có parquet; thêm `cpt_segments`, report), `stbook`, `vjol`, `vista` (sau `make pipeline-cpu`), `sea_*` (sau H), `tulieuvankien` (TL-20+), `finepdfs_*`. Bản GPU (`processed/<nguồn>/gpu/`): `vjol` khi GPU OCR xong (PP-04), `stbook` / `giao_trinh` (OCR cascade đã chạy GPU, cần đẩy `interim/*_ocr` hoặc parquet sau OCR), `anle` (141 doc chờ OCR) | ☐ |
+| MN-07 | Cập nhật `scripts/hf/upload_phap_luat.py`, `scripts/hf/export_phap_luat.py` và viết mẫu chung cho các nguồn khác theo quy ước HF (chỉ CPU, không raw, kèm `README_<nguồn>.md`); kiểm `docs/sources/README_vbpl.md` đã vẽ pipeline chưa | ☐ |

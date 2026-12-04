@@ -43,7 +43,7 @@
 | Tầng | Làm gì | Trạng thái |
 |---|---|---|
 | 0. Thu thập + trích chữ | tải, OCR VLM, giữ thêm bản markdown `text_md` | phần lớn có; `text_md` đã code (T-06) |
-| 1. Làm sạch dùng chung | ingest → prepare → language → quality (rule) → dedup 2 vòng → embed → reduce → finalize | có |
+| 1. Làm sạch dùng chung | ingest → prepare → language → quality (rule) → dedup 2 vòng → [content: lọc người lớn / thù ghét, kế hoạch K-34 / NS-55] → embed → reduce → finalize | có |
 | 2. Chọn + dựng dữ liệu (độc lập model) | nhóm giữ lại + quét nhiễm theo từng câu; bộ chấm chất lượng (judge 50k → đầu MLP) → xếp tầng; `cpt_segments`; KU SFT dạng hội thoại; SFT tổng hợp có căn cứ (tuỳ chọn) | `cpt_segments` đã code; còn lại đề xuất |
 | 3. Chuẩn bị theo model | `cpt_mix` 2 pha; `cpt_pack` 8.192 token; adapter cho trainer; render SFT theo chat template | `cpt_pack` đã code; còn lại đề xuất |
 | 4. Huấn luyện thử + đo | Bước 0 đo base → chạy thử P0–P5 → CPT lịch WSD → chat vector → SFT → RAG, cổng eval ở mọi checkpoint | đề xuất (W6–W8) |

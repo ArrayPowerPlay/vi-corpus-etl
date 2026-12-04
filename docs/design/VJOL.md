@@ -10,7 +10,7 @@
 - **Ba giai đoạn**:
   - **A. Trích text** → checkpoint JSON theo sha256 PDF (`interim/vjol_text/`). Tốn GPU, làm một lần.
   - **B. Dựng bản ghi + làm sạch bài báo** (bỏ bìa, mục lục, tham khảo, tiêu đề tạp chí; khôi phục "ư"; che email / điện thoại; nối metadata) lúc ingest, **không lưu xuống đĩa** → sửa luật làm sạch không phải OCR lại.
-  - **C. Pipeline chung**: prepare → language → quality → dedup → finalize (+ `cpt_pack`).
+  - **C. Pipeline chung**: prepare → language → quality → dedup → [content, kế hoạch NS-55] → finalize (+ `cpt_pack`).
 - **Kết quả**: `clean.parquet`, `knowledge_units.parquet`, `cpt_segments.parquet` cho từng phần chạy; `cpt_pack.py` ghép thành chuỗi 8.192 token.
 
 ## 2. Trạng thái (số đo `data/processed/ocr_count/vjol.json`, 2026-11-19)

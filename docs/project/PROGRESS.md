@@ -12,7 +12,7 @@ Quy ước: ✅ xong | 🟡 mới làm một phần (bản tạm, chưa đạt y
 **Vẫn ở W2 (Ingestion PoC), chưa đóng được W2; đã làm trước một phần W3 / W4 / W6.** Điểm khác so với 2026-10-08:
 
 - **W1 (Kiểm kê nguồn + thiết kế)**: gần xong. `docs/sources/SOURCES.md` nay có **14 nguồn** (7 đã có code xử lý: 3 SEA, stbook, giáo trình, VJOL, VISTA; 7 đã chọn nhưng chưa có code: `wiki_vi`, `phap_luat`, `fineweb2_vi`, `anle`, `luanvan_vnu`, `finepdfs_edu_vi`, `finepdfs_vi`) cộng danh sách ứng viên đã khảo sát ở `docs/sources/SOURCE_CANDIDATES.md`. Còn thiếu: nhóm social / coding / standards (đã quyết chưa lấy code / The Stack, TCVN; social chưa có), nhiều ô license còn "chưa rõ". Thư xin phép 4 nguồn có bản quyền đã soạn nháp (`docs/sources/PERMISSION_EMAILS.md`), chờ duyệt (NS-08).
-- **W2 (Ingestion PoC)**: chuỗi `ingest → prepare → language → quality → dedup → embed → reduce → finalize` chạy được trên mẫu (và, cho VJOL / VISTA, trên cả kho theo từng phần `--shard`). Đã có code xử lý thô cho cả 5 nguồn lớn (SEA, stbook, giáo trình, VJOL, VISTA). OCR stbook bằng chuỗi VLM đã chạy xong toàn bộ (2026-10-18). **Giáo trình là nguồn đầu tiên đi hết trích chữ → OCR GPU → pipeline chung trên cả kho**: OCR GPU 49.223 trang xong 2026-11-23, pipeline CPU cả kho 2026-11-25 giữ **53.720 đoạn, 62,15 triệu token Qwen3** (mục 1c). Với VJOL và VISTA, bước trích lớp chữ không OCR (`--no-ocr`) đã chạy trên cả kho (PP-01); **OCR GPU các trang `needs_ocr` là bước kế tiếp**. Chưa đạt mục tiêu định lượng: chưa có số ≥300M token sạch cho tổng các nguồn (mới có số của giáo trình), chưa đo ≥1B raw token, chưa đếm ≥100k knowledge candidate trên tổng các nguồn, quét nhiễm benchmark chưa chạy (danh sách benchmark rỗng).
+- **W2 (Ingestion PoC)**: chuỗi `ingest → prepare → language → quality → dedup → embed → reduce → finalize` (kế hoạch: thêm stage `content` lọc nội dung người lớn / thù ghét giữa dedup và finalize, K-34 / K-35, chưa code) chạy được trên mẫu (và, cho VJOL / VISTA, trên cả kho theo từng phần `--shard`). Đã có code xử lý thô cho cả 5 nguồn lớn (SEA, stbook, giáo trình, VJOL, VISTA). OCR stbook bằng chuỗi VLM đã chạy xong toàn bộ (2026-10-18). **Giáo trình là nguồn đầu tiên đi hết trích chữ → OCR GPU → pipeline chung trên cả kho**: OCR GPU 49.223 trang xong 2026-11-23, pipeline CPU cả kho 2026-11-25 giữ **53.720 đoạn, 62,15 triệu token Qwen3** (mục 1c). Với VJOL và VISTA, bước trích lớp chữ không OCR (`--no-ocr`) đã chạy trên cả kho (PP-01); **OCR GPU các trang `needs_ocr` là bước kế tiếp**. Chưa đạt mục tiêu định lượng: chưa có số ≥300M token sạch cho tổng các nguồn (mới có số của giáo trình), chưa đo ≥1B raw token, chưa đếm ≥100k knowledge candidate trên tổng các nguồn, quét nhiễm benchmark chưa chạy (danh sách benchmark rỗng).
 - **W3 trở đi**: có các mầm khá xa: heuristic chất lượng đã khá dày cho VJOL (bộ dò chữ hỏng, lệch dấu, mất chữ...), bản đồ embedding, `cpt_segments` + `scripts/cpt_pack.py` (đóng gói 8.192 token), `split_bucket` theo họ trùng, chạy song song Ray, chia phần theo shard. Chưa có: bộ chấm chất lượng bằng mô hình, semantic dedup, atomization, mini-model.
 - **Việc đang chờ**: các điểm mở của pipeline v2 (`docs/project/TASKS.md`: K-xx cần chốt, E-xx cần đo, L-xx cần code, hiện **chưa mục nào được chốt**), kết quả OCR GPU của VJOL / VISTA, chạy thật `make pipeline-cpu`, và xin phép các nguồn có bản quyền.
 
@@ -103,7 +103,7 @@ Số liệu lấy từ log và file kết quả trên server (`$SEA_DATA_ROOT/lo
 
 | Mục (theo bảng) | Trạng thái | Hiện có / còn thiếu |
 |---|---|---|
-| Mở rộng nguồn: sách + khoa học + kỹ thuật | 🟡 | Đã chọn FinePDFs-Edu / FinePDFs (nhóm giáo dục + nghiên cứu), luận văn ĐHQGHN (phần mở), pháp luật, án lệ; chưa tải (trừ án lệ) và chưa có code ingest. |
+| Mở rộng nguồn: sách + khoa học + kỹ thuật | 🟡 | Đã chọn FinePDFs-Edu / FinePDFs (nhóm giáo dục + nghiên cứu), luận văn ĐHQGHN (phần mở), pháp luật, án lệ. **FinePDFs (NS-59, 2026-12-03): đã tải; code F0 + F1 (ingest, chẻ trang, chia phần theo row group) + F2 (bộ lọc chủ đề, 4 GPU) + nối pipeline chung xong, thử trên mẫu thật (Edu 3.000 đoạn giữ 2.906, 4 GPU embedding chia đều); chưa chạy cả kho** (`docs/design/FinePDFs.md` mục 13). Luận văn ĐHQGHN chưa tải. |
 | ≥30B raw / ≥15B clean tích lũy | ⬜ | Số W3 chưa xác nhận (R-10, K-08); chưa đo. |
 | Semantic dedup | ⬜ | Đã có embedding (chỉ để vẽ bản đồ) nhưng chưa dùng để loại trùng ngữ nghĩa (D-03 L3, chờ đo embedding). |
 | Contamination scan | 🟡 | Có code; chưa có danh sách benchmark (K-01, L-01, L-11). |
@@ -176,3 +176,44 @@ Các quyết định đã chốt nằm ở `docs/project/DECISION_LOG.md`; việ
 6. **Contamination scan**: chọn danh sách benchmark (K-01) rồi viết lại `contamination.py` theo từng câu (L-01).
 7. Điền license / owner còn "chưa rõ" trong `docs/sources/SOURCES.md`; OCR nội bộ VNPT (S-29, OI-01) nếu có khoá.
 8. **Giáo trình (phần còn lại sau OCR GPU và pipeline CPU)**: khi có GPU, OCR thêm 4.340 trang của GT-15 (S-31, ~1,4 giờ; không chạy `--no-ocr` sau bản g4) rồi chạy lại pipeline CPU; OCR mẫu 574 trang của GT-13 (~11 phút trên 4 GPU) rồi chấm để quyết có OCR lại nhóm sách scan mang lớp chữ OCR đời cũ không; đăng bản sau OCR lên Hugging Face và sửa `README_giao_trinh.md`; dedup toàn cục cùng các nguồn khác; xử lý PII.
+
+## 1e. tulieuvankien: xử lý thô + pipeline mẫu lần 1 (2026-12-02, NS-56, TL-20/TL-21)
+
+Code: `vi_corpus/tulieuvankien/{extract,records}.py`, `scripts/tulieuvankien/extract.py` (khung `batch_extract` của giáo trình/VJOL, 8 tiến trình CPU chia file bằng khoá, ~25 phút cho cả kho).
+
+- **`--no-ocr` toàn kho** (8.311 file): 8.261 checkpoint; trang `tcvn3` 122.000 (sách, đã đổi Unicode), `text` 32.767, `docx` 120, `empty` 608, **`needs_ocr` 118.055** (~5,3 giờ trên 4 GPU theo 1,55 trang/s/GPU). Lỗi 440: 425 `.doc` (server thiếu `libreoffice-writer`, cài rồi chạy lại đúng lệnh cũ), 14 PDF cắt cụt, 1 docx hỏng; bỏ qua 10 (9 `.bin`, 1 xlsx).
+- **Nhóm `bio` bị loại**: chỉ 8/862 trang có `article-content` (còn lại ~300 ký tự + menu lặp). Tin: 2.733 trang có chữ.
+- **Pipeline mẫu `tlvk_sample1`** (`--take-all`, `--embedder none`, chưa OCR; 5.420 bản ghi -> 126.494 chunk; ingest 152 s, prepare 853 s, quality 1.076 s, RAM đỉnh 50 GB): giữ 94.992 chunk, loại chất lượng 10.276, trùng 21.226. Token giữ: sách 90,4M, QPPL 12,8M, tin 9,6M, Đảng 0,94M, CP 0,05M, chỉ đạo 0,03M.
+- **Vấn đề 1**: PDF văn bản (QPPL/Đảng/CP/chỉ đạo) có lớp chữ do OCR đời cũ (mất dấu, sai ký tự) nên bị loại hàng loạt (`lost_diacritics`, `low_lang_score`): QPPL 6.835/17.185 chunk, CP 221/263, chỉ đạo 33/59. Cần coi các lớp chữ này là rác và OCR lại (cơ chế `detect_garbled` + producer cũ của VJOL/VISTA), chưa làm.
+- **Vấn đề 2**: sách trùng 20.686/100.386 chunk (21%) khi dedup; chưa xem là trùng Mác/Ăngghen hay cùng sách ở nhiều URL (TL-21).
+
+### 1e-bis. Vòng lặp mẫu cố định (2026-12-04): chạy mẫu -> đọc lỗi -> sửa -> chạy lại
+
+Mẫu cố định 228 mục (`data/processed/tlvk_loop/sample_ids.txt`: QPPL 120, Đảng 40, tin 30, CP 20, chỉ đạo 10, sách 8; hạt giống 7), chạy `run_pipeline.py --ids-file ... --take-all --embedder none --run-name tlvk_loop_rN`, thống kê bằng `data/processed/tlvk_loop/round_stats.py`.
+
+| Vòng | Thay đổi | QPPL giữ | Đảng giữ | Sách | Tin |
+|---|---|---|---|---|---|
+| r1 | nền (chưa dò chữ hỏng) | 106/181 (59%) | 70/126 (56%) | 1.510/1.525 | 52/55 |
+| r2 | `EXTRACT_VERSION` 2: PDF văn bản dò chữ hỏng + ép OCR cả tệp theo producer (PaperPort, Advanced PDF Compressor, OmniPage, KONICA MINOLTA, Kodak) | 106/112 (95%) | 70/71 (99%) | như r1 | như r1 |
+
+- Token giữ lại không đổi (QPPL 119.864, Đảng 85.119): sửa chỉ bỏ chunk rác, không mất chữ tốt. Đọc tay chunk điểm thấp nhất và ngẫu nhiên: sạch, đủ dấu, còn cấu trúc Điều / khoản. **Dừng vòng lặp sau r2.**
+- Chunk của PDF bị ép OCR chuyển thành `needs_ocr` nên chỉ quay lại sau OCR GPU (CP, chỉ đạo gần như toàn bộ chờ OCR).
+- Chưa kiểm: sách trùng (21% chunk khi chạy mẫu lớn, mẫu 8 cuốn không đại diện), trùng QPPL với `phap_luat`.
+
+### 1e-ter. Chạy cả kho tulieuvankien trên CPU, chưa OCR (2026-12-04, run `tlvk_full_20261204`, NS-56)
+
+`EXTRACT_VERSION` 2 làm lại toàn kho (8 tiến trình CPU, ~30 phút): trang `tcvn3` 122.000, `text` 20.609, `docx` 120, `empty` 608, **`needs_ocr` 130.805** (~6 giờ trên 4 GPU theo 1,55 trang/s/GPU). Pipeline (`--take-all --embedder none`, CPU, ~45 phút, RAM đỉnh 55 GB): 4.531 bản ghi -> 119.212 chunk, **giữ 94.439 chunk (~113M token Qwen3)**, trùng 21.221 (exact 21.108, mờ 95, bao hàm 18; dedup do pipeline lo, không đo riêng với `phap_luat`).
+
+| Nhóm | Giữ / tổng chunk | Token giữ |
+|---|---|---|
+| Sách | 77.200 / 100.386 (77%) | 90,38M |
+| QPPL | 9.613 / 10.790 (89%) | 12,05M |
+| Tin | 6.723 / 7.085 (95%) | 9,55M |
+| Đảng | 835 / 883 (95%) | 0,93M |
+| CP | 42 / 42 | 0,05M |
+| Chỉ đạo | 26 / 26 | 0,03M |
+
+Phần QPPL / Đảng / CP / chỉ đạo còn thiếu nhiều (chờ OCR 130.805 trang). `.doc` 425 tệp lỗi do thiếu `libreoffice-writer`. Máy chạy không có GPU nên OCR chưa chạy (TL-22).
+
+**Đẩy lên MinIO + HF (2026-12-04, MN-06)**: `scripts/hf/export_tulieuvankien.py` + `upload_tulieuvankien.py`, `docs/sources/README_tulieuvankien.md`. HF `vi-corpus-etl/vi-scientific-corpus` (private): config `tulieuvankien` (94.439 đoạn, 3.888 văn bản, 112.993.991 token) + `cpt_segments_tulieuvankien` (4.475 segment). MinIO `datacrawl/processed/tulieuvankien/cpu/`: clean, cpt_segments, knowledge_units, audit, manifest, `report.html.gz`, `hf_export/`. Gotcha: proxy MinIO trả 413 với PUT một lần ~200 MB (dùng `--s3-upload-cutoff 20M --s3-chunk-size 16M`) và từ chối `.html` (gửi `.gz`). Quyền `unknown`, raw chưa đẩy (chờ K-45).
+

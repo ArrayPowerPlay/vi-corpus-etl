@@ -35,7 +35,7 @@ Luồng con của từng module (cùng thư mục `docs/diagrams/`). **Các sơ 
 | [22_vjol_vista](../diagrams/22_vjol_vista.svg) | `vi_corpus/vjol/`, `vi_corpus/vista/` | VJOL / VISTA từ PDF tới bản ghi: lớp chữ, dò trang hỏng, OCR VLM, sinh bản ghi |
 | [23_shard_run](../diagrams/23_shard_run.svg) | `scripts/run_pipeline_cpu.sh`, `dedup_global.py`, `summarize_runs.py` | chạy cả kho VJOL / VISTA chia phần (shard) rồi dedup toàn cục |
 
-Luồng tổng quát bằng chữ (phần nét đứt là thiết kế chưa code):
+Luồng tổng quát bằng chữ (phần nét đứt là thiết kế chưa code). **Stage `content` (5b, NS-53 / NS-55) chen giữa `dedup` và `embed` / `finalize`**, xem mục 10:
 ```mermaid
 flowchart TD
     R["Source registry\n(owner, license, domain, path, format)"] --> X["Trích text theo nguồn\nSEA: đọc thẳng · stbook: OCR VLM · giáo trình: PyMuPDF / parser / OCR\nVJOL, VISTA: lớp chữ + OCR VLM (sơ đồ 22)"]
@@ -44,6 +44,9 @@ flowchart TD
     P --> L["3. language\nfastText lid.176 theo đoạn"]
     L --> Q["4. quality\nđiểm, band A/B/C/D, reason code"]
     Q --> D1["5. dedup vòng 1\nexact + MinHash cả văn bản + L1 bao hàm"]
+    D1 -.-> C["5b. content (kế hoạch, K-34 / K-35)\nlọc người lớn / cờ bạc / thù ghét → rejected:content"]:::todo
+    C -.-> E
+    C -.-> F
     D1 --> E["6-7. embed + reduce (tuỳ chọn)"]
     D1 --> D2["dedup vòng 2 toàn cục\nscripts/dedup_global.py"]
     D2 --> F["8. finalize\nclean, knowledge unit, cpt_segments, audit, report"]
@@ -133,3 +136,13 @@ Chi tiết quyết định ở `docs/project/DECISION_LOG.md` (mã J-xx, VS-xx, 
 | ngoài pipeline | `vi_corpus/source_probe/` + `scripts/source_probe/probe_hf.py`: kiểm nhanh chất lượng nguồn ứng viên từ mẫu từ xa bằng stage language + quality. | NS-11 |
 
 **Giới hạn đã biết**: mọi stage vẫn giữ cả lần chạy trong RAM (chưa có shard / Arrow theo D-06 cho SEA); `make pipeline-cpu` mới thử với `uv` giả, chưa chạy trên dữ liệu thật; embedder mặc định vẫn là `multilingual-e5-base`, chưa chuyển sang Qwen3-Embedding (K-07).
+
+## 10. Stage `content`: lọc nội dung người lớn / cờ bạc / thù ghét / công kích (kế hoạch, NS-53, NS-55, K-34, K-35)
+
+**Chưa có code.** Hiện pipeline chưa có cơ chế nào cho nhóm nội dung này (chỉ `audit.py` đếm email / số điện thoại). Đo trên mẫu SEA 4.000 bản ghi (NS-54) cho thấy đoạn khiêu dâm thô và spam "nhà cái, game bài" vẫn được giữ với `quality_score` 100.
+
+- **Vị trí**: một stage riêng giữa `dedup` và `embed` / `finalize` trong `runner.STAGES` (đánh số 5b để không đổi tên file `06_embeddings`, `07_reduced`). Đọc `05_dedup.parquet`, đổi `status` từ `kept` sang `rejected:content` kèm reason code, rồi `finalize` tạo lại `clean`, knowledge unit, segment CPT từ các bản ghi còn `kept`.
+- **Vì sao sau dedup**: vân tay chỉ làm chạy lại các stage SAU nó, nên nguồn đã chạy full (vjol, vista, phap_luat, phap_luat_legacy, giáo trình) chỉ chạy stage này + `finalize`, không chạy lại ingest → dedup. Mô hình ở tầng 2 chỉ chạy trên phần đã qua dedup (VISTA bị loại khoảng một nửa số đoạn). `apply_verdict` (dedup vòng 2) chỉ đụng bản ghi `kept` nên không làm sống lại bản ghi `rejected:content`.
+- **3 tầng**: (1) từ khoá theo mật độ, CPU, cả kho, loại cứng nhóm người lớn / cờ bạc; (2) bộ phân loại nhỏ cho thù ghét / công kích (cờ mềm lúc đầu), huấn luyện từ nhãn của mô hình mạnh; (3) LLM judge trên mẫu (K-06) để đo độ chính xác và gán nhãn. Mô hình tiếng Việt dùng làm judge chưa chọn.
+- **Lưu ý**: họ trùng có đại diện bị lọc thì mất cả họ; `state/dedup_index/` vẫn chứa đoạn bị lọc; `phap_luat*` đã đẩy lên HF / MinIO trước khi có bộ lọc nên lọc xong phải export + upload lại; audit cần một dòng riêng cho `rejected:content`.
+

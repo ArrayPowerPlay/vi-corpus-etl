@@ -68,7 +68,7 @@ Run `anle_full_20261202`, global verdict áp dụng: **1.657 văn bản, 11.697 
 ## Còn lại
 
 1. OCR GPU 141 văn bản rồi chạy lại extract + pipeline (không cần sửa code).
-2. Quét contamination với benchmark luật, xuất HF / MinIO (AL-14, K-42) và 3 án lệ mới (AL-15): chưa làm.
+2. Quét contamination với benchmark luật (AL-14) và 3 án lệ mới (AL-15): chưa làm. **Đã đẩy bản CPU lên HF và MinIO 2026-12-04** (xem mục dưới).
 3. Đọc tay lại sau khi có văn bản OCR (chữ OCR có lỗi kiểu khác lớp chữ).
 
 ## Chạy chính thức lần 2 (2026-12-04, sau rà soát bằng agent con, CLEAN_VERSION 8)
@@ -80,3 +80,11 @@ Run `anle_full_20261204`, global verdict áp dụng: **1.661 văn bản, 11.691 
 - **Chạy được hoàn toàn trên CPU:** trích chữ từ lớp chữ PDF (`--no-ocr`), làm sạch, che PII, pipeline (`--embedder none`), dedup, CPT segment. Chạy lần 2 mất khoảng 10 phút trên máy 256 nhân.
 - **Cần GPU chỉ cho 137 văn bản (7,6%)** có lớp chữ hỏng: OCR bằng Qwen3-VL-8B qua vLLM (`--gpu G --serve --vllm-bin <vllm>`, 1 GPU A100 là đủ, khoảng 1.400 trang, vài chục phút). Không làm bước này thì pipeline vẫn chạy, chỉ thiếu 137 văn bản đó.
 - Không cần GPU nếu không dùng embedding / bản đồ cụm (`--embedder none`).
+
+## Đã đẩy HF / MinIO (2026-12-04, bản CPU, run `anle_cpu_20261204c`)
+
+- Quy tắc của chủ dự án (2026-12-04): **chỉ đẩy data thuần ngay sau bước dedup** (sau này có bước lọc nội dung nhạy cảm thì đẩy ngay sau bước đó); không `cpt_segments`. **MinIO chỉ data thuần** (không README / report / audit / manifest); **HF luôn có `README_<nguồn>.md`** và README repo.
+- HF `vi-corpus-etl/vi-scientific-corpus` (private): `data/anle/train-00000-of-00001.parquet` (11.685 đoạn / 1.661 văn bản / 12.988.851 token) + `README_anle.md` + README repo đã vá (config `anle`). Đã gỡ `cpt_segments_anle`; cũng gỡ mọi `data/cpt_segments*/` của nguồn khác và config tương ứng trong YAML README (theo yêu cầu).
+- MinIO `datacrawl/processed/anle/cpu/export/data/anle/train-00000-of-00001.parquet` (quy ước `processed/<nguồn>/cpu/`, MN-06), `rclone check` khớp.
+- Code: `scripts/hf/export_anle.py` + `scripts/hf/upload_anle.py` (chỉ parquet clean).
+- Chưa quét contamination, chưa kiểm điều khoản cổng (D12), chưa có 137 văn bản chờ OCR GPU: giữ ở repo private.

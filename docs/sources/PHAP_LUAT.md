@@ -40,7 +40,7 @@ Smoke chỉ chạy được vì lấy mẫu. Chạy **toàn bộ** thì vướng
 
 ## 3. Thiết kế từng stage
 
-Luồng: `merge (đã có) → [OCR PDF] → ingest → prepare → language → quality → dedup vòng 1 → dedup toàn cục → finalize (knowledge unit, cpt_segments, audit, report)`.
+Luồng: `merge (đã có) → [OCR PDF] → ingest → prepare → language → quality → dedup vòng 1 → [content, kế hoạch NS-55] → dedup toàn cục → finalize (knowledge unit, cpt_segments, audit, report)`.
 Mọi stage dùng nguyên khung `vi_corpus/pipeline/` (vân tay stage, chạy lại tự động khi đổi tham số).
 
 ### 3.1 Ingest (V-27, V-28, V-29)
