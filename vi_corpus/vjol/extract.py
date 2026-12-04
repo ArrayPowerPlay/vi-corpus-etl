@@ -197,7 +197,7 @@ VJOL_LAYOUT = PaperLayout(key="vjol", label="VJOL", text_dir=TEXT_DIR, claim_dir
 def extract_file(path: Path, get_ocr: Callable[[], object | None], vocab: frozenset[str] | None = None,
                  th: Thresholds = DEFAULT_THRESHOLDS, unaccented: frozenset[str] | None = None,
                  cache_root: Path | None = None, font_groups: Sequence[tuple[str, str]] = (),
-                 ocr_all_producers: Sequence[tuple[str, str]] = OCR_ALL_PRODUCERS) -> dict:
+                 ocr_all_producers: Sequence[tuple[str, str]] = OCR_ALL_PRODUCERS, doc_defect: Callable | None = None) -> dict:
     """
     Trích text một PDF bài báo (VJOL, VISTA); không ném lỗi của file.
 
@@ -208,6 +208,7 @@ def extract_file(path: Path, get_ocr: Callable[[], object | None], vocab: frozen
         cache_root: Thư mục gốc dữ liệu để đặt bộ nhớ đệm OCR (J-25 Bước 2); None hoặc `get_ocr` không có `signature()` thì không dùng cache.
         font_groups: Các cặp (producer, creator) của nhóm font xấu (J-42 (4)): bài thuộc nhóm thì cả bài đi OCR (reason font_group_bad).
         ocr_all_producers: Các cặp (đầu của producer, chuỗi con của creator) mà PDF khớp thì cả bài đi OCR (J-29 D2); mặc định là của VJOL, layout nguồn khác truyền của mình.
+        doc_defect: Hook riêng của nguồn (PaperLayout.doc_defect): (lớp chữ, vocab) -> lý do hoặc None; có lý do thì cả bài đi OCR, kiểm sau reocr_reason.
 
     Bài có lớp chữ lệch dấu / rơi chữ / dính liền ở đủ nhiều trang (vi_corpus.vjol.reocr.reocr_reason, J-42 (3)) cũng đi OCR cả bài (reason defect_doc); `hyphen_fix` chỉ còn việc cho bài KHÔNG bị chuyển
     sang OCR vì nó chạy ở bước làm sạch bản ghi, không ở đây.
@@ -231,7 +232,8 @@ def extract_file(path: Path, get_ocr: Callable[[], object | None], vocab: frozen
             cache = OcrCache.for_pdf(cache_root, file_sha256(path), signature()) if cache_root is not None and callable(signature) else None
             out["pages"] = extract_pdf(path, get_ocr, detect_garbled=True, garbled_vocab=vocab, garbled_th=th, garbled_unaccented=unaccented,
                                        ocr_cache=cache, ocr_all_producers=ocr_all_producers, rescue_empty=True,
-                                       ocr_all_groups=font_groups, ocr_all_if=partial(reocr_reason, vocab=vocab))
+                                       ocr_all_groups=font_groups,
+                                       ocr_all_if=(lambda layer: reocr_reason(layer, vocab=vocab) or doc_defect(layer, vocab)) if doc_defect else partial(reocr_reason, vocab=vocab))
         except (ServerDown, EngineUnavailable):
             raise
         except Exception as exc:  # noqa: BLE001 — một PDF lỗi không được dừng cả lô
@@ -276,7 +278,7 @@ def run_extract(root: Path, data_root: Path, get_ocr: Callable[[], object | None
     logger.info("%s: %d PDF được chọn (sample_docs=%s, seed=%s)", layout.label, len(files), sample_docs, seed)
     return run_batch(root, data_root, layout.text_dir,
                      partial(extract_file, vocab=vocab, th=th, unaccented=unaccented, cache_root=data_root, font_groups=font_groups,
-                             ocr_all_producers=layout.ocr_all_producers),
+                             ocr_all_producers=layout.ocr_all_producers, doc_defect=layout.doc_defect),
                      layout.path_meta, get_ocr, ocr_enabled=ocr_enabled,
                      desc=f"Trích text {layout.label}", retry_skipped=retry_skipped, files=files, claim_dir=layout.claim_dir,
                      extract_versions=accepted_versions(vocab, unaccented, font_groups, layout.ocr_all_producers))

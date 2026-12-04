@@ -33,6 +33,8 @@ PARTS: dict[str, tuple[str | None, str]] = {
     "vbpl": ("raw/vbpl", "scripts/vbpl/crawl.py"),
     # tulieuvankien: bước tải như vbpl (NS-50); bỏ qua tới khi có raw/tulieuvankien (lần đầu chạy tay, TL-07).
     "tulieuvankien": ("raw/tulieuvankien", "scripts/tulieuvankien/crawl.py"),
+    # anle: trích chữ từ PDF gốc (AL-03, NS-49); bỏ qua tới khi có raw/anle. PDF tải bằng scripts/anle/download_pdf.py (bước riêng, 1 req/s).
+    "anle": ("raw/anle", "scripts/anle/extract.py"),
 }
 
 

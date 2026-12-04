@@ -18,7 +18,7 @@ class SourceSpec:
     Attributes:
         key:      Mã nguồn (vd "sea_pile_v2").
         fmt:      Định dạng file: "parquet", "jsonl.gz", "pdf", "stbook_pdf" (thư mục của stbook-crawler), "giao_trinh"
-                  "vjol" (PDF theo thư mục năm + metadata jsonl), "vbpl" (JSON gateway nén gzip), "phap_luat" (bảng gộp) / "phap_luat_legacy" (parquet HF) hoặc "vista" (PDF theo thư mục năm đặt tên theo mã bài + metadata jsonl).
+                  "vjol" (PDF theo thư mục năm + metadata jsonl), "finepdfs" (parquet HF đã có chữ, chẻ trang theo page_ends), "vbpl" (JSON gateway nén gzip), "phap_luat" (bảng gộp) / "phap_luat_legacy" (parquet HF) hoặc "vista" (PDF theo thư mục năm đặt tên theo mã bài + metadata jsonl).
         path:     Thư mục chứa dữ liệu, tương đối so với data_root (hoặc tuyệt đối).
         owner:    Chủ sở hữu dữ liệu.
         license:  Giấy phép / điều khoản sử dụng.
@@ -70,10 +70,21 @@ SOURCES: dict[str, SourceSpec] = {
         SourceSpec("phap_luat_legacy", "phap_luat_legacy", "raw/phap_luat_legacy/legacy", "Thịnh Ngô (dataset HF, DOI 10.57967/hf/8598; legacy_content)",
                    "văn bản quy phạm pháp luật (NS-01); điều khoản của dataset chưa xem", "pháp luật", text_col="content", rights_status="open"),
         # tulieuvankien: raw/tulieuvankien/{list,html,files}/ + index.jsonl + manifest.jsonl, crawl bằng scripts/tulieuvankien/crawl.py
-        # (NS-50: bỏ qua Disallow PDF/doc của robots.txt). Chưa có adapter ingest (TL-20), nên chỉ để run_all/--status thấy nguồn.
+        # (NS-50: bỏ qua Disallow PDF/doc của robots.txt). Xử lý: scripts/tulieuvankien/extract.py (checkpoint interim/tulieuvankien_text) + adapter vi_corpus/tulieuvankien/records.py (TL-20).
         SourceSpec("tulieuvankien", "tulieuvankien", "raw/tulieuvankien", "chưa xác định (cổng tulieuvankien.dangcongsan.vn)",
                    "chưa rõ (NS-50: tải bỏ qua robots.txt; văn bản Đảng, văn bản pháp luật, sách, tin bài)", "văn kiện Đảng, pháp luật, chính trị",
                    text_col=""),
+        # anle: raw/anle/pdf/<doc_name>.pdf (tải bằng scripts/anle/download_pdf.py) + raw/anle/documents-*.parquet (nhãn ViLA, HF tmquan/anle-toaan-gov-vn). NS-49, AL-06.
+        # K-41: văn bản của toà không phải đối tượng bảo hộ (Điều 15 Luật SHTT) nên `open` cho huấn luyện nội bộ; kiểm điều khoản cổng trước khi đẩy HF công khai.
+        # finepdfs_*: parquet của HF (HuggingFaceFW/finepdfs-edu, HuggingFaceFW/finepdfs; config vie_Latn), chữ đã trích sẵn (docling / rolmOCR). NS-25..30, docs/design/FinePDFs.md.
+        # rights_status=unknown: PDF gốc của bên thứ ba (R-01: chỉ gắn nhãn). Adapter vi_corpus/finepdfs/records.py; finepdfs_vi cần selected_ids.parquet của bộ lọc chủ đề F2.
+        SourceSpec("finepdfs_edu_vi", "finepdfs", "raw/finepdfs_edu_vi/data/vie_Latn", "Hugging Face (từ CommonCrawl)",
+                   "ODC-By 1.0 + CommonCrawl ToU (PDF gốc thuộc bên thứ ba)", "PDF web giáo dục (lọc bằng bộ phân loại giáo dục của HF)"),
+        SourceSpec("finepdfs_vi", "finepdfs", "raw/finepdfs_vi/data/vie_Latn", "Hugging Face (từ CommonCrawl)",
+                   "ODC-By 1.0 + CommonCrawl ToU (PDF gốc thuộc bên thứ ba)", "PDF web (chỉ nhóm giáo dục + nghiên cứu sau bộ lọc chủ đề)"),
+        SourceSpec("anle", "anle", "raw/anle", "Toà án nhân dân tối cao (anle.toaan.gov.vn); nhãn: ViLA (HF tmquan/anle-toaan-gov-vn)",
+                   "bản án, quyết định, án lệ (NS-01: Điều 15 Luật SHTT); điều khoản của cổng chưa xem (K-41)", "pháp luật, bản án", text_col="",
+                   rights_status="open"),
     )
 }
 

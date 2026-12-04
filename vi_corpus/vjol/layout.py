@@ -27,6 +27,7 @@ class PaperLayout:
         metadata_rel: File metadata chính, tương đối so với thư mục raw của nguồn.
         font_groups_rel: File nhóm font xấu của nguồn, tương đối so với data_root (mỗi nguồn học riêng, J-42 (4)).
         path_meta:   Hàm đường dẫn PDF -> dict metadata suy ra từ đường dẫn (trộn vào checkpoint).
+        doc_defect:  Hàm (lớp chữ các trang, tập âm tiết) -> lý do hoặc None: nếu trả lý do thì cả bài đi OCR (hook riêng của nguồn, vd anle, AL-10); None = không có hook.
         ocr_all_producers: Các cặp (đầu của producer, chuỗi con của creator) mà PDF khớp thì mọi trang có chữ đều đi OCR (J-29 D2).
     """
 
@@ -39,3 +40,4 @@ class PaperLayout:
     font_groups_rel: str
     path_meta: Callable[[Path], dict]
     ocr_all_producers: tuple[tuple[str, str], ...] = ()
+    doc_defect: Callable | None = None
