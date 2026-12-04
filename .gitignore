@@ -21,3 +21,10 @@ research_notes/
 
 # Thư mục thực nghiệm riêng (thử crawler, chiến thuật...), không đưa vào repo
 experiments/
+.ipynb_checkpoints/
+*.tar.gz
+*.zip
+*.log
+/gdrive
+/processed/
+/labeling_sample_labeled.csv
