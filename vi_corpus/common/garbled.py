@@ -27,6 +27,13 @@ tối đa MỘT dấu thanh (huyền, sắc, ngã, hỏi, nặng) trên mỗi â
   UNACCENTED_WORDS (danh sách tối thiểu đã bỏ hai từ đó).
 - Tín hiệu thứ tám "script" (GT-07): chữ Kirin / Armenia lẫn vào trang Latinh ("Ĉӕi vӟi trѭӡng hӧp", font tiếng Việt đời cũ ánh xạ sai sang vùng Unicode khác); tiếng
   Việt và tiếng Anh đúng không có chữ Kirin. Mặc định TẮT (Thresholds.script > 1) để VJOL / VISTA không đổi hành vi; giáo trình bật (vi_corpus.giao_trinh.extract).
+- Tín hiệu thứ chín "oov" (GT-15): trên trang tiếng Việt, tỷ lệ từ CÓ DẤU không có trong tập âm tiết ("cỏc trờn liờn" của họ Windows-1258, "dáiih ciâii"
+  của lớp chữ OCR đời cũ). Khác "unknown" (mọi từ Latinh, nên mã nguồn / tiếng Anh cũng bị tính): từ ASCII không được đếm, từ chỉ có "đ" ngoài ASCII
+  (viết tắt Uđm, ĐKTĐ) cũng không. Trước khi đo, đổi "ƣ" -> "ư" và "ñ" đầu từ -> "đ" như bước chuẩn hoá của pipeline (lỗi đó đã được sửa tất định).
+  Số đo GT-15: trang đã OCR có p99 0,028; trang lớp chữ p99 0,054. Mặc định TẮT (Thresholds.oov > 1); giáo trình đặt 0,03.
+- Tín hiệu thứ mười "oddchar" (GT-15): ký tự không thuộc "từ điển ký tự" của văn bản thường: vùng riêng (PUA) còn lại sau khi đổi font Symbol, chữ
+  Ả Rập / Ấn Độ / Thái (rác của font toán, "ௗ௠ ௉"), ký tự chưa gán mã, U+FFFD. Chủ yếu ở trang công thức mà lớp chữ đã vỡ (OCR ra LaTeX đọc được);
+  một loại đạt Thresholds.oddchar ký tự thì trang bị nghi. Mặc định TẮT (oddchar = 0); giáo trình đặt 5.
 - single_letter_ratio: tín hiệu thứ hai (chữ bị mất kiểu "đ u"), chỉ để đo (scripts/vjol/check_garbled.py), chưa dùng để quyết.
 Ngưỡng chỉnh bằng số liệu của scripts/vjol/check_garbled.py (J-13: trang 5%, cấp bài 30%, cứng ở quality 8%).
 """
@@ -48,7 +55,7 @@ GARBLED_HARD_RATIO = 0.08
 GARBLED_MIN_WORDS = 10
 GARBLED_DOC_SHARE = 0.30
 FOREIGN_LETTERS = frozenset("ñöïøåæÑÖÏØÅÆ")  # chữ cái Latin-1 không có trong tiếng Việt; trong chữ VNI chúng thay cho ư, ị, ờ, ả ...
-SIGNALS = ("tone", "case", "foreign", "unknown", "nodiac", "hyphen", "control", "script")  # tên các tín hiệu, theo thứ tự page_signals trả về
+SIGNALS = ("tone", "case", "foreign", "unknown", "nodiac", "hyphen", "control", "script", "oov", "oddchar")  # tên các tín hiệu, theo thứ tự page_signals trả về
 
 
 class Thresholds(NamedTuple):
@@ -71,6 +78,9 @@ class Thresholds(NamedTuple):
     control_min_count: int = 5  # số ký tự điều khiển tối thiểu (trang cực ngắn có 1-2 ký tự lạ không kích hoạt)
     script: float = 2.0  # tỷ lệ chữ cái Kirin / Armenia (GT-07); > 1 = tín hiệu TẮT (VJOL / VISTA không dùng), giáo trình đặt 0,01
     script_min_count: int = 5  # số chữ cái Kirin / Armenia tối thiểu (một vài chữ trong tên riêng, công thức không kích hoạt)
+    oov: float = 2.0  # tỷ lệ từ có dấu ngoài tập âm tiết trên trang tiếng Việt (GT-15); > 1 = TẮT, giáo trình đặt 0,03
+    oov_min_words: int = 30  # số từ Latinh tối thiểu để xét tín hiệu oov
+    oddchar: int = 0  # số ký tự lạ tối thiểu của một loại (PUA / chữ rác font toán / chưa gán mã / U+FFFD) (GT-15); 0 = TẮT, giáo trình đặt 5
 
 
 DEFAULT_THRESHOLDS = Thresholds()
@@ -314,17 +324,67 @@ def reversed_gain(text: str, vocab: frozenset[str], min_len: int = 3) -> tuple[f
     return rev - fwd, rev, len(words)
 
 
+_JUNK_SCRIPTS = ((0x0600, 0x06FF), (0x0900, 0x0DFF), (0x0E00, 0x0E7F))  # Ả Rập, Ấn Độ (Devanagari ... Sinhala), Thái: rác của font toán (J-22 (5))
+VI_PAGE_MIN_LETTERS = 20  # số chữ chỉ có trong tiếng Việt tối thiểu để coi trang là tiếng Việt (tín hiệu oov), như fix_n_tilde
+VI_PAGE_MIN_SHARE = 0.01  # và chúng chiếm ít nhất ngần này số ký tự của trang
+
+
+def odd_char_counts(text: str) -> tuple[int, int, int, int, int]:
+    """
+    Đếm ký tự lạ của một trang (tín hiệu "oddchar", GT-15). Ký tự vùng riêng của font Symbol mà bước chuẩn hoá đổi được về Unicode
+    (vi_corpus.pipeline.symbol_font) không bị đếm.
+
+    Returns:
+        (số lớn nhất trong bốn loại, vùng riêng (PUA) còn lại, chữ Ả Rập / Ấn Độ / Thái, ký tự chưa gán mã, U+FFFD).
+    """
+    from vi_corpus.pipeline.symbol_font import map_symbol_font  # nạp muộn: vi_corpus.common không phụ thuộc pipeline lúc nạp module
+
+    t = map_symbol_font(text)[0]
+    pua = junk = unassigned = 0
+    for c in t:
+        cat = unicodedata.category(c)
+        pua += cat == "Co"
+        unassigned += cat == "Cn"
+        junk += any(a <= ord(c) <= b for a, b in _JUNK_SCRIPTS)
+    fffd = t.count("�")
+    return max(pua, junk, unassigned, fffd), pua, junk, unassigned, fffd
+
+
+def vi_oov_rate(text: str, vocab: frozenset[str]) -> tuple[float, int]:
+    """
+    Tỷ lệ từ có dấu (có chữ ngoài ASCII khác "đ", >= 2 chữ cái) không có trong `vocab`, trên số từ Latinh của trang (tín hiệu "oov", GT-15).
+
+    Chỉ đo trang tiếng Việt (>= VI_PAGE_MIN_LETTERS chữ chỉ có trong tiếng Việt và >= VI_PAGE_MIN_SHARE số ký tự); trang khác trả (0.0, 0) nên tên riêng
+    tiếng Đức / Pháp trong sách tiếng Anh không kích hoạt. Trước khi đo đổi "ƣ" -> "ư" và "ñ" đầu từ -> "đ" như vi_corpus.pipeline.normalize.
+
+    Returns:
+        (tỷ lệ, số từ Latinh); (0.0, 0) với trang không phải tiếng Việt hoặc không có từ Latinh.
+    """
+    from vi_corpus.pipeline.normalize import _OI_TO_U, _VI_ONLY, fix_n_tilde  # nạp muộn, xem odd_char_counts
+
+    t = fix_n_tilde(unicodedata.normalize("NFC", text.translate(_OI_TO_U)))[0]
+    n_vi = sum(c in _VI_ONLY for c in t)
+    if n_vi < VI_PAGE_MIN_LETTERS or n_vi < VI_PAGE_MIN_SHARE * len(t):
+        return 0.0, 0
+    words = [w for w in _LETTERS.findall(t.lower()) if _LATIN_WORD.fullmatch(w)]
+    if not words:
+        return 0.0, 0
+    bad = sum(len(w) >= 2 and not w.replace("đ", "d").isascii() and w not in vocab for w in words)
+    return bad / len(words), len(words)
+
+
 def page_measures(text: str, vocab: frozenset[str] | None = None, unaccented: frozenset[str] | None = None) -> dict:
     """
-    Số đo thô của tám tín hiệu cho một trang: {"tone" | "case" | "foreign" | "unknown" | "nodiac" | "hyphen" | "control" | "script": (tỷ lệ, số mẫu[, số chữ cái lạ / số chỗ lỗi])}; "unknown" là None khi không có vocab.
+    Số đo thô của mười tín hiệu cho một trang: {"tone" | "case" | "foreign" | "unknown" | "nodiac" | "hyphen" | "control" | "script" | "oov" | "oddchar": (tỷ lệ, số mẫu[, số chữ cái lạ / số chỗ lỗi])}; "unknown" và "oov" là None khi không có vocab.
 
     Số mẫu là số từ (tone), số từ >= 4 chữ cái (case), số chữ cái (foreign, kèm số chữ cái lạ ở phần tử thứ ba), số từ Latinh (unknown, nodiac,
-    hyphen; hyphen kèm số chỗ lỗi ở phần tử thứ ba; control: (tỷ lệ, số ký tự điều khiển); script: (tỷ lệ, số chữ cái, số chữ cái Kirin / Armenia)). Tách khỏi page_signals để script đo tính một lần rồi thử nhiều ngưỡng.
+    hyphen; hyphen kèm số chỗ lỗi ở phần tử thứ ba; control: (tỷ lệ, số ký tự điều khiển); script: (tỷ lệ, số chữ cái, số chữ cái Kirin / Armenia); oov: vi_oov_rate; oddchar: odd_char_counts). Tách khỏi page_signals để script đo tính một lần rồi thử nhiều ngưỡng.
     `unaccented`: danh sách từ không dấu (None = UNACCENTED_WORDS).
     """
     return {"tone": garbled_ratio(text), "case": case_mix_ratio(text), "foreign": foreign_letter_ratio(text),
             "unknown": unknown_syllable_rate(text, vocab) if vocab is not None else None, "nodiac": unaccented_ratio(text, unaccented),
-            "hyphen": hyphen_lost(text), "control": control_char_ratio(text), "script": script_letter_ratio(text)}
+            "hyphen": hyphen_lost(text), "control": control_char_ratio(text), "script": script_letter_ratio(text),
+            "oov": vi_oov_rate(text, vocab) if vocab is not None else None, "oddchar": odd_char_counts(text)}
 
 
 def signals_from_measures(m: dict, th: Thresholds = DEFAULT_THRESHOLDS) -> list[str]:
@@ -346,6 +406,10 @@ def signals_from_measures(m: dict, th: Thresholds = DEFAULT_THRESHOLDS) -> list[
         out.append("control")
     if m["script"][2] >= th.script_min_count and m["script"][0] >= th.script:
         out.append("script")
+    if m.get("oov") is not None and m["oov"][1] >= th.oov_min_words and m["oov"][0] >= th.oov:
+        out.append("oov")
+    if th.oddchar > 0 and m.get("oddchar") is not None and m["oddchar"][0] >= th.oddchar:
+        out.append("oddchar")
     return out
 
 

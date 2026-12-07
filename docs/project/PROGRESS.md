@@ -3,7 +3,7 @@
 > File này đối chiếu từng mục của bảng mục tiêu (ảnh Milestone Tracker, phần việc xử lý dữ liệu) với code và tài liệu hiện có trong repo.
 > Cập nhật tay mỗi khi hoàn thành một mục. Đánh giá dựa trên code, test (747 test qua, 3 bỏ qua, `uv run pytest`, đo 2026-11-20), `docs/project/DECISION_LOG.md` (đến phiên 2026-11-17) và lịch sử git (đến 2026-11-19). **Các con số mục tiêu (token, số ứng viên, F1...) vẫn chưa được đo trên dữ liệu thật ở quy mô đầy đủ**: kết quả chạy trên server chỉ được ghi vào tài liệu khi chủ dự án báo lại (bảng cuối `docs/project/SERVER_TASK.md`), và bảng đó hiện còn trống.
 > Cột "Actual Result" ở ngoài cùng bên phải của bảng gốc bị cắt khỏi ảnh nên chưa được đưa vào đây.
-> Cập nhật lần cuối: 2026-11-19 (rà lại toàn bộ theo code và nhật ký quyết định; bản trước là 2026-10-08); 2026-11-20: cập nhật dòng giáo trình (GT-01) và số test; **2026-11-26: giáo trình đã OCR GPU xong và chạy pipeline CPU cả kho (GT-09..GT-13, bảng ở mục 1c)**.
+> Cập nhật lần cuối: 2026-11-19 (rà lại toàn bộ theo code và nhật ký quyết định; bản trước là 2026-10-08); 2026-11-20: cập nhật dòng giáo trình (GT-01) và số test; **2026-11-26: giáo trình đã OCR GPU xong và chạy pipeline CPU cả kho (GT-09..GT-13, bảng ở mục 1c); đếm bằng CPU số trang cần OCR thêm theo tín hiệu mới (GT-15)**.
 
 Quy ước: ✅ xong | 🟡 mới làm một phần (bản tạm, chưa đạt yêu cầu mở rộng) | ⬜ chưa làm
 
@@ -48,9 +48,9 @@ Nguồn: ảnh chụp bảng chủ dự án gửi 2026-10-08 (luồng: Raw sourc
 
 **Lưu ý rút ra từ bảng**: mốc cuối ở W7 là **≥10B clean token**, nên tỉ lệ giữ lại sau lọc quan trọng (không chỉ chất lượng); W6 đánh giá bằng VMLU nên cần quét rò rỉ VMLU trước khi huấn luyện nếu muốn kết quả tin cậy (danh sách benchmark hiện để trống theo R-16).
 
-## 1c. Giáo trình: tiến độ theo từng bước (cập nhật 2026-11-26)
+## 1c. Giáo trình: tiến độ theo từng bước (cập nhật 2026-12-07)
 
-Số liệu lấy từ log và file kết quả trên server (`$SEA_DATA_ROOT/logs/giao_trinh_extract_gpu*_20261123_024710.log`, `logs/gt_ocr_full.out`, `processed/pipeline_runs/giao_trinh_full_20261125b/`, `processed/giao_trinh_quality_rank/`, `processed/giao_trinh_scan_audit/`, `processed/hf_export_giao_trinh/`). Chi tiết từng mục: `docs/project/DECISION_LOG.md` GT-01..GT-14 (nhánh `giao_trinh_pipeline-tu`, worktree `/home/jovyan/dinh/vi-corpus-etl-tu`). **Code của GT-10..GT-13 (sửa `ñ`, xuất Hugging Face, công cụ đo chất lượng) còn nằm chưa commit trong worktree đó.**
+Số liệu lấy từ log và file kết quả trên server (`$SEA_DATA_ROOT/logs/giao_trinh_extract_gpu*_20261123_024710.log`, `logs/giao_trinh_extract_gpu*_20261204_014359.log`, `logs/gt_ocr_full.out`, `logs/gt_pipeline_20261207.out`, `processed/pipeline_runs/giao_trinh_full_20261125b/`, `processed/pipeline_runs/giao_trinh_full_20261207/`, `processed/giao_trinh_quality_rank/`, `processed/giao_trinh_scan_audit/`, `processed/hf_export_giao_trinh/`). Chi tiết từng mục: `docs/project/DECISION_LOG.md` GT-01..GT-15 (nhánh `giao_trinh_pipeline-tu`, worktree `/home/jovyan/dinh/vi-corpus-etl-tu`). Code GT-10..GT-13 đã commit ở `dd81ad2`; code GT-15 chưa commit.
 
 | Bước | Trạng thái | Kết quả / còn thiếu |
 |---|---|---|
@@ -58,10 +58,11 @@ Số liệu lấy từ log và file kết quả trên server (`$SEA_DATA_ROOT/lo
 | 2. Trích lớp chữ, CPU (`--no-ocr`) | ✅ | 2026-11-20. `ppt` / `djvu` đọc nhờ LibreOffice + djvulibre (GT-04; container khởi động lại thì phải cài lại 2 gói apt). 1 PDF cắt cụt bị loại có chủ ý. |
 | 3. Chọn trang phải OCR | ✅ | Bộ dò chữ hỏng do font siết riêng cho giáo trình bằng OCR đối chứng (GT-06, GT-07), thêm trang scan bị lọt và sách dấu rời kiểu TeX (GT-08): **49.223 trang** = scan thuần 35.663 + `hidden_scan` 7.228 + `garbled_text_layer` 5.331 + `garbled_doc` 522 + `forced_doc` 479 |
 | 4. OCR GPU bằng chuỗi VLM | ✅ | 2026-11-23, ~16,4 giờ trên 4 × A100 (~0,85 trang/giây cả 4 GPU), GT-09: 49.223 trang `ocr_vlm`, **0 trang còn chờ**; ok 49.047 / trắng 173 / flagged 3 (0,01%); `qwen3vl_8b_mt4k` 47.585, `rp110` 1.075, baseline 563. `giao_trinh.parquet` 1.497 → **1.662 bản ghi**. |
-| 5. Pipeline chung trên cả kho, CPU | ✅ số tạm | 2026-11-25, run `giao_trinh_full_20261125b` (GT-10, có sửa `ñ` → `đ`): 58.662 đoạn vào, **giữ 53.720 (91,6%) của 1.547 tài liệu, 62,15 triệu token Qwen3 (tiếng Việt 33,94 triệu, tiếng Anh 28,21 triệu)**; lineage 100%; ~18 phút, RAM đỉnh 22,9 GB. So với bản chỉ lớp chữ (GT-05): token giữ +40%, token tiếng Việt +73,5%. Ngưỡng chất lượng vẫn là bản đầu chưa kiểm chứng. |
+| 5. Pipeline chung trên cả kho, CPU | ✅ số tạm | **2026-12-07, run `giao_trinh_full_20261207` (sau OCR thêm GT-15, GT-16)**: 58.742 đoạn vào, **giữ 54.650 (93,0%) của 1.569 tài liệu, 63,33 triệu token Qwen3 (tiếng Việt 34,61 triệu, tiếng Anh 28,72 triệu)**; band D 3.360 → 2.495, `private_use_chars` 802 → 20, `math_font_junk` 169 → 51, `odd_word_length` 2.177 → 1.936; lineage 100%; ~16 phút, RAM đỉnh 23,3 GB. Bản trước: run `giao_trinh_full_20261125b` (GT-10): giữ 53.720 đoạn / 1.547 tài liệu / 62,15 triệu token. Ngưỡng chất lượng vẫn là bản đầu chưa kiểm chứng. |
 | 6. Kiểm chất lượng sau OCR | 🟡 | Xếp hạng theo tài liệu (GT-12): tỷ lệ âm tiết lạ của sách đọc bằng lớp chữ (median 0,023) không cao hơn sách đã OCR (0,027), nên chỉ số này không tách được sách hỏng. Khảo sát sách scan mang lớp chữ của phần mềm OCR đời cũ (GT-13): đã chọn mẫu 574 trang theo tầng `producer` (ABBYY, Quartz, slide, TeX, scan khác, đối chứng) và dựng trang xem bằng mắt; **chưa OCR mẫu và chưa chấm**. |
-| 7. Đăng Hugging Face (`vi-corpus-etl/vi-scientific-corpus`, private) | 🟡 | Đã đăng bản v0 chỉ lớp chữ (run `giao_trinh_full_20261120`: 38.618 đoạn, 44,3 triệu token, GT-11). **Bản sau OCR chưa đăng**; `README_giao_trinh.md` còn ghi "OCR chưa chạy". |
-| 8. Dedup toàn cục với nguồn khác, PII, quyền | ⬜ | Dedup mới chạy trong nội bộ giáo trình (loại 1.582 đoạn). PII: 758 tài liệu có email, 63 có số điện thoại, chưa xử lý. `rights_status` `unknown` (quarantine, Q10). |
+| 6b. Gắn cờ OCR thêm: từ ngoài từ điển, ký tự lạ (GT-15) | ✅ | Tín hiệu mới `oov` (>= 0,03) và `oddchar` (>= 5), `EXTRACT_VERSION` g4. **OCR GPU chạy 2026-12-04 01:44 → 04:48 (~3 giờ kể cả trích lại mọi file từ cache, GT-16)**: `ocr_vlm` 53.563 = 49.223 + 4.340 đúng như đếm trước; ok 53.387 / trắng 173 / flagged 3; `needs_ocr` 0; 1 lỗi = PDF cắt cụt đã biết (GT-04). Đo lại 4.340 trang OCR thêm bằng chính bộ dò: **4.066 (93,7%) hết mọi tín hiệu**, còn `oov` 220, `nodiac` 43, `case` 14 (chủ yếu tên riêng / từ mượn / công thức); đọc mẫu bằng mắt: chữ OCR đúng hẳn so với lớp chữ cũ, công thức thành LaTeX. |
+| 7. Đăng Hugging Face (`vi-corpus-etl/vi-scientific-corpus`, private) | ✅ | **2026-12-07 đăng bản sau OCR** (run `giao_trinh_full_20261207`, GT-18): `data/giao_trinh/train-00000-of-00001.parquet` 54.650 đoạn / 1.569 tài liệu / 63,33 triệu token, thay bản v0 chỉ lớp chữ; không đăng `cpt_segments` (repo đã bỏ config này); `README_giao_trinh.md`, phần giáo trình của `README.md` và sơ đồ `assets/giao_trinh_pipeline.png` đã sửa theo số mới. |
+| 8. Dedup toàn cục với nguồn khác, PII, quyền | ⬜ | Dedup mới chạy trong nội bộ giáo trình (loại 1.597 đoạn, run 20261207). PII: 769 tài liệu có email, 62 có số điện thoại, chưa xử lý. `rights_status` `unknown` (quarantine, Q10). |
 
 ## 2. Chi tiết từng tuần
 
@@ -84,13 +85,13 @@ Số liệu lấy từ log và file kết quả trên server (`$SEA_DATA_ROOT/lo
 |---|---|---|
 | ≥10 nguồn giá trị cao, ≥3 domain học thuật | 🟡 | Có code và dữ liệu cho 7 nguồn (3 SEA, stbook, giáo trình 16 ngành, VJOL, VISTA); đã chọn thêm 7 nguồn chưa có code (chỉ `anle` đã tải về). Đủ ≥3 domain học thuật khi VJOL / VISTA / giáo trình / luận văn chạy xong. |
 | ≥1B raw token | 🟡 | SEA ~240 GB và VISTA ~234 GB PDF nên nhiều khả năng đạt, nhưng **chưa đo** (`tokens.py` đã đếm bằng Qwen3, chưa chạy cả kho SEA). |
-| ≥300M clean token | 🟡 | Mới có số của một nguồn: **giáo trình 62,15 triệu token Qwen3** giữ lại sau lọc chất lượng + dedup nội bộ (GT-10, mục 1c; ngưỡng chưa kiểm chứng, chưa dedup toàn cục). Các nguồn khác chưa có số cuối. Quy mô làm việc là hàng tỷ token (T-10), W2 chỉ là mức sàn. |
+| ≥300M clean token | 🟡 | Mới có số của một nguồn: **giáo trình 63,33 triệu token Qwen3** giữ lại sau lọc chất lượng + dedup nội bộ (GT-16, mục 1c; ngưỡng chưa kiểm chứng, chưa dedup toàn cục). Các nguồn khác chưa có số cuối. Quy mô làm việc là hàng tỷ token (T-10), W2 chỉ là mức sàn. |
 | Parse: PDF → text | 🟡 | stbook: OCR VLM đã chạy xong cả kho. **Giáo trình: xong** (lớp chữ + OCR GPU 49.223 trang bằng chuỗi VLM ngày 2026-11-23, GT-09; không còn trang `needs_ocr`). VJOL / VISTA: lớp chữ đã trích cả kho, OCR GPU các trang `needs_ocr` chờ chạy (số trang: `make count-ocr`). |
 | Language id | ✅ | `pipeline/language.py`: fastText `lid.176` theo đoạn, `lang_mix` (D-02). Heuristic cũ vẫn chọn được. |
 | Boilerplate | ✅ | `pipeline/lines.py`: xoá dòng lặp trong văn bản, qua trang, giữa văn bản (web); VJOL còn bỏ bìa / mục lục / tài liệu tham khảo / tiêu đề chạy (D-04, J-xx). Ngưỡng chưa chỉnh trên dữ liệu thật. |
 | Exact dedup | ✅ | sha256 text đã chuẩn hóa (`pipeline/dedup.py`), theo văn bản + theo đoạn. |
 | Fuzzy dedup | 🟡 | MinHash-LSH theo văn bản (CPU, vectơ hoá), L1 bao hàm, 2 vòng (`dedup_global.py`). Vòng 1 vẫn giữ cả run trong RAM: VJOL / VISTA gỡ bằng `--shard I/N`; chưa chạy cả SEA (~240 GB). Chưa có adapter Curator. |
-| ≥100k knowledge candidates | 🟡 | Bộ sinh KU CPT / SFT có, manifest đếm `candidate` / `instruction`. Mới đếm trên một nguồn: giáo trình 53.720 candidate (GT-10); tổng các nguồn chưa đếm. |
+| ≥100k knowledge candidates | 🟡 | Bộ sinh KU CPT / SFT có, manifest đếm `candidate` / `instruction`. Mới đếm trên một nguồn: giáo trình 54.650 candidate (GT-16); tổng các nguồn chưa đếm. |
 | Audit chất lượng + contamination scan | 🟡 | `audit.json`: lineage, phễu, token, PII. Quét nhiễm 13-gram có code nhưng `configs/benchmarks/` rỗng; viết lại theo từng câu benchmark là L-01 (chưa làm, chờ K-01). Audit VJOL riêng: `scripts/vjol/audit_run.py`, `groundtruth.py`. Giáo trình: kiểm lớp chữ bằng OCR đối chứng theo mẫu (GT-06..GT-08), xếp hạng chất lượng theo tài liệu (GT-12), khảo sát sách scan mang lớp chữ OCR đời cũ (GT-13, chưa chấm). |
 | ≥95% truy vết nguồn (KPI) | 🟡 | Đo trong audit (`lineage_rate_kept`, mục tiêu 0,95). Cả kho mới có giáo trình: 100% (GT-10); các nguồn khác mới đo trên mẫu. |
 
@@ -170,4 +171,4 @@ Các quyết định đã chốt nằm ở `docs/project/DECISION_LOG.md`; việ
 5. **Chấm 50.000 mẫu bằng LLM** (R-11, R-12, K-06, K-12) trước khi chốt ngưỡng rule; cần dựng vLLM trên server (S-7).
 6. **Contamination scan**: chọn danh sách benchmark (K-01) rồi viết lại `contamination.py` theo từng câu (L-01).
 7. Điền license / owner còn "chưa rõ" trong `docs/sources/SOURCES.md`; OCR nội bộ VNPT (S-29, OI-01) nếu có khoá.
-8. **Giáo trình (phần còn lại sau OCR GPU và pipeline CPU)**: OCR mẫu 574 trang của GT-13 (~11 phút trên 4 GPU) rồi chấm để quyết có OCR lại nhóm sách scan mang lớp chữ OCR đời cũ không; quyết có bật `odd_words` / OCR lại 21 tài liệu vượt mốc của GT-12 không (~0,8 giờ GPU); commit code GT-10..GT-13; đăng bản sau OCR (`giao_trinh_full_20261125b`) lên Hugging Face và sửa `README_giao_trinh.md`; dedup toàn cục cùng các nguồn khác; xử lý PII.
+8. **Giáo trình (phần còn lại sau OCR GPU và pipeline CPU)**: (OCR thêm 4.340 trang GT-15 và chạy lại pipeline đã xong 2026-12-07, GT-16) OCR mẫu 574 trang của GT-13 (~11 phút trên 4 GPU) rồi chấm để quyết có OCR lại nhóm sách scan mang lớp chữ OCR đời cũ không; dedup toàn cục cùng các nguồn khác; xử lý PII.

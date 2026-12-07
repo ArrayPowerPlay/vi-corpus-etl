@@ -45,7 +45,9 @@ CLAIM_DIR = "state/giao_trinh_claims"
 # VJOL ở vi_corpus.common.garbled) cũng đi OCR lại thay vì thành văn bản rác bị stage quality loại.
 # g2 = GT-07: ngưỡng bộ dò riêng của giáo trình (GIAO_TRINH_THRESHOLDS), vì ngưỡng của VJOL gắn cờ nhầm ~60% trang đúng của giáo trình.
 # g3 = GT-08: trang scan bị lọt (HIDDEN_SCAN_RULES) và tài liệu chỉ định OCR cả bài (FORCE_OCR_SHA256).
-EXTRACT_VERSION = "g3"
+# g4 = GT-15: thêm tín hiệu "oov" (từ có dấu ngoài tập âm tiết) và "oddchar" (ký tự lạ) vào GIAO_TRINH_THRESHOLDS. Trang đã OCR được lấy lại từ cache
+# OCR theo trang khi chạy CÓ OCR; chạy --no-ocr thì cache không dùng được (chữ ký bộ OCR rỗng) nên trang đã OCR thành needs_ocr: đừng chạy --no-ocr sau g4.
+EXTRACT_VERSION = "g4"
 VOCAB_TAG = "+vocab"  # hậu tố extract_version khi bộ dò có tín hiệu âm tiết lạ (họ sai dấu kiểu Windows-1258)
 UNACC_TAG = "+unacc"  # hậu tố (kèm băm nội dung) khi bộ dò dùng danh sách từ không dấu sinh từ dữ liệu
 SYLLABLES_REL = "processed/ocr_bakeoff/syllables.json"
@@ -60,7 +62,13 @@ UNACCENTED_REL = "processed/ocr_bakeoff/unaccented.json"
 #   unknown 0,30 -> 0,50 (đúng max 0,50, hỏng median 0,69); nodiac 0,02 -> 0,03 (không phân biệt được đúng / hỏng, chỉ hạ số báo nhầm);
 #   script (mới) 0,01: chữ Kirin / Armenia do font cũ ánh xạ sai, 12 trang hỏng thật, 1 trang đúng, 0 trong 300 trang đối chứng.
 # `control` và `hyphen` giữ nguyên (control: 85% hỏng thật).
-GIAO_TRINH_THRESHOLDS = DEFAULT_THRESHOLDS._replace(tone=0.10, case=0.30, foreign=0.04, unknown=0.50, nodiac=0.03, script=0.01)
+# GT-15 (chủ dự án chọn ngưỡng 0,03 + ký tự lạ + cả cuốn): đo trên 133.439 trang lớp chữ (scripts/giao_trinh/plan_extra_ocr.py), tỷ lệ từ có dấu ngoài
+# tập âm tiết của trang đã OCR có p99 0,028 nên 0,03 nằm trên mức sạch thực tế; trang có >= 5 ký tự lạ một loại phần lớn là công thức vỡ. "Cả cuốn" là
+# GARBLED_DOC_SHARE sẵn có (>= 30% trang chữ bị nghi thì OCR cả bài).
+GIAO_TRINH_THRESHOLDS = DEFAULT_THRESHOLDS._replace(tone=0.10, case=0.30, foreign=0.04, unknown=0.50, nodiac=0.03, script=0.01,
+                                                    oov=0.03, oddchar=5)
+# Ngưỡng GT-07 (trước GT-15), giữ để plan_extra_ocr.py dựng lại quyết định của checkpoint g3 và so sánh.
+GIAO_TRINH_THRESHOLDS_G3 = GIAO_TRINH_THRESHOLDS._replace(oov=DEFAULT_THRESHOLDS.oov, oddchar=DEFAULT_THRESHOLDS.oddchar)
 
 # GT-08: trang scan bị lọt (vi_corpus.common.pdf_text.hidden_scan_pages): (số ký tự còn lại tối đa sau khi bỏ dòng lặp, độ phủ ảnh tối thiểu). Kiểm chứng
 # OCR 920 trang (processed/giao_trinh_audit/): < 30 ký tự và ảnh >= 50% trang thì 86% trang có nội dung trong ảnh mà lớp chữ thiếu (độ trùng từ <= 0,4),
