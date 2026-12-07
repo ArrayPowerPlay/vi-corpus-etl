@@ -53,7 +53,7 @@ def test_normalize_doi_font_symbol_va_dem():
     """normalize_text và normalize_rows đổi ký tự Symbol (bản ghi thống kê symbol_chars), kể cả khi có code (thụt lề giữ)."""
     assert normalize_text("x 5 ") == "x≥ 5 λ"
     rows, st = normalize_rows([{"text": "ab"}, {"text": "không có"}])
-    assert rows[0]["text"] == "a±b" and st["symbol_chars"] == 1 and st["normalizer_version"] == "4"
+    assert rows[0]["text"] == "a±b" and st["symbol_chars"] == 1 and st["normalizer_version"] == "5"
 
 
 # ---- (5) rác font toán, ký tự vùng riêng; (2) mất dấu; (1) đảo ngược

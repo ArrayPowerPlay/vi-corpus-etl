@@ -32,12 +32,12 @@ ghép dòng thành đoạn) để dùng khi ghép các trang thành một văn b
 
 import logging
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 
 import pymupdf
 
-from vi_corpus.common.garbled import (DEFAULT_THRESHOLDS, REASON_BLANK, REASON_FONT_GROUP, REASON_NO_TEXT, REASON_PRODUCER, Thresholds, page_signals,
-                                      plan_garbled)
+from vi_corpus.common.garbled import (DEFAULT_THRESHOLDS, REASON_BLANK, REASON_FONT_GROUP, REASON_HIDDEN_SCAN, REASON_NO_TEXT, REASON_PRODUCER, Thresholds,
+                                      page_signals, plan_garbled)
 from vi_corpus.common.ocr_noise import strip_vlm_noise
 from vi_corpus.common.unicode_clean import scrub_surrogates
 
@@ -47,6 +47,10 @@ logger = logging.getLogger("vi_corpus")
 SPACE_GAP_RATIO = 0.15
 # Trang có ít hơn số ký tự này (không tính khoảng trắng) mà có ảnh thì coi là trang scan.
 MIN_TEXT_CHARS = 30
+# GT-08: dòng lặp ở >= REPEAT_MIN_PAGES trang và >= REPEAT_MIN_SHARE số trang của tài liệu (watermark, header, chân trang) không tính vào chữ còn lại của trang
+# khi dò trang scan bị lọt (hidden_scan_pages).
+REPEAT_MIN_PAGES = 3
+REPEAT_MIN_SHARE = 0.3
 
 # Bảng mã TCVN3 (ABC): ký tự mà lớp chữ PDF trả ra -> chữ Unicode. Chữ hoa có dấu nằm ở font
 # riêng (.VnTimeH) dùng chung mã với chữ thường, nên chỉ khôi phục được thành chữ thường.
@@ -58,6 +62,9 @@ _TCVN3["−"] = "ư"  # PyMuPDF trả mã 0xAD (ư) của font TCVN3 thành dấ
 _TCVN3["μ"] = "à"  # và mã 0xB5 (à) thành chữ Hy Lạp mu U+03BC ("NHμ XUÊT B¶N")
 # Tên font TCVN3 (bỏ tiền tố subset "ABCDEF+"): .VnTime, VnArial, VnSouthernH... (không khớp VNI-Times).
 _TCVN3_FONT = re.compile(r"^\.?Vn[A-Z]")
+# VNI dùng bảng mã riêng; nhiều ký tự VNI cũng nằm trong tập dấu hiệu TCVN3,
+# vì vậy không được bật chế độ chuyển mã toàn tài liệu khi PDF có font VNI.
+_VNI_FONT = re.compile(r"^VNI[-_]", re.IGNORECASE)
 # Font TCVN3 chữ hoa có hậu tố H (.VnTimeH, VnArialH, VnBahamasBHBold): mã chữ thường hiện ra chữ hoa.
 _TCVN3_UPPER_FONT = re.compile(r"H(?:[,-]?(?:Bold|Italic))*$")
 # Ký tự chỉ có trong TCVN3, không xuất hiện trong văn bản tiếng Việt Unicode bình thường.
@@ -78,10 +85,15 @@ def page_text(page: pymupdf.Page, tcvn3_all: bool = False) -> str:
     """
     Text của một trang theo thứ tự trong PDF, mỗi dòng một dòng, chèn lại dấu cách bị mất.
 
-    Span gõ bằng font TCVN3 (theo tên font) được đổi sang Unicode; `tcvn3_all=True` thì đổi mọi span.
+    Span gõ bằng font TCVN3 (theo tên font) được đổi sang Unicode khi trang có bằng chứng TCVN3 (xem page_has_tcvn3_evidence);
+    `tcvn3_all=True` thì đổi mọi span.
     """
     lines = []
-    for block in page.get_text("rawdict")["blocks"]:
+    blocks = page.get_text("rawdict")["blocks"]
+    evidence = page_has_tcvn3_evidence(
+        (span["font"].split("+")[-1], "".join(ch["c"] for ch in span["chars"]))
+        for block in blocks for line in block.get("lines", []) for span in line["spans"])
+    for block in blocks:
         for line in block.get("lines", []):
             dx, dy = line["dir"]  # hướng dòng chữ: (1, 0) ngang, (0, -1) xoay dọc từ dưới lên
 
@@ -94,7 +106,7 @@ def page_text(page: pymupdf.Page, tcvn3_all: bool = False) -> str:
             prev = None
             for span in line["spans"]:
                 font = span["font"].split("+")[-1]
-                convert = tcvn3_all or _TCVN3_FONT.match(font)
+                convert = should_convert_tcvn3_span(font, evidence, tcvn3_all)
                 upper = convert and _TCVN3_UPPER_FONT.search(font)
                 for ch in span["chars"]:
                     c = ch["c"]
@@ -115,6 +127,32 @@ def is_tcvn3(text: str) -> bool:
     """True nếu text trông như lớp chữ của font TCVN3 (tỉ lệ ký tự đặc trưng >= TCVN3_MIN_RATIO)."""
     letters = sum(c.isalpha() for c in text)
     return letters > 0 and sum(c in _TCVN3_MARKERS for c in text) / letters >= TCVN3_MIN_RATIO
+
+
+def is_tcvn3_document(text: str, fonts: Sequence[str] = ()) -> bool:
+    """Nhận diện tài liệu TCVN3; tránh false positive khi có font VNI dùng chung ký tự dấu hiệu."""
+    if any(_VNI_FONT.match(font.split("+")[-1]) for font in fonts):
+        return False
+    return is_tcvn3(text)
+
+
+def page_has_tcvn3_evidence(spans: Iterable[tuple[str, str]]) -> bool:
+    """
+    Trang có bằng chứng TCVN3 khi ít nhất một span mang tên font kiểu TCVN3 (`.Vn...`) có text đạt ngưỡng is_tcvn3.
+
+    Một số font Unicode cũng có tên bắt đầu bằng "Vn" (vd VnBitstreamCharter), nên tên font một mình chưa đủ. Quyết định ở mức trang
+    chứ không ở mức span: ngưỡng TCVN3_MIN_RATIO đo trên cả tài liệu, một span ngắn hoặc ít dấu (tiêu đề toàn chữ không dấu,
+    câu dài chỉ có một chữ có dấu) sẽ không đạt dù cùng font với phần thân đạt.
+
+    Args:
+        spans: các cặp (tên font đã bỏ tiền tố subset, text) của mọi span trong trang.
+    """
+    return any(_TCVN3_FONT.match(font) and is_tcvn3(text) for font, text in spans)
+
+
+def should_convert_tcvn3_span(font: str, page_evidence: bool, tcvn3_all: bool = False) -> bool:
+    """Đổi span sang Unicode khi `tcvn3_all`, hoặc khi font mang tên kiểu TCVN3 và trang có bằng chứng TCVN3 (page_has_tcvn3_evidence)."""
+    return tcvn3_all or bool(page_evidence and _TCVN3_FONT.match(font))
 
 
 def tcvn3_to_unicode(text: str) -> str:
@@ -167,13 +205,59 @@ def page_has_ink(page: pymupdf.Page) -> bool:
     return bool(samples) and sum(b < PROBE_DARK for b in samples) / len(samples) >= PROBE_MIN_INK
 
 
+def image_coverage(page) -> float:
+    """Tỷ lệ diện tích trang bị ảnh nhúng phủ (cộng diện tích từng ảnh trong khung trang, chặn ở 1,0; ảnh chồng nhau được tính lặp)."""
+    area = abs(page.rect)
+    if not area:
+        return 0.0
+    covered = sum(abs(rect & page.rect) for img in page.get_images(full=True) for rect in page.get_image_rects(img[0]))
+    return min(1.0, covered / area)
+
+
+def hidden_scan_pages(doc, texts: Sequence[str], layer: Sequence[str | None], rules: Sequence[tuple[int, float]]) -> set[int]:
+    """
+    GT-08: trang có lớp chữ nhưng thật ra là trang scan (nội dung nằm trong ảnh, lớp chữ chỉ có watermark / header / vài nhãn).
+
+    Chữ còn lại của trang = số ký tự không phải khoảng trắng sau khi bỏ các dòng lặp ở >= REPEAT_MIN_PAGES trang và >= REPEAT_MIN_SHARE số trang
+    (đếm trên `texts` của mọi trang). Trang bị chọn khi có một quy tắc (max_chars, min_cov) mà chữ còn lại < max_chars và ảnh phủ >= min_cov trang.
+
+    Args:
+        doc:    Tài liệu pymupdf (để đo độ phủ ảnh).
+        texts:  Lớp chữ của mọi trang.
+        layer:  Lớp chữ của trang được coi là trang chữ, None cho trang khác (chỉ xét trang khác None).
+        rules:  Các cặp (max_chars, min_cov); rỗng = không chọn trang nào.
+
+    Returns:
+        Tập chỉ số trang cần OCR lại.
+    """
+    if not rules:
+        return set()
+    counts: dict[str, int] = {}
+    for text in texts:
+        for line in {x.strip() for x in text.splitlines() if x.strip()}:
+            counts[line] = counts.get(line, 0) + 1
+    repeated = {line for line, n in counts.items() if n >= REPEAT_MIN_PAGES and n >= REPEAT_MIN_SHARE * len(texts)}
+    limit = max(chars for chars, _ in rules)
+    out = set()
+    for i, text in enumerate(layer):
+        if text is None:
+            continue
+        resid = len("".join("".join(x.split()) for x in text.splitlines() if x.strip() not in repeated))
+        if resid >= limit or not doc[i].get_images():
+            continue
+        cov = image_coverage(doc[i])
+        if any(resid < chars and cov >= min_cov for chars, min_cov in rules):
+            out.add(i)
+    return out
+
+
 def extract_pdf(path, get_ocr: Callable[[], object | None], detect_garbled: bool = False,
                 garbled_vocab: frozenset[str] | None = None, garbled_th: Thresholds = DEFAULT_THRESHOLDS,
                 garbled_unaccented: frozenset[str] | None = None, ocr_cache=None,
                 ocr_all_producers: Sequence[tuple[str, str]] = (), rescue_empty: bool = False,
                 ocr_all_groups: Sequence[tuple[str, str]] = (),
                 ocr_all_if: Callable[[Sequence[str | None]], str | None] | None = None,
-                tcvn3_all: bool = False) -> list[dict]:
+                tcvn3_all: bool = False, hidden_scan: Sequence[tuple[int, float]] = ()) -> list[dict]:
     """
     Trích text từng trang của một PDF.
 
@@ -199,6 +283,8 @@ def extract_pdf(path, get_ocr: Callable[[], object | None], detect_garbled: bool
                  mặc định tắt, các nguồn khác chạy y như trước.
         rescue_empty: True thì trang không có chữ và không có ảnh nhúng được vẽ ra thử (page_has_ink): có nội dung thì OCR (REASON_NO_TEXT), trắng thì
                  method "empty" kèm reason REASON_BLANK (J-33 B). Mặc định tắt, giáo trình chạy y như trước.
+        hidden_scan: Các cặp (max_chars, min_cov) của hidden_scan_pages (GT-08): trang chữ khớp một cặp thì OCR vẽ lại cả trang (lý do REASON_HIDDEN_SCAN,
+                 trừ khi trang đã có lý do lỗi font). Rỗng (mặc định) = tắt; VJOL / VISTA chạy y như trước.
 
     Returns:
         Danh sách {"text": ..., "method": ...} theo thứ tự trang (method xem đầu file). Trang lỗi font có thêm "reason",
@@ -215,7 +301,8 @@ def extract_pdf(path, get_ocr: Callable[[], object | None], detect_garbled: bool
         if doc.needs_pass:
             raise ValueError("PDF có mật khẩu")
         texts = [page_text(page) for page in doc]
-        tcvn3 = tcvn3_all or is_tcvn3("".join(texts))
+        fonts = [font[3] for page in doc for font in page.get_fonts()]
+        tcvn3 = tcvn3_all or is_tcvn3_document("".join(texts), fonts)
         if tcvn3:  # font TCVN3 không mang tên .Vn...: đổi mọi span (đọc lại, tránh đổi 2 lần)
             texts = [page_text(page, tcvn3_all=True) for page in doc]
         # PDF có bảng ToUnicode hỏng cho ra surrogate lẻ (vd U+D835), không ghi được checkpoint UTF-8: thay bằng U+FFFD và ghi log đường dẫn để tìm file
@@ -259,6 +346,9 @@ def extract_pdf(path, get_ocr: Callable[[], object | None], detect_garbled: bool
                 reasons.update({i: reasons.get(i, whole_doc) for i, t in enumerate(layer) if t is not None})
             for i in reasons:
                 pages[i] = None
+        for i in hidden_scan_pages(doc, texts, layer, hidden_scan) - reasons.keys():
+            reasons[i] = REASON_HIDDEN_SCAN
+            pages[i] = None
         reasons.update({i: REASON_NO_TEXT for i in no_text})
         todo = sorted([*scan_idx, *reasons])
         if todo:

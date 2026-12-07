@@ -6,7 +6,7 @@ ETL xây **corpus tiếng Việt cho LLM** từ nhiều nguồn, có truy vết 
 |---|---|---|
 | SEA (3 bộ của AI Singapore) | Văn bản web + hội thoại instruct, phần tiếng Việt | **Tải** xong (Phần A); pipeline chung cả kho **đang chạy** theo 128 phần (`sea_instruct_2602` xong tới dedup, `sea_pile_v2` 45/128, `sea_lion_pile_v1` chưa bắt đầu; NS-62) |
 | stbook.vn | Sách NXB Chính trị quốc gia Sự thật (PDF dạng ảnh) | Đã tải; **OCR** toàn bộ bằng chuỗi VLM đã chạy xong (Phần B) |
-| Giáo trình (Google Drive) | Giáo trình đại học 16 ngành (PDF, pptx, ...), tải bằng rclone | **Trích text + OCR GPU xong** (49.223 trang, 2026-11-23); pipeline CPU cả kho xong: giữ 53.720 đoạn, 62,15 triệu token Qwen3 (`docs/project/PROGRESS.md` mục 1c; code và GT-xx ở nhánh `giao_trinh_pipeline-tu`) |
+| Giáo trình (Google Drive) | Giáo trình đại học 16 ngành (PDF, pptx, ...), tải bằng rclone | **Trích text + OCR GPU xong** (53.563 trang: 49.223 ngày 2026-11-23 + 4.340 trang hỏng phông ngày 2026-12-04); pipeline CPU cả kho xong (run `giao_trinh_full_20261207`): giữ 54.650 đoạn, 63,33 triệu token Qwen3; đã đẩy HF (`docs/project/PROGRESS.md` mục 1c, `docs/sources/GIAO_TRINH.md`) |
 | VJOL | Bài báo khoa học (PDF theo năm + metadata tạp chí), chỉ xử lý | **Trích text + làm sạch** (Phần G); lớp chữ + pipeline CPU cả kho xong (905.636 đoạn giữ), OCR GPU chờ |
 | VISTA | Bài báo khoa học (PDF), chỉ xử lý, dùng chung bộ xử lý với VJOL | Code xong, pipeline CPU cả kho xong (194.432 đoạn / ~217M token, Phần H); OCR GPU chờ |
 | `phap_luat` + `vbpl` | Văn bản pháp luật: dataset HF + crawl vbpl.vn | **Xong bản CPU** (2026-11-28): 555.055 đoạn / 632M token; `phap_luat_legacy` 1,71 triệu đoạn / 2,22 tỉ token; đã đẩy HF + MinIO |
@@ -24,7 +24,7 @@ ETL xây **corpus tiếng Việt cho LLM** từ nhiều nguồn, có truy vết 
 | | [`PROGRESS.md`](project/PROGRESS.md) | tiến độ so với bảng Milestone W1–W8 |
 | | [`ROADMAP.md`](project/ROADMAP.md) | lộ trình theo tuần + thứ tự triển khai code |
 | | [`TASKS.md`](project/TASKS.md) | việc cần chốt (K), cần đo (E), cần code (L) cho pipeline CPT + SFT |
-| | [`SERVER_TASK.md`](project/SERVER_TASK.md) | việc phải chạy trên GPU server, lệnh + cách đọc kết quả (S-0 … S-29; S-31 của giáo trình, GT-15, nằm ở nhánh `giao_trinh_pipeline-tu`) |
+| | [`SERVER_TASK.md`](project/SERVER_TASK.md) | việc phải chạy trên GPU server, lệnh + cách đọc kết quả (S-0 … S-32; S-30 … S-32 là của giáo trình) |
 | `design/` | [`PROJECT_ARCHITECTURE.md`](design/PROJECT_ARCHITECTURE.md) | cây thư mục code, cấu trúc `data/`, luồng từng nguồn |
 | | [`PIPELINE.md`](design/PIPELINE.md) | thiết kế pipeline chung, sơ đồ, các đợt thay đổi |
 | | [`FinePDFs.md`](design/FinePDFs.md), [`VJOL.md`](design/VJOL.md), [`VISTA.md`](design/VISTA.md) | pipeline chi tiết từng nguồn PDF (có sơ đồ Mermaid): FinePDFs (thiết kế + code F0–F2, chưa chạy cả kho), VJOL, VISTA (đã chạy cả kho bằng CPU) |

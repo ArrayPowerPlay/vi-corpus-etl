@@ -687,12 +687,12 @@ def diagram_25() -> Diagram:
     return d
 
 
-# 27: ETL giáo trình cho trang Hugging Face (bản v0, chỉ CPU; không segment CPT)
+# 27: ETL giáo trình cho trang Hugging Face (bản sau OCR GPU, run giao_trinh_full_20261207; không segment CPT)
 # --------------------------------------------------------------------------------------------------
 def diagram_26() -> Diagram:
-    """Sơ đồ 27: ETL giáo trình từ PDF / slide tới config `giao_trinh` trên Hugging Face (bản v0 chạy CPU), đánh số 1..11 khớp README_giao_trinh.md; không có cpt_segments."""
-    d = Diagram("ETL giáo trình: từ PDF / slide tới kho ngữ liệu (bản v0, chỉ lớp chữ, CPU)",
-                "vi-corpus-etl · số đo của run giao_trinh_full_20261120 · thứ tự các bước khớp phần giải thích trong README_giao_trinh.md", width=1200)
+    """Sơ đồ 27: ETL giáo trình từ PDF / slide tới config `giao_trinh` trên Hugging Face (bản sau OCR GPU, run giao_trinh_full_20261207), đánh số khớp README_giao_trinh.md."""
+    d = Diagram("ETL giáo trình: từ PDF / slide tới kho ngữ liệu (bản sau OCR GPU)",
+                "vi-corpus-etl · số đo của run giao_trinh_full_20261207 · thứ tự các bước khớp phần giải thích trong README_giao_trinh.md", width=1200)
     d.straight = True
     W, RX, RW = 640, 700, 470
     XC = 350
@@ -706,61 +706,60 @@ def diagram_26() -> Diagram:
           ["raw/giao_trinh/<ngành>/<môn>/<tệp>  (rclone copy; đa số là lối tắt tới tệp người khác chia sẻ)",
            "1.663 tệp đã trích · PDF, pptx, ppt, docx, djvu · 16 thư mục ngành · giữ cả sách tiếng Anh"])
     d.box("s1", 30, d.after("src", 30), W, "step", "1. Kiểm kê + trích lớp chữ mọi trang (CPU)",
-          ["Gom tệp trùng nội dung theo sha256; checkpoint JSON theo sha256, nhiều tiến trình chia việc bằng khoá flock; PDF/pptx/ppt: chuyển rồi đọc từng slide; docx: từng đoạn; djvu: djvulibre.",
-           "method: text · tcvn3 (font cũ → Unicode, quyết theo từng trang) · empty · needs_ocr (ảnh scan, không có lớp chữ)."], tag="PyMuPDF")
+          ["Gom tệp trùng nội dung theo sha256; checkpoint JSON theo sha256, nhiều tiến trình chia việc bằng khoá flock. PDF: PyMuPDF; pptx/ppt: chuyển rồi đọc từng slide; docx: từng đoạn; djvu: djvulibre.",
+           "method: text · tcvn3 (font cũ → Unicode, quyết theo từng trang) · empty · ocr_vlm (trang đã OCR)."], tag="PyMuPDF")
     vlink("src", "s1", XC)
-    d.box("r1", RX, d.boxes["s1"]["y"], RW, "in", "Số đo lượt trích lớp chữ",
-          ["1.663 tệp → 1.569 bản ghi có chữ.", "35.663 trang needs_ocr (scan thuần).", "1 PDF bị cắt cụt (tải ngắt) bị loại."])
-    d.box("s2", 30, d.after("s1", 30), W, "off", "2. Dò trang chữ hỏng do font: chưa bật ở v0",
-          ["Bộ dò dùng chung với VJOL, đã siết ngưỡng cho giáo trình sau khi đối chiếu OCR 750 + 920 trang. Thêm lý do OCR: hidden_scan (ảnh phủ kín, lớp chữ chỉ là watermark), garbled_text_layer, garbled_doc, forced_doc (sách dấu rời kiểu TeX)."], tag="chưa chạy")
+    d.box("r1", RX, d.boxes["s1"]["y"], RW, "in", "Số đo lượt trích",
+          ["1.663 tệp → 1.662 bản ghi có chữ.", "129.099 trang text · 53.563 trang OCR · 0 trang còn chờ OCR.", "1 PDF bị cắt cụt (tải ngắt) bị loại."])
+    d.box("s2", 30, d.after("s1", 30), W, "step", "2. Dò trang chữ hỏng do font (ngưỡng riêng giáo trình)",
+          ["Bộ dò dùng chung với VJOL, siết ngưỡng cho giáo trình sau khi đối chiếu OCR 750 + 920 trang; thêm từ có dấu ngoài từ điển (oov ≥ 3%) và ký tự lạ (oddchar ≥ 5). Lý do OCR: hidden_scan (ảnh phủ kín, lớp chữ chỉ là watermark), garbled_text_layer, garbled_doc, forced_doc (sách dấu rời kiểu TeX)."])
     vlink("s1", "s2", XC)
-    d.box("r2", RX, d.boxes["s2"]["y"], RW, "off", "Cũng chưa bật ở v0",
-          ["Bản cuối chạy lại từ bước 1 sau OCR: 49.223 trang cần OCR (35.663 scan + 7.228 hidden_scan + 5.331 chữ sai + 522 garbled_doc + 479 forced_doc). Chưa sửa ñ → đ, chưa che email / số điện thoại."])
-    d.box("c", 30, d.after("s2", 30), W, "cond", "Trang scan hoặc lớp chữ hỏng?", ["Không: giữ text / tcvn3 / empty, đi thẳng tới checkpoint. Có: cần OCR bằng GPU (bước 3)."])
+    d.box("r2", RX, d.boxes["s2"]["y"], RW, "in", "Trang đi OCR theo lý do",
+          ["53.563 trang = 35.663 scan + 8.507 chữ sai + 7.145 hidden_scan + 1.769 garbled_doc + 479 forced_doc."])
+    d.box("c", 30, d.after("s2", 30), W, "cond", "Trang scan hoặc lớp chữ hỏng?", ["Không: giữ text / tcvn3 / empty, đi thẳng tới checkpoint. Có: OCR bằng GPU (bước 3)."])
     vlink("s2", "c", XC)
-    d.box("s3", 30, d.after("c", 30), 420, "off", "3. OCR chuỗi VLM (GPU): chưa chạy ở v0",
-          ["Qwen3-VL-8B qua vLLM (mỗi GPU một server) → trang bị guard báo thì chạy lại với repetition_penalty 1,10 → vẫn lỗi thì PaddleOCR + VietOCR → vẫn lỗi thì bỏ trang (flagged). Mỗi trang OCR được cache.",
-           "Ở v0 trang needs_ocr thành trang rỗng; tài liệu thiếu trang ghi no_text_layer_pages (536 tài liệu, 6.805 trang)."], tag="4×A100")
+    d.box("s3", 30, d.after("c", 30), 420, "step", "3. OCR chuỗi VLM (GPU)",
+          ["Qwen3-VL-8B qua vLLM (mỗi GPU một server) → trang bị guard báo thì chạy lại với repetition_penalty 1,10 → vẫn lỗi thì PaddleOCR + VietOCR → vẫn lỗi thì bỏ trang (flagged). Mỗi trang OCR được cache."], tag="4×A100")
     vlink("c", "s3", 240, "có")
     d.box("ck", 30, d.after("s3", 30), W, "out", "Checkpoint: interim/giao_trinh_text/<sha256>.json",
           ["pages[{text, method, tier, status}], extract_version. Mọi bước sau chỉ đọc file này."])
     vlink("s3", "ck", 240)
     vlink("c", "ck", 560, "không")
-    d.box("r3", RX, d.boxes["s3"]["y"], RW, "in", "Đo trên lượt OCR thử (chưa đăng)",
-          ["49.223 trang: ok 49.047 · trắng 173 · flagged 3 (0,01%); 96,7% do Qwen3-VL-8B đọc ngay lượt đầu; ~0,9 trang/giây trên 4 GPU."])
+    d.box("r3", RX, d.boxes["s3"]["y"], RW, "in", "Số đo OCR (2026-11-23 + 2026-12-04)",
+          ["53.563 trang: ok 53.387 · trắng 173 · flagged 3 (0,01%).", "Qwen3-VL-8B lượt đầu 51.826 (96,8%) · rp 1,10: 1.130 · Paddle + VietOCR: 607.", "~0,85 trang/giây trên 4 GPU."])
     d.box("s4", 30, d.after("ck", 30), W, "step", "4. Dựng bản ghi + làm sạch ở mức tài liệu (CPU, lúc ingest)",
-          ["Một bản ghi cho mỗi tệp (sha256). Bỏ trang needs_ocr. Sách PDF/djvu: bỏ tiêu đề / số trang lặp, ghép dòng xuyên ranh giới trang thành đoạn. Slide, Word: mỗi dòng một đoạn, giữ mọi dòng. Chưa che email / số điện thoại. Không lưu xuống đĩa: sửa luật không phải trích lại."])
+          ["Một bản ghi cho mỗi tệp (sha256). Bỏ trang flagged. Sách PDF/djvu: bỏ tiêu đề / số trang lặp, ghép dòng xuyên ranh giới trang thành đoạn. Slide, Word: mỗi dòng một đoạn, giữ mọi dòng. Chưa che email / số điện thoại. Không lưu xuống đĩa: sửa luật không phải trích lại."])
     vlink("ck", "s4", XC)
     d.box("s5", 30, d.after("s4", 30), W, "step", "5. Nối metadata từ cấu trúc thư mục",
           ["nganh, mon (từ <ngành>/<môn>), format (phần mở rộng), pages (số trang / slide), source_path. Không có tiêu đề, năm, DOI. rights_status = quarantine (bản quyền chưa rõ)."])
     vlink("s4", "s5", XC)
     d.box("s6", 30, d.after("s5", 30), W, "step", "6. prepare: chuẩn hoá, xoá dòng lặp, cắt đoạn",
-          ["Unicode NFC, bỏ ký tự vô hình, font Symbol → Unicode. Xoá dòng lặp (dòng ngắn lặp từ 3 lần). Cắt theo token Qwen3: mục tiêu 1.024, tối đa 2.048; đoạn cuối < 256 gộp vào đoạn trước. Mỗi đoạn giữ hash của CẢ tài liệu gốc."])
+          ["Unicode NFC, bỏ ký tự vô hình, font Symbol → Unicode, sửa ñ → đ đầu từ tiếng Việt. Xoá dòng lặp (dòng ngắn lặp từ 3 lần). Cắt theo token Qwen3: mục tiêu 1.024, tối đa 2.048; đoạn cuối < 256 gộp vào đoạn trước. Mỗi đoạn giữ hash của CẢ tài liệu gốc."])
     vlink("s5", "s6", XC)
     d.box("r6", RX, d.boxes["s6"]["y"], RW, "in", "Pipeline chung, một lần chạy",
-          ["Không chia phần (--shard chỉ có ở vjol / vista): toàn bộ giáo trình chạy trong khoảng 12 phút, RAM đỉnh 18,5 GB (ở bước prepare)."])
+          ["Không chia phần (--shard chỉ có ở vjol / vista): toàn bộ giáo trình chạy trong khoảng 16 phút, RAM đỉnh 23,3 GB.", "4.596 chỗ ñ → đ được sửa."])
     d.box("s7", 30, d.after("s6", 30), W, "step", "7. language: nhận diện ngôn ngữ",
-          ["fastText lid.176 theo từng đoạn; language = ngôn ngữ chiếm nhiều chữ cái nhất. Giữ vi + en; ngôn ngữ khác (fr, de, zh ...) ~190 đoạn bị loại."], tag="fastText")
+          ["fastText lid.176 theo từng đoạn; language = ngôn ngữ chiếm nhiều chữ cái nhất. Giữ vi + en; ngôn ngữ khác (fr, de, zh ...) ~280 đoạn bị loại."], tag="fastText")
     vlink("s6", "s7", XC)
-    d.box("r7", RX, d.boxes["s7"]["y"], RW, "in", "Đoạn giữ lại, theo token", ["en 24,76 triệu (56%) · vi 19,56 triệu (44%).", "869 đoạn mang nhãn mixed_language."])
+    d.box("r7", RX, d.boxes["s7"]["y"], RW, "in", "Đoạn giữ lại, theo token", ["vi 34,61 triệu (55%) · en 28,72 triệu (45%).", "1.144 đoạn mang nhãn mixed_language."])
     d.box("s8", 30, d.after("s7", 30), W, "step", "8. quality: điểm 0–100, band, reason code",
           ["Lỗi cứng → band D (loại): too_short, low_alpha, garbled_font, private_use_chars ... Lỗi mềm trừ điểm (repetitive, digit_heavy ...). Band A từ 85 · B từ 70 · C từ 55 · D còn lại. Ngưỡng là bản đầu, chưa chỉnh riêng cho sách."])
     vlink("s7", "s8", XC)
     d.box("r8", RX, d.boxes["s8"]["y"], RW, "stop", "Bị loại ở bước này",
-          ["Band D: 3.949 đoạn (không vào config).", "Mã nhiều nhất: repetitive 2.693, odd_word_length 2.412, low_lang_score 2.159, garbled_font 1.553, private_use_chars 963, low_alpha 835."])
+          ["Band D: 2.495 đoạn (không vào config).", "Mã nhiều nhất (mọi đoạn): repetitive 2.750, odd_word_length 1.936, low_lang_score 1.779, low_alpha 1.558, digit_heavy 867, repeated_ngrams 575."])
     d.box("s9", 30, d.after("s8", 30), W, "step", "9. dedup (nội bộ giáo trình)",
           ["Theo tài liệu gốc: exact (sha256 văn bản) → fuzzy MinHash (128 hoán vị, shingle 5 từ, Jaccard ≥ 0,8) → bao hàm (≥ 80% nằm trong tài liệu lớn hơn) → đoạn y hệt. Mỗi họ trùng giữ một bản, ưu tiên điểm chất lượng cao."])
     vlink("s8", "s9", XC)
-    d.box("r9", RX, d.boxes["s9"]["y"], RW, "in", "Phễu (run giao_trinh_full_20261120)",
-          ["43.700 đoạn vào → loại 3.949 (chất lượng) → loại 1.133 (trùng: exact 487, fuzzy 466, bao hàm 180) → giữ 38.618 (88,4%).", "34 nhóm trùng nhiều tài liệu, lớn nhất 32."])
+    d.box("r9", RX, d.boxes["s9"]["y"], RW, "in", "Phễu (run giao_trinh_full_20261207)",
+          ["58.742 đoạn vào → loại 2.495 (chất lượng) → loại 1.597 (trùng: exact 268, fuzzy 998, bao hàm 314, đoạn y hệt 17) → giữ 54.650 (93,0%).", "33 nhóm trùng nhiều tài liệu, lớn nhất 35."])
     d.box("s10", 30, d.after("s9", 30), W, "step", "10. finalize: xuất kết quả (không có dedup vòng 2)",
-          ["clean.parquet (chỉ đoạn giữ) · split_bucket = băm(dedup_family_id) % 100 · audit lineage 100% · report.html. Không sinh cpt_segments. Chưa có dedup vòng 2 toàn cục: chưa khử trùng lặp với VJOL / VISTA."])
+          ["clean.parquet (chỉ đoạn giữ, ngay sau dedup) · split_bucket = băm(dedup_family_id) % 100 · audit lineage 100% · report.html. Chưa có dedup vòng 2 toàn cục: chưa khử trùng lặp với VJOL / VISTA."])
     vlink("s9", "s10", XC)
     y = d.after("s10", 34)
-    d.box("o1", 30, y, 310, "out", "11. giao_trinh", ["38.618 đoạn", "1.403 tài liệu", "44.317.684 token"], min_h=100)
+    d.box("o1", 30, y, 310, "out", "11. giao_trinh", ["54.650 đoạn", "1.569 tài liệu", "63.326.666 token"], min_h=100)
     d.box("hf", 360, y, 310, "out", "Hugging Face (private)", ["vi-corpus-etl/vi-scientific-corpus", "data/giao_trinh/*.parquet"], min_h=100)
     vlink("s10", "o1", 185); vlink("s10", "hf", 515)
-    d.box("note", RX, y, RW, "in", "Chỉ đẩy đoạn sạch ngay sau dedup", ["Không có cpt_segments; MinIO chỉ nhận data thuần."], min_h=100)
+    d.box("note", RX, y, RW, "in", "Chỉ đẩy đoạn sạch ngay sau dedup", ["Không có cpt_segments; ghép lại tài liệu bằng parent_doc_id + chunk_index."], min_h=100)
     return d
 
 
