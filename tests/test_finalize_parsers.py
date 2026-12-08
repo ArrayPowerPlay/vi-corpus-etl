@@ -50,7 +50,7 @@ def test_van_tay_doi_tham_so_thi_chay_lai_tu_stage_do(tmp_path):
     cfg = make_cfg(mix={"sea_pile_v2": 15}, embed_spec=None)
     other = make_cfg(mix={"sea_pile_v2": 15}, embed_spec=None, fuzzy_threshold=0.9)
     a, b = fingerprints(SOURCES, root, cfg), fingerprints(SOURCES, root, other)
-    assert [k for k in a if a[k] != b[k]] == ["dedup", "embed", "reduce"]
+    assert [k for k in a if a[k] != b[k]] == ["dedup", "content", "embed", "reduce"]
     run = root / "run"
     run_pipeline(SOURCES, root, run, cfg)
     prep, ded = ((run / f).stat().st_mtime_ns for f in ("02_prepare.parquet", "05_dedup.parquet"))

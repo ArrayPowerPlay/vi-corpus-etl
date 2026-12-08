@@ -125,7 +125,8 @@ def run_dataset(
 
     token = load_token()
     api = HfApi(token=token)
-    revision = resolve_revision(api, spec.repo_id, max_retries)
+    # bộ có ghim revision (vd finewiki_vi, WK-01) thì dùng đúng mã đó, không lấy commit mới nhất
+    revision = spec.revision or resolve_revision(api, spec.repo_id, max_retries)
     files = list_remote_files(api, spec, revision, max_retries)
     if limit_files is not None:
         files = files[:limit_files]

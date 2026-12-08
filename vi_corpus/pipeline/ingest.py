@@ -101,6 +101,30 @@ def iter_text_source(spec: SourceSpec, data_root: Path, cfg: RunConfig) -> Itera
             yield row_to_record(spec, rel, i, row, with_meta=True)
 
 
+def iter_row_group_source(spec: SourceSpec, data_root: Path, cfg: RunConfig) -> Iterator[dict]:
+    """
+    Đọc hết nguồn parquet có ít file nhưng mỗi file rất nhiều row group (fineweb2_vi): row group thứ k (đếm liên tục qua mọi file) thuộc phần k % N.
+
+    doc_id dùng số thứ tự dòng trong file nên không phụ thuộc số phần. `url`, `date`, `dump` giữ trong `meta` để truy nguồn.
+    """
+    i_shard, n_shard = cfg.shard or (0, 1)
+    k = 0
+    for path in source_files(spec, data_root):
+        rel = str(path.relative_to(data_root)) if path.is_relative_to(data_root) else str(path)
+        pf = pq.ParquetFile(path)
+        cols = [c for c in (spec.text_col, "url", "date", "dump") if c in pf.schema_arrow.names]
+        offset = 0
+        for group in range(pf.metadata.num_row_groups):
+            rows = pf.metadata.row_group(group).num_rows
+            if k % n_shard == i_shard:
+                for i, row in enumerate(pf.read_row_group(group, columns=cols).to_pylist()):
+                    rec = row_to_record(spec, rel, offset + i, row)
+                    rec["meta"] = json.dumps({c: row[c] for c in cols if c != spec.text_col}, ensure_ascii=False)
+                    yield rec
+            offset += rows
+            k += 1
+
+
 def sample_text_source(spec: SourceSpec, data_root: Path, n: int, cfg: RunConfig) -> list[dict]:
     """
     Lấy n bản ghi ngẫu nhiên (theo cfg.seed) từ một nguồn text, trải đều trên nhiều file.
@@ -111,6 +135,11 @@ def sample_text_source(spec: SourceSpec, data_root: Path, n: int, cfg: RunConfig
     if spec.fmt == "anle":  # AL-06: chữ từ PDF (checkpoint) + nhãn ViLA
         from vi_corpus.anle.records import sample_records as anle_sample
         return anle_sample(spec, data_root, n, cfg.seed, ids=read_ids_file(cfg.ids_file, spec.key))
+    if spec.fmt == "finewiki":  # WK-02: FineWiki, một dòng mỗi page_id (WK-03), làm sạch + dò bài cụt; chia phần theo row group
+        from vi_corpus.finewiki.records import sample_records as wiki_sample
+        return wiki_sample(spec, data_root, n, cfg)
+    if spec.fmt == "parquet_rg" and n >= TAKE_ALL:
+        return list(iter_row_group_source(spec, data_root, cfg))
     files = source_files(spec, data_root)
     if not files:
         logger.warning("Nguồn %s: không thấy file dữ liệu ở %s", spec.key, spec.path)
@@ -128,7 +157,7 @@ def sample_text_source(spec: SourceSpec, data_root: Path, n: int, cfg: RunConfig
         if len(records) >= n:
             break
         k = min(cfg.rows_per_file, n - len(records))
-        picked = (_sample_parquet(path, spec.text_col, k, rng) if spec.fmt == "parquet"
+        picked = (_sample_parquet(path, spec.text_col, k, rng) if spec.fmt in ("parquet", "parquet_rg")
                   else _sample_jsonl_gz(path, k, rng))
         rel = str(path.relative_to(data_root)) if path.is_relative_to(data_root) else str(path)
         records.extend(row_to_record(spec, rel, i, row, with_meta=True) for i, row in picked)
@@ -185,6 +214,9 @@ def input_files(spec: SourceSpec, data_root: Path, chunked: bool, shard: tuple[i
         from vi_corpus.vjol.extract import SYLLABLES_REL
         extra = [data_root / "raw" / "anle" / METADATA_REL, data_root / SYLLABLES_REL]  # tập âm tiết quyết định trang nào bị bỏ vì lệch dấu
         return sorted((data_root / TEXT_DIR).glob("*.json")) + [p for p in extra if p.is_file()]
+    if spec.fmt == "finewiki":  # WK-02: mọi phần đều quét page_id của MỌI file (chọn dòng thắng toàn cục) nên vân tay gồm cả hai file
+        from vi_corpus.finewiki.records import parquet_files as wiki_files
+        return wiki_files(spec, data_root)
     if not chunked:
         files = source_files(spec, data_root)
         return shard_files(files, shard) if spec.fmt in ("parquet", "jsonl.gz") else files

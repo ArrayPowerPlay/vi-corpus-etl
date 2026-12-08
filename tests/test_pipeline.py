@@ -217,3 +217,24 @@ def test_finalize_khong_sinh_knowledge_khi_tat(tmp_path):
     assert (run / "clean.parquet").exists() and (run / "audit.json").exists()
     assert not (run / "knowledge_units.parquet").exists() and not (run / "cpt_segments.parquet").exists()
     assert manifest["finalize"]["clean_rows"] > 0 and manifest["finalize"]["cpt_segments"] == 0
+
+
+def test_drop_intermediate_chi_giu_file_moi_nhat(tmp_path):
+    """--drop-intermediate: chạy từng bước chỉ giữ file mới nhất; finalize chạy lại được chỉ từ 05_dedup mà không tính lại stage cũ."""
+    d = tmp_path / "raw/sea_vi/sea_pile_v2/vi"
+    d.mkdir(parents=True)
+    pq.write_table(pa.table({"text": [vi_text(25, i) for i in range(20)]}), d / "a.parquet")
+    run = tmp_path / "run"
+    cfg = make_cfg(mix={"sea_pile_v2": 15}, embed_spec=None, drop_intermediate=True)
+    run_pipeline(SOURCES, tmp_path, run, cfg, until="quality")
+    assert sorted(p.name for p in run.glob("0*.parquet")) == ["04_quality.parquet"]
+    run_pipeline(SOURCES, tmp_path, run, cfg, until="prepare")  # đã qua stage này: không tính lại
+    assert sorted(p.name for p in run.glob("0*.parquet")) == ["04_quality.parquet"]
+    first = run_pipeline(SOURCES, tmp_path, run, cfg, until="dedup")
+    assert sorted(p.name for p in run.glob("0*.parquet")) == ["05_dedup.parquet"]
+    stamp = (run / "05_dedup.parquet").stat().st_mtime_ns
+    manifest = run_pipeline(SOURCES, tmp_path, run, cfg, with_report=False)
+    assert (run / "05_dedup.parquet").stat().st_mtime_ns == stamp
+    assert not (run / "01_ingest.parquet").exists() and (run / "clean.parquet").exists()
+    kept = sum(r["status"] == "kept" for r in io.read_rows(run / "05_dedup.parquet"))
+    assert manifest["finalize"]["clean_rows"] == kept and manifest["ingest"] == first["ingest"]

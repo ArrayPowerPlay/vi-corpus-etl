@@ -199,7 +199,7 @@ def score_metrics(m: dict, lang: str | None, profile: SourceProfile, lang_score:
         reasons.append("repeated_ngrams")
     if m["dup_line"] > 0.5:
         reasons.append("duplicate_lines")
-    if m.get("garbled", 0.0) >= GARBLED_HARD_RATIO:
+    if profile.garbled_check and m.get("garbled", 0.0) >= GARBLED_HARD_RATIO:  # garbled_check: hồ sơ nguồn không qua PDF tắt được (finewiki_vi)
         reasons.append("garbled_font")
     if m.get("pua_chars", 0) >= PUA_HARD_CHARS:
         reasons.append("private_use_chars")

@@ -243,6 +243,19 @@ def doc_key(row: dict) -> str:
     return row.get("parent_doc_id") or row["doc_id"]
 
 
+def fuzzy_exempt(doc: dict, cfg: RunConfig) -> bool:
+    """
+    Văn bản có được miễn dedup mờ không (`SourceProfile.fuzzy_min_words`, NS-80): tổng số từ các đoạn còn giữ dưới ngưỡng của nguồn.
+
+    Dùng cho bài sơ khai theo khuôn (finewiki_vi) mà MinHash coi là gần trùng dù chỉ khác tên / số.
+    """
+    limit = cfg.profile(doc["source_key"]).fuzzy_min_words
+    if limit <= 0:
+        return False
+    words = sum(r.get("word_count") or len((r.get("text") or "").split()) for r in doc["rows"])
+    return words < limit
+
+
 def group_docs(alive: list[dict], cfg: RunConfig) -> dict[str, list[dict]]:
     """
     Gom các đoạn còn sống thành văn bản, theo nhóm dedup.
@@ -267,6 +280,8 @@ def group_docs(alive: list[dict], cfg: RunConfig) -> dict[str, list[dict]]:
     out: dict[str, list[dict]] = {}
     for d in docs.values():
         d["score"] = sum(r["quality_score"] for r in d["rows"]) / len(d["rows"])
+        if d["sig"] is not None and fuzzy_exempt(d, cfg):
+            d["sig"] = None  # chỉ dedup y hệt + bao hàm; vào kho dấu vân tay không có chữ ký nên vòng 2 cũng bỏ qua mờ
         out.setdefault(d["group"], []).append(d)
     for members in out.values():
         members.sort(key=lambda d: (d["priority"], -d["score"], d["doc_id"]))
@@ -303,7 +318,37 @@ def dedup_docs(docs: list[dict], threshold: float,
             i, j = with_sig[a], with_sig[b]
             uf.union(i, j)
             kinds.setdefault(j, "fuzzy")
-    return [uf.find(i) for i in range(len(docs))], kinds
+    rep = [uf.find(i) for i in range(len(docs))]
+    return unchain_sigless(rep, kinds, [d["sha"] for d in docs], [d["sig"] is not None for d in docs]), kinds
+
+
+def unchain_sigless(rep: list[int], kinds: dict[int, str], shas: list, has_sig: list[bool]) -> list[int]:
+    """
+    Văn bản không có chữ ký MinHash (miễn dedup mờ, `fuzzy_min_words`, NS-80) chỉ được là bản trùng Y HỆT.
+
+    Không có bước này, nó vẫn bị kéo vào họ qua bắc cầu: bài wiki A == bản web chép A ~ (mờ) bản web chép B == bài wiki B, nên bài B bị loại dù
+    khác bài A. Văn bản không chữ ký mà là bản đầu tiên (thứ hạng cao nhất) của sha256 của nó được trả về làm đại diện của chính nó; các bản
+    y hệt nó (cùng sha256, xếp sau) trỏ về nó. Sửa `kinds` tại chỗ.
+
+    Returns:
+        Mảng đại diện đã sửa.
+    """
+    first: dict = {}
+    for i, sha in enumerate(shas):
+        first.setdefault(sha, i)
+    freed = {i for i in range(len(rep)) if not has_sig[i] and first[shas[i]] == i and rep[i] != i}
+    if not freed:
+        return rep
+    out = list(rep)
+    for i in range(len(out)):
+        f = first[shas[i]]
+        if i in freed:
+            out[i] = i
+            kinds.pop(i, None)
+        elif f in freed:
+            out[i] = f
+            kinds[i] = "exact"
+    return out
 
 
 def paragraph_hashes(rows: list[dict], min_words: int) -> set[bytes]:

@@ -11,7 +11,7 @@ from pathlib import Path
 
 RUNS_REL = "processed/pipeline_runs"
 SOURCE = "vista"
-STAGES = ("ingest", "prepare", "language", "quality", "dedup", "finalize")
+STAGES = ("ingest", "prepare", "language", "quality", "dedup", "content", "finalize")
 
 
 def _read(path: Path) -> dict:

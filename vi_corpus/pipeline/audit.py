@@ -30,9 +30,11 @@ def audit_rows(rows: list[dict], tokenizer: str = "words", contamination: dict |
         compare:       {tokenizer khác: tổng token của phần giữ lại}.
 
     Returns:
-        dict JSON được: lineage, funnel, tokenizer, tokens, tokens_kept_other_tokenizers, pii, contamination.
+        dict JSON được: lineage, funnel, tokenizer, tokens, tokens_kept_other_tokenizers, pii, contamination, content (số đoạn
+        `rejected:content` theo nguồn và reason code, stage content 5b).
     """
     funnel: dict[str, Counter] = {}
+    content: dict[str, Counter] = {}
     tokens: dict[str, dict] = {}
     pii = Counter()
     for r in rows:
@@ -42,6 +44,12 @@ def audit_rows(rows: list[dict], tokenizer: str = "words", contamination: dict |
         t = tokens.setdefault(r["source_key"], {"words_in": 0, "tokens_in": 0, "words_kept": 0, "tokens_kept": 0})
         t["words_in"] += r["word_count"] or 0
         t["tokens_in"] += r["token_count"] or 0
+        if r["status"] == "rejected:content":
+            c = content.setdefault(r["source_key"], Counter())
+            c["chunks"] += 1
+            c["words"] += r["word_count"] or 0
+            c["tokens"] += r["token_count"] or 0
+            c.update(code for code in (r.get("reason_codes") or []) if code.startswith("content_"))
         if r["status"] == "kept":
             t["words_kept"] += r["word_count"] or 0
             t["tokens_kept"] += r["token_count"] or 0
@@ -61,4 +69,5 @@ def audit_rows(rows: list[dict], tokenizer: str = "words", contamination: dict |
         "tokens_kept_other_tokenizers": compare or {},
         "pii": dict(pii),
         "contamination": contamination or {"note": "chưa chạy"},
+        "content": {k: dict(v) for k, v in content.items()},
     }

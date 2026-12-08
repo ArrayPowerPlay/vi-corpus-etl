@@ -100,7 +100,7 @@ def row_to_record(spec: SourceSpec, rel: str, row_index: int, row: dict, with_me
 def source_files(spec: SourceSpec, data_root: Path) -> list[Path]:
     """Danh sách file dữ liệu (parquet / jsonl.gz) của một nguồn text, đã sắp xếp, bỏ thư mục .cache của HF."""
     base = Path(spec.path) if Path(spec.path).is_absolute() else data_root / spec.path
-    suffix = ".parquet" if spec.fmt in ("parquet", "phap_luat", "phap_luat_legacy", "finepdfs") else ".jsonl.gz"
+    suffix = ".parquet" if spec.fmt in ("parquet", "parquet_rg", "phap_luat", "phap_luat_legacy", "finepdfs") else ".jsonl.gz"
     return sorted(p for p in base.rglob(f"*{suffix}") if ".cache" not in p.parts)
 
 

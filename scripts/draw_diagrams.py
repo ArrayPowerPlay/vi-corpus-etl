@@ -179,8 +179,8 @@ class Diagram:
 # 00: luồng chính
 # --------------------------------------------------------------------------------------------------
 def diagram_00() -> Diagram:
-    """Sơ đồ tổng: 5 nguồn có code -> raw / interim -> 8 stage của run_pipeline.py (+ stage content, kế hoạch) -> kết quả, dedup vòng 2, cpt_pack."""
-    d = Diagram("vi-corpus-etl: luồng xử lý dữ liệu", "cập nhật 2026-12-02: thêm stage content (kế hoạch, NS-53 / NS-55) giữa dedup và finalize")
+    """Sơ đồ tổng: 5 nguồn có code -> raw / interim -> 9 stage của run_pipeline.py (có stage content 5b) -> kết quả, dedup vòng 2, cpt_pack."""
+    d = Diagram("vi-corpus-etl: luồng xử lý dữ liệu", "cập nhật 2026-12-08: stage content (5b, NS-55, tầng 1 đã có code) giữa dedup và finalize")
     names = [("SEA (Hugging Face)", "Instruct-2602, PILE v2, PILE v1; chỉ phần tiếng Việt"),
              ("stbook.vn", "sách PDF toàn ảnh (mỗi trang 1 JPEG)"),
              ("giao_trinh", "giáo trình đại học 16 ngành, Google Drive: PDF, pptx, doc, djvu"),
@@ -200,7 +200,7 @@ def diagram_00() -> Diagram:
           ["Source registry (vi_corpus/common/registry.py): owner, license, domain, đường dẫn, định dạng; rights_status mặc định unknown "
            "→ quarantine, hiện chỉ gắn nhãn (R-01)"])
     d.box("future", 690, 342, 280, "plan", "Nguồn đã chọn, chưa có code ingest",
-          ["anle (đã tải), tulieuvankien (đã crawl), wiki_vi, fineweb2_vi, finepdfs_*, luanvan_vnu"])
+          ["anle (đã tải), tulieuvankien (đã crawl), finewiki_vi, fineweb2_vi, finepdfs_*, luanvan_vnu"])
     for i in range(5):
         d.link(f"p{i}", "raw", sa="b", sb="t", fb=0.1 + 0.2 * i)
     d.box("run", 30, 462, 940, "in", "scripts/run_pipeline.py",
@@ -213,7 +213,7 @@ def diagram_00() -> Diagram:
         ("language", "3. language", "step", "fastText lid.176 theo từng đoạn văn → language, lang_score, lang_mix; bỏ công thức / code trước khi nhận diện.", "03_language.parquet", "Ray"),
         ("quality", "4. quality", "step", "Số đo, điểm 0-100, band A/B/C/D, reason code. Lỗi cứng gồm chữ hỏng do font (VJOL / VISTA); perplexity Qwen3-0.6B tuỳ chọn.", "04_quality.parquet", "Ray"),
         ("dedup", "5. dedup (vòng 1)", "step", "Cổng quyền (chỉ gắn nhãn), exact + MinHash cả văn bản + L1 bao hàm + exact theo đoạn, gán dedup_family_id; ghi kho dấu vân tay.", "05_dedup.parquet", ""),
-        ("content", "5b. content (kế hoạch, K-34 / K-35)", "plan", "Lọc nội dung người lớn / cờ bạc / thù ghét / công kích: đổi status kept → rejected:content (kèm reason code) trước embed và finalize. Chưa có code. Nguồn đã chạy full chỉ cần chạy stage này + finalize, không chạy lại dedup.", "cập nhật status trong 05_dedup.parquet", ""),
+        ("content", "5b. content (K-34 / K-35)", "step", "Tầng 1: mật độ cụm từ cờ bạc / người lớn (configs/content/keywords.json), theo đoạn và theo văn bản; kept → rejected:content + reason code content_gambling / content_adult. Bỏ qua nguồn tuyển chọn (exempt_sources). Tầng 2 (thù ghét) / 3 (LLM judge): chỉ có chỗ móc. Nguồn đã chạy full chỉ cần stage này + finalize.", "05b_content.parquet (file nhỏ, áp lên 05_dedup khi đọc)", ""),
         ("embed", "6. embed (tuỳ chọn)", "gpu", "multilingual-e5-base (hoặc tfidf trên CPU). Bản chạy cả kho tắt (--embedder none).", "06_embeddings.parquet", "Ray, GPU"),
         ("reduce", "7. reduce (tuỳ chọn)", "step", "HDBSCAN trên embedding gốc; PCA + UMAP 2D chỉ để vẽ bản đồ.", "07_reduced.parquet", ""),
         ("final", "8. finalize", "step", "Áp verdict dedup vòng 2 (nếu có), clean, knowledge unit, segment CPT, quét nhiễm benchmark, audit, bản đồ, report.", "clean.parquet, ...", ""),
@@ -231,7 +231,7 @@ def diagram_00() -> Diagram:
     d.link("dedup", "global", sa="r", sb="l")
     d.link("global", "final", "--global-verdict", sa="b", sb="r", fb=0.25)
     d.box("outs", 680, r["final"]["y"] + 40, 290, "out", "Kết quả của một lần chạy",
-          ["clean.parquet (status = kept, sau khi áp verdict dedup vòng 2), audit.json, manifest.json, report.html. Không sinh knowledge_units / cpt_segments (--no-knowledge, quy tắc 2026-12-04): chỉ chạy tới xong dedup, sau này tới xong stage content."])
+          ["clean.parquet (status = kept, sau khi áp verdict dedup vòng 2), audit.json, manifest.json, report.html. Không sinh knowledge_units / cpt_segments (--no-knowledge, quy tắc 2026-12-04): chỉ chạy tới xong dedup, và stage content."])
     d.link("final", "outs", sa="r", sb="l", fa=0.75)
     d.box("par", 680, r["language"]["y"], 290, "in", "Song song", ["NeMo Curator + Ray cho language, quality, embed, OCR (sơ đồ 09); VJOL / VISTA cả kho: 128 phần song song (sơ đồ 23)."])
     d.box("todo", 680, r["outs"]["y"] + r["outs"]["h"] + 24, 290, "plan", "Chưa có (docs/project/TASKS.md)",
@@ -254,7 +254,7 @@ def diagram_01() -> Diagram:
     d.box("chk", 30, 380, 600, "cond", "Vân tay trong manifest khớp?", ["so từng stage đã có file kết quả"])
     d.box("stale", 670, 380, 300, "stop", "Lệch", ["xoá kết quả stage đó và mọi stage sau rồi chạy lại; --keep-stale chỉ cảnh báo và dùng kết quả cũ; run cũ chưa có vân tay: cảnh báo một lần."])
     d.link("cli", "dir"); d.link("dir", "fp"); d.link("fp", "chk"); d.link("chk", "stale", "lệch", sa="r", sb="l")
-    d.box("loop", 30, 470, 600, "cond", "Với từng stage ingest → prepare → language → quality → dedup (→ content, kế hoạch)",
+    d.box("loop", 30, 470, 600, "cond", "Với từng stage ingest → prepare → language → quality → dedup (→ content)",
           ["đã có file kết quả (và vân tay khớp)?"])
     d.link("chk", "loop", "khớp")
     d.box("skip", 30, 560, 290, "step", "Đã có", ["đọc lại Parquet, bỏ qua. Chạy lại đúng lệnh cũ = làm tiếp từ stage còn thiếu."])
@@ -274,7 +274,7 @@ def diagram_01() -> Diagram:
     d.box("fin", 30, 985, 600, "step", "finalize: luôn chạy lại (rẻ, không có vân tay)", ["xoá kết quả finalize cũ rồi ghi lại; áp --global-verdict nếu có."])
     d.link("emb", "fin")
     d.box("res", 30, 1070, 600, "out", "Kết quả trong run_dir",
-          ["01_ingest … 05_dedup (.parquet); 06_embeddings, 07_reduced nếu bật embed", "clean.parquet, audit.json, manifest.json, report.html"])
+          ["01_ingest … 05_dedup, 05b_content (.parquet); 06_embeddings, 07_reduced nếu bật embed", "clean.parquet, audit.json, manifest.json, report.html"])
     d.link("fin", "res")
     return d
 
@@ -525,7 +525,7 @@ def diagram_23() -> Diagram:
     d.link("sh", "stop", sa="r", sb="l", dashed=True)
     d.box("prog", 700, 320, 270, "in", "make pipeline-progress", ["xem tiến độ + giờ dự kiến xong (chỉ đọc file, chạy ở terminal khác)."])
     d.box("vista", 700, 430, 270, "in", "VISTA: run_vista.sh", ["check → survey → sample-extract → sample-pipeline → (duyệt mẫu) → full-extract → full-pipeline (SHARDS = 8) → dedup → summary."])
-    d.box("ct", 700, 760, 270, "plan", "Stage content (kế hoạch, K-35)", ["Chạy trong từng phần sau dedup vòng 1, trước finalize. Nguồn đã xong chỉ chạy stage này + finalize với verdict cũ; apply_verdict chỉ đụng bản ghi kept nên không làm sống lại rejected:content."])
+    d.box("ct", 700, 760, 270, "step", "Stage content (5b, K-35)", ["STEP=content (--until content) giữa dedup và finalize, hoặc để finalize tự chạy: ghi 05b_content.parquet, kept → rejected:content. Nguồn đã xong chỉ chạy stage này + finalize; apply_verdict chỉ đụng bản ghi kept nên không làm sống lại rejected:content."], mono="STEP=content")
     d.box("final", 700, 590, 270, "plan", "Bản cuối (sau OCR GPU, PP-01)", ["chạy lại từ ingest với --perplexity-model và --hyphen-lm-model Qwen/Qwen3-0.6B bật; PIPE_ARGS phải giống nhau giữa các lần chạy. make pipeline-cpu mới chạy thử với dữ liệu giả, chưa chạy thật."])
     return d
 

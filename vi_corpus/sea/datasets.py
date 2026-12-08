@@ -19,6 +19,7 @@ class DatasetSpec:
         vi_dir:      Thư mục trong repo chứa phần tiếng Việt (chỉ tải thư mục này).
         description: Mô tả ngắn để in ra log.
         raw_root:    Thư mục gốc (dưới data_root) chứa thư mục `<key>`; mặc định `raw/sea_vi` cho 3 bộ SEA.
+        revision:    Mã commit cố định cần tải; None = lấy commit mới nhất lúc chạy.
     """
 
     key: str
@@ -26,6 +27,7 @@ class DatasetSpec:
     vi_dir: str
     description: str
     raw_root: str = "raw/sea_vi"
+    revision: str | None = None
 
 
 # Thứ tự trong dict cũng là thứ tự download_all.py chạy:
@@ -66,6 +68,23 @@ OTHER_DATASETS: dict[str, DatasetSpec] = {
             vi_dir="data",
             description="phap_luat: văn bản pháp luật (metadata + content + relationships, ~0,8 GB; legacy/ là khoá phap_luat_legacy)",
             raw_root="raw",
+        ),
+        DatasetSpec(
+            key="fineweb2_vi",
+            repo_id="HuggingFaceFW/fineweb-2",
+            vi_dir="data/vie_Latn/train",
+            description="fineweb2_vi: FineWeb-2 tiếng Việt (30 file parquet, ~130 GB)",
+            raw_root="raw",
+            # ghim theo revision của file thử 000_00000 (NS-72) để cả 30 file cùng một phiên bản
+            revision="af9c13333eb981300149d5ca60a8e9d659b276b9",
+        ),
+        DatasetSpec(
+            key="finewiki_vi",
+            repo_id="HuggingFaceFW/finewiki",
+            vi_dir="data/viwiki",
+            description="finewiki_vi: FineWiki tiếng Việt (data/viwiki, 2 file parquet, ~2,2 GB; NS-75, WK-01)",
+            raw_root="raw",
+            revision="8bd13e72e6a002407649b3e898535f42ceb1aeb9",
         ),
         DatasetSpec(
             key="phap_luat_legacy",

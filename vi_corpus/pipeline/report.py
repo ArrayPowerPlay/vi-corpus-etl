@@ -15,17 +15,18 @@ import random
 from pathlib import Path
 
 STATUS_SERIES = [("kept", "Giữ lại", "s1"), ("rejected:quality", "Loại: chất lượng", "s2"),
-                 ("rejected:duplicate", "Loại: trùng lặp", "s3"), ("rejected:rights", "Loại: quyền", "s4")]
+                 ("rejected:duplicate", "Loại: trùng lặp", "s3"), ("rejected:rights", "Loại: quyền", "s4"),
+                 ("rejected:content", "Loại: nội dung", "s5")]
 BAND_SERIES = [("A", "A (tốt)", "b1"), ("B", "B", "b2"), ("C", "C", "b3"), ("D", "D (loại)", "b4")]
 LANG_SERIES = [("vi", "Tiếng Việt", "s1"), ("en", "Tiếng Anh", "s2"), ("other", "Khác / không rõ", "s3")]
 
 CSS = """
 :root{color-scheme:light;--bg:#fcfcfb;--panel:#fff;--ink:#0b0b0b;--ink2:#52514e;--grid:#e6e5e1;
---s1:#2a78d6;--s2:#eb6834;--s3:#1baf7a;--s4:#eda100;--b1:#1c5cab;--b2:#3987e5;--b3:#86b6ef;--b4:#eb6834;--gap:#fcfcfb}
+--s1:#2a78d6;--s2:#eb6834;--s3:#1baf7a;--s4:#eda100;--s5:#8a5cc2;--b1:#1c5cab;--b2:#3987e5;--b3:#86b6ef;--b4:#eb6834;--gap:#fcfcfb}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#1a1a19;--panel:#222221;--ink:#fff;
---ink2:#c3c2b7;--grid:#383835;--s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#c98500;--b1:#6da7ec;--b2:#3987e5;--b3:#1c5cab;--b4:#d95926;--gap:#222221}}
+--ink2:#c3c2b7;--grid:#383835;--s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#c98500;--s5:#a57fd6;--b1:#6da7ec;--b2:#3987e5;--b3:#1c5cab;--b4:#d95926;--gap:#222221}}
 :root[data-theme="dark"]{color-scheme:dark;--bg:#1a1a19;--panel:#222221;--ink:#fff;--ink2:#c3c2b7;--grid:#383835;
---s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#c98500;--b1:#6da7ec;--b2:#3987e5;--b3:#1c5cab;--b4:#d95926;--gap:#222221}
+--s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#c98500;--s5:#a57fd6;--b1:#6da7ec;--b2:#3987e5;--b3:#1c5cab;--b4:#d95926;--gap:#222221}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
 main{max-width:1120px;margin:0 auto;padding:24px 16px 64px}h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:36px 0 4px}
 p.sub{color:var(--ink2);margin:0 0 12px;font-size:14px}.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:16px}
@@ -33,7 +34,7 @@ p.sub{color:var(--ink2);margin:0 0 12px;font-size:14px}.kpis{display:grid;grid-t
 .kpi span{color:var(--ink2);font-size:13px}.card{background:var(--panel);border:1px solid var(--grid);border-radius:8px;padding:14px;overflow-x:auto}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}svg{display:block;width:100%;height:auto}
 svg text{fill:var(--ink2);font-size:11px}svg .val{fill:var(--ink)}svg .axis{stroke:var(--grid)}
-.s1{fill:var(--s1);background:var(--s1)}.s2{fill:var(--s2);background:var(--s2)}.s3{fill:var(--s3);background:var(--s3)}.s4{fill:var(--s4);background:var(--s4)}
+.s1{fill:var(--s1);background:var(--s1)}.s2{fill:var(--s2);background:var(--s2)}.s3{fill:var(--s3);background:var(--s3)}.s4{fill:var(--s4);background:var(--s4)}.s5{fill:var(--s5);background:var(--s5)}
 .b1{fill:var(--b1);background:var(--b1)}.b2{fill:var(--b2);background:var(--b2)}.b3{fill:var(--b3);background:var(--b3)}.b4{fill:var(--b4);background:var(--b4)}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0 0 8px;font-size:13px;color:var(--ink2)}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
@@ -165,10 +166,13 @@ def _samples(rows: list[dict], per_group: int = 4, seed: int = 7) -> str:
         kept = [r for r in mine if r["status"] == "kept"]
         bad = sorted((r for r in mine if r["status"] == "rejected:quality"), key=lambda r: r["quality_score"])
         dups = [r for r in mine if r["status"] == "rejected:duplicate"]
+        bad_content = [r for r in mine if r["status"] == "rejected:content"]
         parts.append(f"<h3>{html.escape(src)}</h3>")
         for title, group in (("Giữ lại (ngẫu nhiên)", rng.sample(kept, min(per_group, len(kept)))),
                              ("Bị loại vì chất lượng (điểm thấp nhất)", bad[:per_group]),
-                             ("Bị loại vì trùng lặp", dups[:per_group])):
+                             ("Bị loại vì trùng lặp", dups[:per_group]),
+                             ("Bị loại vì nội dung (cờ bạc / người lớn, ngẫu nhiên)",
+                              rng.sample(bad_content, min(per_group, len(bad_content))))):
             if group:
                 parts.append(f"<p class='sub'>{title}</p>" + "".join(_excerpt(r) for r in group))
     return "".join(parts)
@@ -176,14 +180,14 @@ def _samples(rows: list[dict], per_group: int = 4, seed: int = 7) -> str:
 
 def _table(audit: dict) -> str:
     """Bảng funnel + token theo nguồn (cùng số liệu với biểu đồ, để đọc chính xác)."""
-    head = ("<tr><th>Nguồn</th><th>Vào</th><th>Giữ lại</th><th>Loại: chất lượng</th><th>Loại: trùng</th><th>Từ vào</th>"
+    head = ("<tr><th>Nguồn</th><th>Vào</th><th>Giữ lại</th><th>Loại: chất lượng</th><th>Loại: trùng</th><th>Loại: nội dung</th><th>Từ vào</th>"
             "<th>Từ giữ lại</th><th>Token giữ lại</th><th>Token / từ</th></tr>")
     body = ""
     for src, f in audit["funnel"].items():
         t = audit["tokens"][src]
         ratio = t.get("tokens_per_word_kept")
         body += (f"<tr><td>{html.escape(src)}</td><td>{f['input']}</td><td>{f.get('kept', 0)}</td><td>{f.get('rejected:quality', 0)}</td>"
-                 f"<td>{f.get('rejected:duplicate', 0)}</td><td>{t['words_in']:,}</td><td>{t['words_kept']:,}</td><td>{t['tokens_kept']:,}</td>"
+                 f"<td>{f.get('rejected:duplicate', 0)}</td><td>{f.get('rejected:content', 0)}</td><td>{t['words_in']:,}</td><td>{t['words_kept']:,}</td><td>{t['tokens_kept']:,}</td>"
                  f"<td>{ratio if ratio is not None else '-'}</td></tr>")
     return f"<table>{head}{body}</table>"
 

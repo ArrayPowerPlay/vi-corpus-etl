@@ -7,6 +7,8 @@ Runner của pipeline: nối các stage, mỗi stage ghi Parquet riêng vào <ru
       03_language.parquet    + language, lang_score, lang_mix (fastText theo đoạn, D-02)
       04_quality.parquet     + điểm, band, reason code, số đo thô
       05_dedup.parquet       + rights_gate, status, họ trùng (TẤT CẢ bản ghi, kể cả bị loại)
+      05b_content.parquet    stage content (NS-55): file NHỎ (doc_id, nhóm bị đánh dấu, điểm) của đoạn có khớp từ khoá người lớn / cờ bạc;
+                             runner áp nó lên bản ghi của 05_dedup (kept -> rejected:content) mỗi lần đọc, không ghi lại cả bản ghi
       06_embeddings.parquet  (doc_id, embedding) để vẽ bản đồ (mọi bản ghi, hoặc chỉ bản giữ lại nếu embed_scope=kept)
       07_reduced.parquet     (doc_id, pca, umap, cluster_id)
       clean.parquet, knowledge_units.parquet, cpt_segments.parquet, audit.json, manifest.json, report.html  (finalize)
@@ -32,6 +34,7 @@ import hashlib
 import json
 import logging
 import time
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -42,6 +45,7 @@ from vi_corpus.pipeline import (
     audit,
     chunk,
     contamination,
+    content,
     dedup,
     embed,
     io,
@@ -59,9 +63,10 @@ from vi_corpus.pipeline.tokens import get_counter
 
 logger = logging.getLogger("vi_corpus")
 
-STAGES = ("ingest", "prepare", "language", "quality", "dedup", "embed", "reduce", "finalize")
+# content (5b, NS-55) nằm sau dedup nên thêm / sửa nó không làm chạy lại ingest -> dedup; tên file 06_embeddings, 07_reduced giữ nguyên.
+STAGES = ("ingest", "prepare", "language", "quality", "dedup", "content", "embed", "reduce", "finalize")
 _FILES = {"ingest": "01_ingest.parquet", "prepare": "02_prepare.parquet", "language": "03_language.parquet",
-          "quality": "04_quality.parquet", "dedup": "05_dedup.parquet", "embed": "06_embeddings.parquet",
+          "quality": "04_quality.parquet", "dedup": "05_dedup.parquet", "content": "05b_content.parquet", "embed": "06_embeddings.parquet",
           "reduce": "07_reduced.parquet"}
 _FINAL_FILES = ("clean.parquet", "knowledge_units.parquet", "cpt_segments.parquet", "audit.json", "report.html")
 _STALE_FINAL_FILES = ("cpt_blocks.parquet",)  # đầu ra của bản cũ (trước T-07), finalize xoá để không bị dùng nhầm
@@ -89,16 +94,16 @@ INVENTORY_THREADS = 64  # số luồng stat file đầu vào khi lập vân tay 
 
 PROFILE_FIELDS = {"ingest": ("chunked",), "prepare": ("chunked", "split_long", "in_doc_line_clean", "cross_line_clean", "keep_table_cells"),
                   "quality": ("min_words", "max_words", "min_alpha", "web_checks", "allowed_langs", "min_lang_score",
-                              "odd_words", "perplexity", "rep_soft", "rep_hard", "rep_raw_hard", "digit_soft", "symbol_soft", "junk_min_share"),
-                  "dedup": ("dedup_group", "dedup_ident")}
+                              "odd_words", "perplexity", "rep_soft", "rep_hard", "rep_raw_hard", "digit_soft", "symbol_soft", "junk_min_share", "garbled_check"),
+                  "dedup": ("dedup_group", "dedup_ident", "fuzzy_min_words")}
 
 
 # Trường hồ sơ thêm sau (V-32): chỉ vào vân tay khi khác mặc định, để vân tay các lần chạy cũ của nguồn khác không đổi.
-OPTIONAL_PROFILE_FIELDS = {"rep_soft": 0.3, "rep_hard": 0.5, "rep_raw_hard": 0.8, "digit_soft": 0.3, "symbol_soft": 0.35, "dedup_ident": False, "junk_min_share": 0.0}
+OPTIONAL_PROFILE_FIELDS = {"rep_soft": 0.3, "rep_hard": 0.5, "rep_raw_hard": 0.8, "digit_soft": 0.3, "symbol_soft": 0.35, "dedup_ident": False, "junk_min_share": 0.0, "garbled_check": True, "fuzzy_min_words": 0}
 
 
 # Chỉ còn dùng để dựng lại vân tay theo cách băm cũ (_OldScheme): các nguồn này khi đó chỉ được băm khi có trong --mix.
-ON_DEMAND_PROFILES = frozenset({"anle", "finepdfs_edu_vi", "finepdfs_vi"})
+ON_DEMAND_PROFILES = frozenset({"anle", "finepdfs_edu_vi", "finepdfs_vi", "fineweb2_vi", "finewiki_vi"})
 
 
 @dataclass(frozen=True)
@@ -180,6 +185,12 @@ def _anle_clean_version() -> str:
     return CLEAN_VERSION
 
 
+def _finewiki_version() -> str:
+    """Phiên bản adapter finewiki_vi (adapter + luật làm sạch + bộ dò bài cụt, vi_corpus.finewiki.records.adapter_version), nhập muộn để nguồn khác không phải nạp module."""
+    from vi_corpus.finewiki.records import adapter_version
+    return adapter_version()
+
+
 def stage_params(name: str, cfg: RunConfig, old: _OldScheme | None = None) -> dict:
     """
     Tham số (và phiên bản code) quyết định kết quả của một stage; đổi bất kỳ giá trị nào thì stage đó và các stage sau
@@ -191,6 +202,7 @@ def stage_params(name: str, cfg: RunConfig, old: _OldScheme | None = None) -> di
                            **({"shard": list(cfg.shard)} if cfg.shard else {}),
                            **({"finepdfs": _finepdfs_version()} if any(k.startswith("finepdfs") for k in cfg.mix) else {}),  # đổi chẻ trang / meta của adapter thì ingest chạy lại
                            **({"anle_clean": _anle_clean_version()} if "anle" in cfg.mix else {}),  # AL-04..06: đổi clean.py / pii.py thì ingest chạy lại
+                           **({"finewiki": _finewiki_version()} if "finewiki_vi" in cfg.mix else {}),  # WK-02: đổi vi_corpus/finewiki/clean.py / truncation.py thì ingest chạy lại
                            **({"ids_file": hashlib.sha256(Path(cfg.ids_file).read_bytes()).hexdigest()} if cfg.ids_file else {})},  # chỉ khi đặt, để vân tay các lần chạy cũ không đổi (VS-06)
         "prepare": lambda: {"normalizer": normalize.NORMALIZER_VERSION, "lines": lines.LINES_VERSION,
                             "chunk": chunk.CHUNK_VERSION, "minhash": dedup.MINHASH_VERSION, "tokenizer": cfg.tokenizer,
@@ -212,6 +224,7 @@ def stage_params(name: str, cfg: RunConfig, old: _OldScheme | None = None) -> di
                           "contained": [cfg.contained_frac, cfg.contained_min_paras, cfg.para_min_words],
                           # chỉ khi có nguồn dedup theo ident, để vân tay lần chạy của nguồn khác không đổi (V-33)
                           **({"ident": [*cfg.ident_thresholds, cfg.ident_contained_frac]} if any(cfg.profile(k).dedup_ident for k in cfg.mix) else {})},
+        "content": lambda: content.identity(cfg),
         "embed": lambda: {"spec": cfg.embed_spec, "prompt": cfg.embed_prompt, "max_seq": cfg.embed_max_seq,
                           "scope": cfg.embed_scope},
         "reduce": lambda: {"space": cfg.cluster_space, "min_cluster_size": cfg.hdbscan_min_cluster_size,
@@ -433,12 +446,20 @@ def run_pipeline(specs: dict[str, SourceSpec], data_root: Path, run_dir: Path, c
 
     if not (run_dir / _FILES["dedup"]).exists():  # kết quả dedup đã bị xoá (đổi tham số, --force-from): kho cũ hết hiệu lực
         drop_dedup_index()
+    chain = (("ingest", do_ingest), ("prepare", do_prepare), ("language", do_language), ("quality", do_quality), ("dedup", do_dedup))
+    # Mỗi file stage chứa đủ bản ghi của stage trước, nên bắt đầu từ file MỚI NHẤT còn lại: stage trước nó không đọc cũng không tính lại (file có thể đã xoá để
+    # tiết kiệm đĩa). Vân tay nối chuỗi nên đổi đầu vào / tham số của stage trước vẫn làm file mới nhất bị xoá ở check_fingerprints.
+    start = max((i for i, (name, _) in enumerate(chain) if (run_dir / _FILES[name]).exists()), default=0)
+    if start > last:
+        return io.read_manifest(run_dir)
     rows: list[dict] = []
-    for name, fn in (("ingest", do_ingest), ("prepare", do_prepare), ("language", do_language),
-                     ("quality", do_quality), ("dedup", do_dedup)):
-        if STAGES.index(name) > last:
+    for i, (name, fn) in enumerate(chain[start:], start):
+        if i > last:
             return io.read_manifest(run_dir)
         rows = stage(name, fn) if name == "ingest" else stage(name, lambda fn=fn, rows=rows: fn(rows))
+        if cfg.drop_intermediate:  # file stage này đã ghi xong (nguyên tử): các bản của stage trước thừa
+            for prev, _ in chain[:i]:
+                (run_dir / _FILES[prev]).unlink(missing_ok=True)
     manifest = io.read_manifest(run_dir)
     dedup_fp = manifest.get("fingerprints", {}).get("dedup")
     index_info = manifest.get("dedup_index")
@@ -446,6 +467,9 @@ def run_pipeline(specs: dict[str, SourceSpec], data_root: Path, run_dir: Path, c
                             or not dedup.has_index(data_root, run_dir.name)):
         # kho thiếu hoặc dựng từ 05_dedup cũ (vd dedup từng chạy với --no-dedup-index, run cũ chưa có mục này)
         logger.info("[dedup] kho dấu vân tay chưa khớp 05_dedup.parquet, ghi lại: %s", write_dedup_index(rows, dedup_fp))
+
+    if last >= STAGES.index("content"):
+        content_stage(run_dir, rows, cfg, lambda: save_fingerprint("content"))
 
     emb_path, red_path = run_dir / _FILES["embed"], run_dir / _FILES["reduce"]
     if cfg.embed_spec and last >= STAGES.index("embed"):
@@ -480,6 +504,30 @@ def run_pipeline(specs: dict[str, SourceSpec], data_root: Path, run_dir: Path, c
     return finalize(rows, run_dir, cfg, counter, with_report, red_path)
 
 
+def content_stage(run_dir: Path, rows: list[dict], cfg: RunConfig, save_fingerprint) -> dict:
+    """
+    Stage content (5b, NS-55): chưa có 05b_content.parquet thì chấm bản ghi `kept` (vi_corpus.pipeline.content) và ghi file phụ đó + vân tay +
+    thống kê; rồi luôn áp file phụ lên `rows` (sửa tại chỗ, kept -> rejected:content). 05_dedup.parquet không bị ghi lại, nên dedup giữ nguyên.
+
+    Returns:
+        Thống kê lần áp (số đoạn bị loại theo reason code / nguồn).
+    """
+    path = run_dir / _FILES["content"]
+    lex = content.lexicon_for(cfg)
+    if path.exists():
+        logger.info("[content] đã có %s, bỏ qua", path.name)
+        return content.apply_side(rows, content.read_side(path), lex)
+    t0 = time.time()
+    side, stats = content.run_content(rows, cfg)
+    save_fingerprint()  # ghi trước file kết quả: chết giữa chừng thì file chưa có, stage chạy lại
+    n = content.write_side(path, side)
+    applied = content.apply_side(rows, side, lex)
+    io.update_manifest(run_dir, "content", {"rows": n, "seconds": round(time.time() - t0, 1), "peak_rss_mb": peak_rss_mb(),
+                                            "statuses": dict(Counter(r["status"] for r in rows)), **stats, **applied})
+    logger.info("[content] %d đoạn có khớp từ khoá, loại %d (%s) (%.1fs)", n, applied["rejected"], applied["by_reason"], time.time() - t0)
+    return applied
+
+
 def finalize(rows: list[dict], run_dir: Path, cfg: RunConfig, counter, with_report: bool, red_path: Path) -> dict:
     """
     Stage finalize: (tuỳ chọn) áp verdict dedup vòng 2, ghi clean (và knowledge unit / segment CPT nếu cfg.build_knowledge), audit, report.
@@ -493,7 +541,10 @@ def finalize(rows: list[dict], run_dir: Path, cfg: RunConfig, counter, with_repo
     stats: dict = {}
     if cfg.global_verdict:
         from vi_corpus.pipeline.dedup_global import apply_verdict
-        stats["global_verdict"] = {"path": cfg.global_verdict, **apply_verdict(rows, Path(cfg.global_verdict))}
+        verdict = Path(cfg.global_verdict)
+        if verdict.is_dir():  # verdict chia theo lần chạy (scripts/dedup_global_scale.py): mỗi phần chỉ đọc phần của mình
+            verdict = verdict / f"{run_dir.name}.parquet"
+        stats["global_verdict"] = {"path": str(verdict), **apply_verdict(rows, verdict)}
     kept = [r for r in rows if r["status"] == "kept"]
     n_clean = io.write_rows(run_dir / "clean.parquet", kept)
     if cfg.build_knowledge:

@@ -1,0 +1,71 @@
+{
+  "version": "1",
+  "_doc": "Danh sách cụm từ của stage content tầng 1 (vi_corpus/pipeline/content.py). strong = trọng số 1, medium = 0,5. Không đưa từ đơn mơ hồ (lô, đề, kèo, cược, chơi, dâm, sex trong ngữ cảnh y học...) vào danh sách. Sửa file này thì stage content chạy lại (mã băm nội dung nằm trong vân tay); nhớ nâng version.",
+  "word_floor": 150,
+  "exempt_sources": ["sea_instruct_2602", "anle", "phap_luat", "phap_luat_legacy", "vjol", "vista", "giao_trinh", "tulieuvankien", "stbook", "finepdfs_edu_vi", "finepdfs_vi", "finewiki_vi"],
+  "categories": {
+    "gambling": {
+      "reason": "content_gambling",
+      "density": 6.0,
+      "min_score": 3.0,
+      "min_distinct": 2,
+      "min_strong": 1,
+      "strong_density": 3.0,
+      "context_min": 2,
+      "context_density": 2.0,
+      "context_factor": 2.0,
+      "context": [
+        "công an", "bắt quả tang", "triệt phá", "khởi tố", "tạm giữ", "tạm giam", "vụ án", "điều tra", "xử phạt", "tang vật",
+        "bị can", "bị cáo", "tòa án", "toà án", "phạt tù", "trinh sát", "phá án", "bộ luật hình sự", "truy tố", "xét xử"
+      ],
+      "strong": [
+        "nhà cái", "nha cai", "nhà cái uy tín", "kèo nhà cái", "keo nha cai", "soi kèo", "soi keo", "tỷ lệ kèo", "tỉ lệ kèo", "nhận định kèo", "kèo châu á",
+        "kèo châu âu", "kèo tài xỉu", "kèo rung", "kèo phạt góc", "cược thủ", "anh em cược thủ", "cá cược", "ca cuoc", "cá cược bóng đá", "cá cược trực tuyến",
+        "game bài", "game bai", "game bài đổi thưởng", "đánh bài online", "nổ hũ", "no hu", "tài xỉu", "tai xiu", "xóc đĩa", "xoc dia",
+        "baccarat", "roulette", "blackjack", "slot game", "lô đề", "lo de online", "soi cầu", "soi cau", "dàn đề", "dàn lô",
+        "bạch thủ lô", "song thủ lô", "lô gan", "dự đoán xổ số", "dự đoán xsmb", "dự đoán xsmn", "lô xiên", "đánh lô", "đánh đề", "casino trực tuyến",
+        "casino online", "sòng bài trực tuyến", "đá gà trực tuyến", "đá gà thomo", "thomo", "tiền cược", "vòng cược", "hoàn trả cược", "w88", "fb88",
+        "188bet", "m88", "kubet", "ku casino", "jun88", "789bet", "new88", "hi88", "shbet", "8xbet",
+        "bong88", "vn88", "sv388", "fun88", "dafabet", "12bet", "letou", "bk8", "v9bet", "thabet",
+        "debet", "ae888", "f8bet", "mu88", "okvip", "j88", "s666", "go88", "sunwin", "rikvip",
+        "hitclub", "789club", "win79", "manclub", "twin68", "bet365", "1xbet", "fi88", "nhatvip", "b52club",
+        "zbet", "vwin", "w88vn", "bk8vn", "cmd368", "sbobet", "oxbet", "11bet", "nbet", "qh88",
+        "hb88", "kk88", "33win", "uk88", "ole777", "red88", "sin88", "five88", "may88", "kuwin",
+        "loto188", "lucky88", "mibet"
+      ],
+      "medium": [
+        "cá độ", "cá độ bóng đá", "đặt cược", "casino", "sòng bạc", "sòng bài", "đánh bạc", "đánh bài", "poker", "bắn cá",
+        "đổi thưởng", "xổ số", "xsmb", "xsmn", "xsmt", "xskt", "lô tô", "loto", "vietlott", "đá gà",
+        "gà chọi", "cờ bạc", "jackpot", "tiền thưởng", "bạch thủ", "song thủ", "cầu kèo", "kèo thơm", "ăn kèo",
+        "cổng game", "link vao", "link vào", "rồng hổ"
+      ]
+    },
+    "adult": {
+      "reason": "content_adult",
+      "density": 4.5,
+      "min_score": 2.0,
+      "min_distinct": 2,
+      "min_strong": 1,
+      "strong_density": 3.0,
+      "context_min": 2,
+      "context_density": 2.0,
+      "context_factor": 2.0,
+      "context": [
+        "bác sĩ", "điều trị", "bệnh", "triệu chứng", "sức khỏe", "sức khoẻ", "phòng khám", "nam khoa", "phụ khoa", "bệnh viện",
+        "viêm", "nhiễm trùng", "thai kỳ", "mang thai", "công an", "khởi tố", "bị cáo", "xâm hại", "điều tra", "xét xử"
+      ],
+      "strong": [
+        "phim sex", "phim heo", "phim người lớn", "phim cấp 3", "phim jav", "clip sex", "ảnh sex", "truyện sex", "truyện người lớn", "truyện 18+",
+        "phim xxx", "porn", "porno", "pornhub", "xvideos", "xnxx", "hentai", "địt", "đụ", "lồn",
+        "cặc", "buồi", "nứng", "chịch", "bú cu", "bú lồn", "bú liếm", "liếm lồn", "bú cặc", "lỗ lồn",
+        "nước lồn", "con cặc", "sục cặc", "massage kích dục", "lộ clip nóng", "dâm thủy", "dâm thuỷ", "dâm đãng"
+      ],
+      "medium": [
+        "sex", "xxx", "thủ dâm", "dâm dục", "khiêu dâm", "cực khoái", "dương vật", "âm đạo", "âm vật", "vú",
+        "núm vú", "đầu ti", "khỏa thân", "khoả thân", "sexy", "18+", "tinh dịch", "cương cứng", "quan hệ tình dục", "clip nóng",
+        "cảnh nóng", "gái gọi", "kích dục", "ngực khủng", "show hàng", "vếu", "jav", "ảnh khỏa thân", "ảnh khoả thân", "ảnh nude",
+        "phim khiêu dâm", "phim 18+", "xuất tinh sớm"
+      ]
+    }
+  }
+}

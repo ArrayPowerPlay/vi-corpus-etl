@@ -73,12 +73,11 @@ def main() -> int:
         done[s], last_t[s] = [], []
         for i in range(n):
             d = run_dir(s, i)
-            k, t = 0, mtime(d)
-            for st, fn in STAGES:
-                m = mtime(d / fn)
-                if m is None:
-                    break
-                k, t = k + 1, m
+            # file stage trước có thể đã xoá (--drop-intermediate): số stage đã xong tính theo file mới nhất còn lại
+            times = [mtime(d / fn) for _, fn in STAGES]
+            k = max((j + 1 for j, m in enumerate(times) if m is not None), default=0)
+            t = times[k - 1] if k else mtime(d)
+            for st, _ in STAGES[:k]:
                 v = read_seconds(d, st)
                 if v is not None:
                     secs[s][st].append(v)
@@ -152,6 +151,8 @@ def main() -> int:
     verdict = args.data_root / "processed" / "dedup_global" / "verdict.parquet"
     fin = sum(1 for s in sources for i in range(n) if (run_dir(s, i) / "clean.parquet").exists())
     print(f"Dedup toàn cục: {'đã có verdict.parquet' if verdict.exists() else 'chưa chạy xong'}")
+    cont = sum(1 for s in sources for i in range(n) if (run_dir(s, i) / "05b_content.parquet").exists())
+    print(f"Content: {cont}/{n * len(sources)} phần có 05b_content.parquet")
     print(f"Finalize: {fin}/{n * len(sources)} phần có clean.parquet")
     failed = args.data_root / "logs" / "pipe_failed_shards.txt"
     if failed.exists() and failed.stat().st_size:

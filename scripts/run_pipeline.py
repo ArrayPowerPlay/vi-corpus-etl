@@ -1,5 +1,5 @@
 """
-Chạy pipeline end-to-end (ingest -> prepare -> language -> quality -> dedup -> embed -> reduce -> finalize) trên một mẫu
+Chạy pipeline end-to-end (ingest -> prepare -> language -> quality -> dedup -> content -> embed -> reduce -> finalize) trên một mẫu
 N bản ghi từ data/raw, để kiểm tra chất lượng pipeline và xem bản đồ embedding. Chi tiết các stage: vi_corpus/pipeline/runner.py.
 
 Chạy toàn bộ (10.000 mẫu), tuần tự trong một tiến trình:
@@ -39,7 +39,7 @@ from vi_corpus.pipeline.runner import STAGES, run_pipeline  # noqa: E402
 EXECUTORS = ("xenna", "ray_actor_pool", "ray_data")
 
 
-SHARDABLE = {"vjol", "vista", "phap_luat", "phap_luat_legacy", "sea_pile_v2", "sea_lion_pile_v1", "sea_instruct_2602", "finepdfs_edu_vi", "finepdfs_vi"}  # nguồn chia được thành phần: vjol / vista theo sha256 PDF, phap_luat* theo băm id (V-28), SEA theo chỉ số file (H-01)
+SHARDABLE = {"vjol", "vista", "phap_luat", "phap_luat_legacy", "sea_pile_v2", "sea_lion_pile_v1", "sea_instruct_2602", "finepdfs_edu_vi", "finepdfs_vi", "fineweb2_vi", "finewiki_vi"}  # nguồn chia được thành phần: vjol / vista theo sha256 PDF, phap_luat* theo băm id (V-28), SEA theo chỉ số file (H-01)
 
 
 def parse_mix(text: str | None) -> dict[str, int]:
@@ -75,9 +75,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--total", type=int, default=10_000, help="Tổng số mẫu (nguồn sách tính theo số đoạn).")
     p.add_argument("--mix", default=None, help=f"Trọng số nguồn, vd sea_pile_v2=30,stbook=25 (mặc định {DEFAULT_MIX}).")
     p.add_argument("--take-all", action="store_true",
-                   help="Lấy HẾT (không lấy mẫu): mọi nguồn trong --mix phải là nguồn sách (stbook, giao_trinh, vjol, vista) phap_luat / phap_luat_legacy SEA (sea_pile_v2, sea_lion_pile_v1, sea_instruct_2602) hoặc finepdfs_edu_vi / finepdfs_vi; bỏ qua --total.")
+                   help="Lấy HẾT (không lấy mẫu): mọi nguồn trong --mix phải là nguồn sách (stbook, giao_trinh, vjol, vista) phap_luat / phap_luat_legacy SEA (sea_pile_v2, sea_lion_pile_v1, sea_instruct_2602), finepdfs_edu_vi / finepdfs_vi, fineweb2_vi hoặc finewiki_vi; bỏ qua --total.")
     p.add_argument("--shard", default=None, metavar="I/N",
-                   help="Chỉ đọc phần I trong N phần (băm sha256 PDF của vjol / vista; băm id của phap_luat / phap_luat_legacy; file thứ k thuộc phần k %% N với SEA; row group thứ k thuộc phần k %% N với finepdfs_edu_vi / finepdfs_vi) để chạy cả kho thành N lần nhỏ vừa RAM, vd 0/8; dedup_global.py gộp các phần.")
+                   help="Chỉ đọc phần I trong N phần (băm sha256 PDF của vjol / vista; băm id của phap_luat / phap_luat_legacy; file thứ k thuộc phần k %% N với SEA; row group thứ k thuộc phần k %% N với finepdfs_edu_vi / finepdfs_vi / fineweb2_vi / finewiki_vi) để chạy cả kho thành N lần nhỏ vừa RAM, vd 0/8; dedup_global.py gộp các phần.")
     p.add_argument("--ids-file", type=Path, default=None, metavar="FILE",
                    help="Lấy ĐÚNG các văn bản phap_luat / phap_luat_legacy trong file (mỗi dòng `<nguồn>:<id>`) thay cho lấy mẫu ngẫu nhiên (V-33); các nguồn khác không đổi.")
     p.add_argument("--seed", type=int, default=42)
@@ -103,11 +103,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--syllables", type=Path, default=None,
                    help="Tập âm tiết cho chỉ số chữ đảo ngược / từ lạ ở stage quality (mặc định <data-root>/processed/ocr_bakeoff/syllables.json nếu có).")
     p.add_argument("--rights-gate", choices=["tag", "enforce"], default="tag")
+    p.add_argument("--drop-intermediate", action="store_true",
+                   help="Xoá file của stage trước ngay khi stage sau ghi xong (chỉ giữ file mới nhất, tới 05_dedup): tiết kiệm đĩa cho lần chạy toàn bộ.")
     p.add_argument("--no-dedup-index", action="store_true", help="Không ghi kho dấu vân tay dedup vòng 1 (state/dedup_index/).")
     p.add_argument("--global-verdict", type=Path, default=None,
                    help="verdict.parquet của dedup vòng 2 (scripts/dedup_global.py), áp vào trước khi sinh knowledge unit.")
     p.add_argument("--no-knowledge", action="store_true",
                    help="finalize chỉ ghi clean.parquet + audit + report, KHÔNG sinh knowledge_units / cpt_segments (chỉ chạy tới xong dedup).")
+    p.add_argument("--content-keywords", type=Path, default=None,
+                   help="File danh sách cụm từ + ngưỡng của stage content (mặc định configs/content/keywords.json; nội dung file vào vân tay).")
     p.add_argument("--ocr-books", type=int, default=0, help="OCR trước N cuốn stbook chưa OCR (cần --group ocr và GPU).")
     p.add_argument("--device", default="cuda", choices=["cuda", "cpu"], help="Thiết bị OCR.")
     g = p.add_argument_group("embedding / bản đồ")
@@ -165,8 +169,9 @@ def build_config(args: argparse.Namespace, mix: dict, shard: tuple | None) -> Ru
     cfg = RunConfig(mix=mix, syllables=str(syllables) if syllables else None, unaccented=str(unaccented) if unaccented else None,
                     hyphen_lm_model=args.hyphen_lm_model, hyphen_lm_device=args.hyphen_lm_device, perplexity_model=args.perplexity_model, perplexity_device=args.perplexity_device, seed=args.seed, tokenizer=args.tokenizer,
                     compare_tokenizers=tuple(t.strip() for t in args.compare_tokenizers.split(",") if t.strip()),
-                    lang_model=args.lang_model, rights_gate=args.rights_gate, dedup_index=not args.no_dedup_index,
+                    lang_model=args.lang_model, rights_gate=args.rights_gate, dedup_index=not args.no_dedup_index, drop_intermediate=args.drop_intermediate,
                     global_verdict=str(args.global_verdict) if args.global_verdict else None, build_knowledge=not args.no_knowledge,
+                    content_keywords=str(args.content_keywords) if args.content_keywords else None,
                     embed_spec=None if args.embedder == "none" else args.embedder, embed_prompt=args.embed_prompt,
                     embed_batch_size=args.embed_batch_size, embed_scope=args.embed_scope, embed_device=args.embed_device,
                     prefer_gpu=not args.no_gpu_reduce, cluster_space=args.cluster_space,
@@ -211,7 +216,8 @@ def main() -> int:
         print(f"\nĐã dừng sau stage '{args.until}'. Chạy lại cùng lệnh (bỏ --until) để làm tiếp. Thư mục: {run_dir}")
         return 0
     print(f"\nXong. Mở: {run_dir / 'report.html'}")
-    return 0 if manifest["finalize"]["clean_rows"] else 1
+    empty_input = manifest.get("ingest", {}).get("rows") == 0  # phần không có file / nhóm dòng nào (nhiều phần hơn số file): không phải lỗi
+    return 0 if manifest["finalize"]["clean_rows"] or empty_input else 1
 
 
 if __name__ == "__main__":

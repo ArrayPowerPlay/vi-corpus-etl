@@ -47,10 +47,15 @@ class SourceProfile:
                           chứ không phải rác font, trong khi nguồn này không đi qua OCR / PDF nên không có lỗi font để dò.
         junk_min_share:   math_font_junk chỉ áp khi chữ Ấn Độ / Ả Rập / Thái chiếm ít nhất tỷ lệ này trên ký tự không trắng (mặc định 0 = chỉ cần đủ số ký tự).
                           FinePDFs đặt 0,15 (đọc tay: Việt + Ả Rập 1-10% là nội dung thật): sách Việt có trích dẫn Ả Rập (Qur'an) / Thái là nội dung thật, chỉ đoạn toàn rác font mới bị loại (FP-A, NS-60).
+        garbled_check:    Bật mã cứng garbled_font (từ có >= 2 dấu thanh, lỗi font PDF, J-10). Tắt với nguồn không đi qua PDF / OCR mà có nhiều tên riêng nước ngoài
+                          nhiều dấu (finewiki_vi: "Převýšov", "Csákvár" bị coi là chữ hỏng, WK-08). Mặc định bật; chỉ vào vân tay khi tắt.
         dedup_group:      Nhóm dedup: "cpt" dedup toàn cục giữa mọi nguồn, "sft" (hỏi - đáp) chỉ dedup trong nhóm của mình (Q4).
         dedup_ident:      Dedup mờ theo định danh (V-33, văn bản pháp luật): mỗi văn bản mang ident = số hiệu + năm + ngày ban hành (`vi_corpus.pipeline.dedup.doc_ident`)
                           và ngưỡng gộp mờ phụ thuộc quan hệ ident của hai văn bản (`RunConfig.ident_thresholds`), vì văn bản pháp luật khác nhau cùng khuôn
                           ("Lệnh công bố Luật X", "quyết định chức năng Trường THPT X") có Jaccard 0,8-0,98 mà không phải bản trùng.
+        fuzzy_min_words:  Văn bản (tổng số từ các đoạn còn giữ) dưới số từ này KHÔNG dự dedup mờ (không có chữ ký MinHash, ở cả vòng 1 lẫn vòng 2 toàn cục),
+                          chỉ bị loại khi trùng y hệt (sha256) hoặc bị bao hàm theo đoạn văn. 0 = tắt (mặc định). finewiki_vi: bài sơ khai theo khuôn
+                          ("X là một loài ốc biển trong họ Conidae.") chỉ khác tên / số nên Jaccard >= 0,8 mà là các bài khác nhau (WK-08, NS-80).
     """
 
     chunked: bool = False
@@ -76,6 +81,8 @@ class SourceProfile:
     dedup_group: str = "cpt"
     dedup_ident: bool = False
     junk_min_share: float = 0.0
+    garbled_check: bool = True
+    fuzzy_min_words: int = 0
 
 
 PROFILES: dict[str, SourceProfile] = {
@@ -120,6 +127,21 @@ PROFILES["finepdfs_edu_vi"] = SourceProfile(chunked=True, take_all=True, min_wor
                                             keep_table_cells=True, junk_min_share=0.15)
 PROFILES["finepdfs_vi"] = PROFILES["finepdfs_edu_vi"]
 
+# FineWeb-2: văn bản web, cùng hồ sơ với SEA-PILE (ngưỡng chưa kiểm riêng trên FineWeb-2).
+PROFILES["fineweb2_vi"] = SourceProfile(web_checks=True, cross_line_clean=False, take_all=True)
+
+# finewiki_vi (WK-02, FineWiki): bài bách khoa đã làm sạch ở adapter (vi_corpus/finewiki/clean.py), không cắt theo trang (bài dài hơn chunk_max_tokens vẫn được cắt, split_long).
+# min_words=5: GIỮ bài sơ khai ngắn ("X là một loài bọ cánh cứng trong họ Y.", ~58% số bài dưới 50 token) cho tới khi chủ dự án chốt WK-Q3; ngưỡng mặc định 50 sẽ loại
+# phần lớn số bài. Không web_checks (danh sách / bảng là nội dung bách khoa, không phải menu web), không xoá dòng lặp liên văn bản. keep_table_cells: bảng markdown
+# (bảng thống kê, khí hậu, danh sách) giữ ô lặp (WK-07). Ngưỡng là điểm khởi đầu, đo trên chạy thử 10.000 bài (WK-08).
+# font_checks / garbled_check tắt (WK-08, chạy thử 10.000 bài): không có lỗi font PDF / OCR để dò, còn chữ Ả Rập / Thái / Hán trong bài về văn hoá đó
+# (math_font_junk), tên riêng không dấu (lost_diacritics) và tên làng Séc / Hungary ("Převýšov", garbled_font) là nội dung thật.
+# fuzzy_min_words=150 (NS-80): đo trên 1/8 kho (159.500 bài), MinHash 0,8 gộp 560 bài thành 167 họ (loại 393 bài); 554/560 bài dưới 100 từ, 25/25 họ đọc tay
+# đều là bài KHÁC nhau cùng khuôn (xã Pháp cùng độ cao, dương xỉ cùng người mô tả + năm, đô thị Tây Ban Nha). Bài dưới 150 từ chỉ dedup y hệt / bao hàm;
+# bài dài vẫn dedup mờ để bản Wikipedia chép lại trong web crawl bị gộp về bản wiki (ưu tiên 0).
+PROFILES["finewiki_vi"] = SourceProfile(take_all=True, min_words=5, cross_line_clean=False, keep_table_cells=True, font_checks=False, garbled_check=False,
+                                    fuzzy_min_words=150)
+
 # Cơ cấu mặc định khi không chỉ định --mix (tỷ lệ, sẽ được quy về --total).
 DEFAULT_MIX: dict[str, int] = {"sea_pile_v2": 30, "sea_lion_pile_v1": 30, "sea_instruct_2602": 15, "stbook": 25}
 
@@ -132,7 +154,9 @@ OPEN_RIGHTS = frozenset({"open", "cleared"})
 # chưa chốt (R-15 a, b) nên để cùng mức. Nguồn không có ở đây dùng DEFAULT_PRIORITY.
 SOURCE_PRIORITY: dict[str, int] = {"vjol": 0, "sea_pile_v2": 1, "sea_lion_pile_v1": 1, "sea_instruct_2602": 1,
                                    "stbook": 2, "phap_luat": 3, "phap_luat_legacy": 4, "tulieuvankien": 5,  # legacy sau bản hiện tại khi trùng (NS-38)
-                                   "finepdfs_edu_vi": 6, "finepdfs_vi": 6}  # NS-06: thấp nhất, trùng bản tự trích thì giữ bản tự trích (thiết kế ghi 4 nhưng 4, 5 đã dùng cho legacy / tulieuvankien)
+                                   "finepdfs_edu_vi": 6, "finepdfs_vi": 6,
+                                   "finewiki_vi": 0,  # WK-02 (chờ duyệt): bản gốc của các bản Wikipedia chép lại trong web crawl (SEA, FineWeb-2), quyền mở, có page_id truy nguồn
+                                   "fineweb2_vi": 7}  # NS-06: thấp nhất, trùng bản tự trích thì giữ bản tự trích (thiết kế ghi 4 nhưng 4, 5 đã dùng cho legacy / tulieuvankien)
 DEFAULT_PRIORITY = 3
 
 DEFAULT_TOKENIZER = "hf:Qwen/Qwen3-0.6B"  # tokenizer chính thức để đếm KPI và cắt đoạn (D-01, R-35)
@@ -240,6 +264,7 @@ class RunConfig:
         global_verdict:       Đường dẫn verdict.parquet của dedup vòng 2 (D-09); có thì áp vào trước khi ghi clean.parquet (và knowledge unit nếu bật).
         build_knowledge:      True (mặc định) = finalize sinh thêm knowledge_units.parquet + cpt_segments.parquet; False = chỉ ghi clean.parquet, audit, report
                               (quy tắc 2026-12-04: chỉ chạy tới xong dedup, sau này tới xong bước content; không sinh segment CPT).
+        content_keywords:     File JSON danh sách cụm từ + ngưỡng của stage content (vi_corpus.pipeline.content); None = mặc định.
         profiles:             Hồ sơ theo nguồn.
     """
 
@@ -267,6 +292,7 @@ class RunConfig:
     contained_min_paras: int = 3
     para_min_words: int = 20
     dedup_index: bool = True
+    drop_intermediate: bool = False  # xoá file stage trước (01..04) ngay khi stage sau ghi xong; chạy lại stage cũ thì tính lại từ ingest
     embed_spec: str | None = "hf:intfloat/multilingual-e5-base"
     embed_prompt: str = "passage: "
     embed_batch_size: int = 64
@@ -282,6 +308,7 @@ class RunConfig:
     ids_file: str | None = None
     global_verdict: str | None = None
     build_knowledge: bool = True
+    content_keywords: str | None = None  # danh sách cụm từ của stage content (None = configs/content/keywords.json, NS-55)
     syllables: str | None = None
     unaccented: str | None = None
     perplexity_model: str | None = None

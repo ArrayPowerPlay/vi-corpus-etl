@@ -18,7 +18,7 @@ class SourceSpec:
     Attributes:
         key:      Mã nguồn (vd "sea_pile_v2").
         fmt:      Định dạng file: "parquet", "jsonl.gz", "pdf", "stbook_pdf" (thư mục của stbook-crawler), "giao_trinh"
-                  "vjol" (PDF theo thư mục năm + metadata jsonl), "finepdfs" (parquet HF đã có chữ, chẻ trang theo page_ends), "vbpl" (JSON gateway nén gzip), "phap_luat" (bảng gộp) / "phap_luat_legacy" (parquet HF) hoặc "vista" (PDF theo thư mục năm đặt tên theo mã bài + metadata jsonl).
+                  "vjol" (PDF theo thư mục năm + metadata jsonl), "finepdfs" (parquet HF đã có chữ, chẻ trang theo page_ends), "vbpl" (JSON gateway nén gzip), "phap_luat" (bảng gộp) / "phap_luat_legacy" (parquet HF), "finewiki" (parquet FineWiki, finewiki_vi) hoặc "vista" (PDF theo thư mục năm đặt tên theo mã bài + metadata jsonl).
         path:     Thư mục chứa dữ liệu, tương đối so với data_root (hoặc tuyệt đối).
         owner:    Chủ sở hữu dữ liệu.
         license:  Giấy phép / điều khoản sử dụng.
@@ -46,6 +46,9 @@ SOURCES: dict[str, SourceSpec] = {
                    "AI Singapore", "ODC-By 1.0 + CommonCrawl ToU", "web"),
         SourceSpec("sea_lion_pile_v1", "jsonl.gz", "raw/sea_vi/sea_lion_pile_v1/sea-pile-mc4/vi",
                    "AI Singapore", "ODC-By 1.0 + CommonCrawl ToU", "web"),
+        # fineweb2_vi: parquet của HF (HuggingFaceFW/fineweb-2, vie_Latn), tải bằng scripts/fineweb2/download.py. "parquet_rg" = chia phần theo row group.
+        SourceSpec("fineweb2_vi", "parquet_rg", "raw/fineweb2_vi/data/vie_Latn/train", "Hugging Face (từ CommonCrawl)",
+                   "ODC-By 1.0 + CommonCrawl ToU", "web"),
         SourceSpec("stbook", "stbook_pdf", "raw/stbook", "NXB Chính trị quốc gia Sự thật",
                    "bản quyền NXB (đọc miễn phí online, chưa rõ quyền tái sử dụng)",
                    "sách chính trị - xã hội", text_col=""),
@@ -82,6 +85,10 @@ SOURCES: dict[str, SourceSpec] = {
                    "ODC-By 1.0 + CommonCrawl ToU (PDF gốc thuộc bên thứ ba)", "PDF web giáo dục (lọc bằng bộ phân loại giáo dục của HF)"),
         SourceSpec("finepdfs_vi", "finepdfs", "raw/finepdfs_vi/data/vie_Latn", "Hugging Face (từ CommonCrawl)",
                    "ODC-By 1.0 + CommonCrawl ToU (PDF gốc thuộc bên thứ ba)", "PDF web (chỉ nhóm giáo dục + nghiên cứu sau bộ lọc chủ đề)"),
+        # finewiki_vi: Wikipedia tiếng Việt, bản dựng HuggingFaceFW/finewiki (data/viwiki/, revision ghim 8bd13e72..., NS-75), tải bằng scripts/finewiki/download.py.
+        # "finewiki" = adapter vi_corpus/finewiki/records.py (một dòng mỗi page_id, làm sạch, dò bài cụt; chia phần theo row group). Giấy phép theo card: CC BY-SA 4.0 + GFDL.
+        SourceSpec("finewiki_vi", "finewiki", "raw/finewiki_vi/data/viwiki", "cộng đồng biên tập viên Wikipedia tiếng Việt (bản dựng: Hugging Face FineWiki)",
+                   "CC BY-SA 4.0 + GFDL (ghi công, chia sẻ tương tự)", "bách khoa toàn thư", rights_status="open"),
         SourceSpec("anle", "anle", "raw/anle", "Toà án nhân dân tối cao (anle.toaan.gov.vn); nhãn: ViLA (HF tmquan/anle-toaan-gov-vn)",
                    "bản án, quyết định, án lệ (NS-01: Điều 15 Luật SHTT); điều khoản của cổng chưa xem (K-41)", "pháp luật, bản án", text_col="",
                    rights_status="open"),
