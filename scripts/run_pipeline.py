@@ -136,23 +136,24 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
-def main() -> int:
-    """Đọc tham số, (tuỳ chọn) OCR stbook, rồi chạy pipeline. Trả về 1 nếu kết quả không có bản ghi nào."""
-    args = build_parser().parse_args()
-    specs = load_sources(Path("configs/sources.json"))
-    try:
-        shard = parse_shard(args.shard)
-        mix = take_all_mix(parse_mix(args.mix), specs_chunked(specs)) if args.take_all else scale_mix(parse_mix(args.mix), args.total)
-        if shard and (extra := sorted(set(mix) - SHARDABLE)):
-            raise ValueError(f"--shard chỉ dùng được khi --mix chỉ có {' / '.join(sorted(SHARDABLE))}, thừa: {', '.join(extra)}")
-    except ValueError as exc:
-        build_parser().error(str(exc))
+def resolve_run(args: argparse.Namespace, specs: dict) -> tuple[dict, tuple | None, Path]:
+    """
+    (cơ cấu nguồn, phần I/N, thư mục kết quả) theo tham số dòng lệnh.
+
+    Raises:
+        ValueError: nếu --mix / --shard / --take-all không hợp lệ.
+    """
+    shard = parse_shard(args.shard)
+    mix = take_all_mix(parse_mix(args.mix), specs_chunked(specs)) if args.take_all else scale_mix(parse_mix(args.mix), args.total)
+    if shard and (extra := sorted(set(mix) - SHARDABLE)):
+        raise ValueError(f"--shard chỉ dùng được khi --mix chỉ có {' / '.join(sorted(SHARDABLE))}, thừa: {', '.join(extra)}")
     suffix = "" if shard is None else f"_s{shard[0]}of{shard[1]}"
     default_name = f"run_all_seed{args.seed}{suffix}" if args.take_all else f"run_{args.total}_seed{args.seed}{suffix}"
-    run_dir = args.data_root / "processed" / "pipeline_runs" / (args.run_name or default_name)
-    _lock = acquire_run_lock(args.data_root / "state" / f"pipeline_{run_dir.name}")  # noqa: F841 — giữ khoá
-    setup_logging(args.data_root / "logs", "pipeline")
+    return mix, shard, args.data_root / "processed" / "pipeline_runs" / (args.run_name or default_name)
 
+
+def build_config(args: argparse.Namespace, mix: dict, shard: tuple | None) -> RunConfig:
+    """RunConfig theo tham số dòng lệnh (không ghi gì; scripts/check_fingerprints.py dùng chung)."""
     syllables = args.syllables or args.data_root / "processed" / "ocr_bakeoff" / "syllables.json"
     if not syllables.is_file():
         logging.getLogger("vi_corpus").warning("Không thấy tập âm tiết %s: bỏ chỉ số chữ đảo ngược / từ lạ ở stage quality", syllables)
@@ -171,6 +172,20 @@ def main() -> int:
                     prefer_gpu=not args.no_gpu_reduce, cluster_space=args.cluster_space,
                     hdbscan_min_cluster_size=args.min_cluster_size, hdbscan_min_samples=args.min_samples, shard=shard,
                     ids_file=str(args.ids_file) if args.ids_file else None)
+    return cfg
+
+
+def main() -> int:
+    """Đọc tham số, (tuỳ chọn) OCR stbook, rồi chạy pipeline. Trả về 1 nếu kết quả không có bản ghi nào."""
+    args = build_parser().parse_args()
+    specs = load_sources(Path("configs/sources.json"))
+    try:
+        mix, shard, run_dir = resolve_run(args, specs)
+    except ValueError as exc:
+        build_parser().error(str(exc))
+    _lock = acquire_run_lock(args.data_root / "state" / f"pipeline_{run_dir.name}")  # noqa: F841 — giữ khoá
+    setup_logging(args.data_root / "logs", "pipeline")
+    cfg = build_config(args, mix, shard)
 
     backend = None
     if args.executor:

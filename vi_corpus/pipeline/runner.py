@@ -17,6 +17,10 @@ thay vân tay stage trước bằng danh sách file đầu vào và kích thư�
 Khi chạy lại: stage đã có file và vân tay khớp thì bỏ qua; lệch (đổi tokenizer, ngưỡng, bộ nhúng, dữ liệu đầu vào...)
 thì xoá kết quả stage đó cùng các stage sau rồi chạy lại, trừ khi keep_stale=True (cố ý dùng kết quả cũ, có cảnh báo).
 Run cũ chưa có vân tay: cảnh báo một lần và dùng kết quả cũ.
+Vân tay chỉ phụ thuộc hồ sơ / ưu tiên của các nguồn TRONG --mix và không phụ thuộc cách viết --data-root, nên sửa hồ sơ
+nguồn này không làm chạy lại nguồn khác. Vân tay ghi theo cách băm cũ (băm hồ sơ mọi nguồn) vẫn được nhận và tự đổi sang
+cách mới ở lần chạy kế tiếp (match_fingerprints).
+Dữ liệu thô của một nguồn không còn (bị xoá / chuyển đi) thì DỪNG, không xoá hay tính lại gì; --keep-stale để finalize từ kết quả đã có.
 
 force_from xoá từ stage đó trở đi; `until` dừng sau một stage (chạy từng bước). Ba stage language / quality / embed chạy
 song song nhiều CPU / GPU nếu truyền `backend` (vi_corpus.pipeline.curator.CuratorBackend; embed tfidf luôn tuần tự vì
@@ -29,6 +33,7 @@ import json
 import logging
 import time
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from pathlib import Path
 
 from vi_corpus.common.registry import SourceSpec
@@ -92,14 +97,75 @@ PROFILE_FIELDS = {"ingest": ("chunked",), "prepare": ("chunked", "split_long", "
 OPTIONAL_PROFILE_FIELDS = {"rep_soft": 0.3, "rep_hard": 0.5, "rep_raw_hard": 0.8, "digit_soft": 0.3, "symbol_soft": 0.35, "dedup_ident": False, "junk_min_share": 0.0}
 
 
-ON_DEMAND_PROFILES = frozenset({"anle", "finepdfs_edu_vi", "finepdfs_vi"})  # nguồn mới (AL-07): hồ sơ chỉ vào vân tay khi nguồn có trong --mix, để vân tay lần chạy của nguồn khác không đổi
+# Chỉ còn dùng để dựng lại vân tay theo cách băm cũ (_OldScheme): các nguồn này khi đó chỉ được băm khi có trong --mix.
+ON_DEMAND_PROFILES = frozenset({"anle", "finepdfs_edu_vi", "finepdfs_vi"})
 
 
-def _profiles(cfg: RunConfig, stage_name: str) -> dict:
-    """Các trường hồ sơ nguồn mà stage này đọc, theo từng nguồn (để băm vân tay); nguồn trong ON_DEMAND_PROFILES chỉ tính khi có trong cfg.mix."""
+@dataclass(frozen=True)
+class _OldScheme:
+    """
+    Cách băm vân tay trước 2026-12-08: băm cả hồ sơ / ưu tiên của nguồn NGOÀI --mix và chuỗi đường dẫn file phụ trợ.
+
+    Giữ các giá trị "ngoài lề" đó (không ảnh hưởng kết quả của lần chạy) để dựng lại vân tay của run cũ; nguồn trong --mix và mọi
+    tham số khác luôn lấy theo cấu hình hiện tại, nên thay đổi thật vẫn bị phát hiện.
+    """
+
+    profiles: dict  # nguồn -> SourceProfile, hoặc dict đọc từ manifest["config"]["profiles"]
+    priority: dict
+    syllables: str | None
+    unaccented: str | None
+
+
+def _old_schemes(cfg: RunConfig, manifest: dict) -> list[_OldScheme]:
+    """
+    Các bộ giá trị cũ cần thử: theo code hiện tại, theo manifest["config"] (lần finalize gần nhất) và theo
+    manifest["fingerprint_config"] (bản giữ lại khi còn vân tay chưa quy đổi được, xem _save_converted).
+    """
+    schemes = [_OldScheme(cfg.profiles, cfg.source_priority, cfg.syllables, cfg.unaccented)]
+    for key in ("config", "fingerprint_config"):
+        saved = manifest.get(key)
+        if saved and "profiles" in saved:
+            schemes.append(_OldScheme(saved["profiles"], saved.get("source_priority", {}), saved.get("syllables"), saved.get("unaccented")))
+    return schemes
+
+
+def _profile_fields(profile, fields: tuple[str, ...]) -> dict:
+    """Các trường `fields` của một hồ sơ (SourceProfile hoặc dict); trường thêm sau chỉ tính khi khác mặc định."""
+    values = profile if isinstance(profile, dict) else vars(profile)
+    return {f: values[f] for f in fields
+            if f in values and (f not in OPTIONAL_PROFILE_FIELDS or values[f] != OPTIONAL_PROFILE_FIELDS[f])}
+
+
+def _profiles(cfg: RunConfig, stage_name: str, old: _OldScheme | None = None) -> dict:
+    """Các trường hồ sơ nguồn mà stage này đọc, theo từng nguồn trong cfg.mix (để băm vân tay); `old`: theo cách băm cũ."""
     fields = PROFILE_FIELDS.get(stage_name, ())
-    return {k: {f: getattr(p, f) for f in fields if f not in OPTIONAL_PROFILE_FIELDS or getattr(p, f) != OPTIONAL_PROFILE_FIELDS[f]}
-            for k, p in sorted(cfg.profiles.items()) if k not in ON_DEMAND_PROFILES or k in cfg.mix}
+    if old is None:
+        return {k: _profile_fields(cfg.profile(k), fields) for k in sorted(cfg.mix)}
+    keys = (set(old.profiles) - set(cfg.mix) - ON_DEMAND_PROFILES) | (set(cfg.mix) & set(cfg.profiles))
+    return {k: _profile_fields(cfg.profiles[k] if k in cfg.mix else old.profiles[k], fields) for k in sorted(keys)}
+
+
+def _priority(cfg: RunConfig, old: _OldScheme | None = None) -> dict:
+    """Ưu tiên giữ bản trùng của các nguồn trong cfg.mix; `old`: theo cách băm cũ (cả nguồn ngoài mix)."""
+    mine = {k: v for k, v in cfg.source_priority.items() if k in cfg.mix}
+    if old is None:
+        return mine
+    return {**{k: v for k, v in old.priority.items() if k not in cfg.mix and k not in ON_DEMAND_PROFILES}, **mine}
+
+
+def _aux_identity(identity: list | None, old_path: str | None, old: _OldScheme | None) -> list | None:
+    """
+    Dấu nhận dạng file phụ trợ [tên, kích thước], không phụ thuộc thư mục (data/... hay đường dẫn tuyệt đối là một).
+
+    Cách băm cũ dùng cả chuỗi đường dẫn: lấy chuỗi đã lưu (`old_path`) nếu cùng tên file.
+    """
+    if identity is None:
+        return None
+    path, size = identity
+    if old is None:
+        return [Path(path).name, size]
+    same = old_path and Path(old_path).name == Path(path).name
+    return [str(Path(old_path)) if same else path, size]
 
 
 def _finepdfs_version() -> str:
@@ -114,14 +180,14 @@ def _anle_clean_version() -> str:
     return CLEAN_VERSION
 
 
-def stage_params(name: str, cfg: RunConfig) -> dict:
+def stage_params(name: str, cfg: RunConfig, old: _OldScheme | None = None) -> dict:
     """
     Tham số (và phiên bản code) quyết định kết quả của một stage; đổi bất kỳ giá trị nào thì stage đó và các stage sau
-    phải chạy lại. Mỗi stage chỉ ghi các tham số nó thật sự đọc (xem PROFILE_FIELDS).
+    phải chạy lại. Mỗi stage chỉ ghi các tham số nó thật sự đọc (xem PROFILE_FIELDS). `old`: theo cách băm cũ.
     """
     return {
         "ingest": lambda: {"version": INGEST_VERSION, "mix": cfg.mix, "seed": cfg.seed, "rows_per_file": cfg.rows_per_file,
-                           "profiles": _profiles(cfg, "ingest"), "hyphen_lm": cfg.hyphen_lm_model,
+                           "profiles": _profiles(cfg, "ingest", old), "hyphen_lm": cfg.hyphen_lm_model,
                            **({"shard": list(cfg.shard)} if cfg.shard else {}),
                            **({"finepdfs": _finepdfs_version()} if any(k.startswith("finepdfs") for k in cfg.mix) else {}),  # đổi chẻ trang / meta của adapter thì ingest chạy lại
                            **({"anle_clean": _anle_clean_version()} if "anle" in cfg.mix else {}),  # AL-04..06: đổi clean.py / pii.py thì ingest chạy lại
@@ -131,17 +197,18 @@ def stage_params(name: str, cfg: RunConfig) -> dict:
                             "chunk_tokens": [cfg.chunk_target_tokens, cfg.chunk_max_tokens, cfg.chunk_min_tokens],
                             "line": [cfg.line_short_words, cfg.line_repeat_min, cfg.cross_line_min_docs,
                                      cfg.cross_line_min_frac], "mix": cfg.mix, "seed": cfg.seed,
-                            "profiles": _profiles(cfg, "prepare")},
+                            "profiles": _profiles(cfg, "prepare", old)},
         "language": lambda: {"version": language.LANG_VERSION, "spans": spans.SPANS_VERSION, "model": cfg.lang_model,
                              "segments": cfg.lang_max_segments},
         "quality": lambda: {"version": quality.QUALITY_VERSION, "spans": spans.SPANS_VERSION,
-                            "vocab": quality.vocab_identity(cfg), "unaccented": quality.unaccented_identity(cfg),
+                            "vocab": _aux_identity(quality.vocab_identity(cfg), old and old.syllables, old),
+                            "unaccented": _aux_identity(quality.unaccented_identity(cfg), old and old.unaccented, old),
                             "perplexity": [cfg.perplexity_model, quality.PPL_HIGH] if cfg.perplexity_model else None,
-                            "profiles": _profiles(cfg, "quality")},
+                            "profiles": _profiles(cfg, "quality", old)},
         "dedup": lambda: {"version": dedup.DEDUP_VERSION, "minhash": dedup.MINHASH_VERSION, "keep_bands": cfg.keep_bands,
                           "rights_gate": cfg.rights_gate, "fuzzy": cfg.fuzzy_threshold,
-                          "priority": {k: v for k, v in cfg.source_priority.items() if k not in ON_DEMAND_PROFILES or k in cfg.mix},  # nguồn mới chỉ tính khi có trong --mix: vân tay lần chạy cũ không đổi
-                          "profiles": _profiles(cfg, "dedup"),
+                          "priority": _priority(cfg, old),
+                          "profiles": _profiles(cfg, "dedup", old),
                           "contained": [cfg.contained_frac, cfg.contained_min_paras, cfg.para_min_words],
                           # chỉ khi có nguồn dedup theo ident, để vân tay lần chạy của nguồn khác không đổi (V-33)
                           **({"ident": [*cfg.ident_thresholds, cfg.ident_contained_frac]} if any(cfg.profile(k).dedup_ident for k in cfg.mix) else {})},
@@ -162,13 +229,60 @@ def input_inventory(specs: dict[str, SourceSpec], data_root: Path, cfg: RunConfi
             for (key, path), size in zip(entries, sizes)]
 
 
+def _chain(inventory_digest: str, cfg: RunConfig, old: _OldScheme | None = None) -> dict[str, str]:
+    """Nối vân tay các stage (trừ finalize) bắt đầu từ vân tay đầu vào."""
+    out: dict[str, str] = {}
+    prev = inventory_digest
+    for name in STAGES[:-1]:
+        prev = out[name] = _digest({"stage": name, "params": stage_params(name, cfg, old), "input": prev})
+    return out
+
+
 def fingerprints(specs: dict[str, SourceSpec], data_root: Path, cfg: RunConfig) -> dict[str, str]:
     """Vân tay mong đợi của mọi stage (trừ finalize, luôn chạy lại) theo cấu hình và dữ liệu đầu vào hiện tại."""
-    out: dict[str, str] = {}
-    prev = _digest(input_inventory(specs, data_root, cfg))
-    for name in STAGES[:-1]:
-        prev = out[name] = _digest({"stage": name, "params": stage_params(name, cfg), "input": prev})
-    return out
+    return _chain(_digest(input_inventory(specs, data_root, cfg)), cfg)
+
+
+def match_fingerprints(specs: dict[str, SourceSpec], data_root: Path, cfg: RunConfig, manifest: dict) -> tuple[dict, dict, list[str]]:
+    """
+    Trả (vân tay mong đợi, vân tay đã lưu của manifest sau khi quy đổi, nguồn mất dữ liệu thô); chỉ đọc, không ghi gì.
+
+    Vân tay đã lưu khớp theo cách băm cũ được thay bằng vân tay mong đợi; vân tay lệch thật giữ nguyên. Nguồn mất dữ liệu thô =
+    lần ingest trước có bản ghi mà nay không còn file đầu vào nào (khi đó vân tay không kiểm được).
+    """
+    entries = input_inventory(specs, data_root, cfg)
+    present = {e[0] for e in entries}
+    lost = sorted(k for k, n in manifest.get("ingest", {}).get("per_source", {}).items() if n and k in cfg.mix and k not in present)
+    inventory = _digest(entries)
+    expected = _chain(inventory, cfg)
+    stored = dict(manifest.get("fingerprints", {}))
+    for scheme in _old_schemes(cfg, manifest):
+        before = _chain(inventory, cfg, scheme)
+        stored = {k: expected[k] if v == before.get(k) else v for k, v in stored.items()}
+    return expected, stored, lost
+
+
+def _save_converted(run_dir: Path, expected: dict[str, str], stored: dict[str, str]) -> None:
+    """
+    Ghi vân tay đã quy đổi vào manifest (kể cả mục dedup_index) TRƯỚC khi finalize ghi đè manifest["config"]. Còn vân tay
+    chưa quy đổi được (lệch thật, hoặc dữ liệu thô tạm thời không có) thì giữ cấu hình cũ ở manifest["fingerprint_config"].
+    """
+    manifest = io.read_manifest(run_dir)
+    before = manifest.get("fingerprints", {})
+    keep_config = ("config" in manifest and "fingerprint_config" not in manifest
+                   and any(v != expected.get(k) for k, v in stored.items()))
+    if keep_config:
+        manifest["fingerprint_config"] = manifest["config"]
+    if stored == before:
+        if keep_config:
+            write_json_atomic(run_dir / "manifest.json", manifest)
+        return
+    index = manifest.get("dedup_index")
+    if index and index.get("fingerprint") == before.get("dedup"):
+        index["fingerprint"] = stored.get("dedup")
+    manifest["fingerprints"] = stored
+    write_json_atomic(run_dir / "manifest.json", manifest)
+    logger.info("Đổi vân tay theo cách băm cũ sang cách mới: %s", ", ".join(k for k in stored if stored[k] != before[k]))
 
 
 def _delete_from(run_dir: Path, stage_name: str) -> None:
@@ -223,15 +337,20 @@ def run_pipeline(specs: dict[str, SourceSpec], data_root: Path, run_dir: Path, c
 
     Raises:
         ValueError: nếu force_from hoặc until không phải tên stage.
+        RuntimeError: dữ liệu thô của một nguồn không còn (trừ khi keep_stale, không force_from và còn file kết quả).
     """
     for name in (force_from, until):
         if name and name not in STAGES:
             raise ValueError(f"{name!r} không phải stage; các stage: {STAGES}")
     last = STAGES.index(until) if until else len(STAGES) - 1
     run_dir.mkdir(parents=True, exist_ok=True)
+    expected, stored, lost = match_fingerprints(specs, data_root, cfg, io.read_manifest(run_dir))
+    if lost and (force_from or not keep_stale or not any((run_dir / f).exists() for f in _FILES.values())):
+        raise RuntimeError(f"{run_dir.name}: dữ liệu thô của {', '.join(lost)} không còn trong {data_root}; không xoá hay tính lại gì. "
+                           "Khôi phục dữ liệu thô, hoặc thêm --keep-stale (không kèm --force-from) để finalize từ kết quả đã có.")
     if force_from:
         _delete_from(run_dir, force_from)
-    expected = fingerprints(specs, data_root, cfg)
+    _save_converted(run_dir, expected, stored)
     check_fingerprints(run_dir, expected, keep_stale)
     counter = get_counter(cfg.tokenizer)
 

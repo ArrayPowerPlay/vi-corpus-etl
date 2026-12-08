@@ -6,6 +6,7 @@ phân tầng (G-06). Không cần mạng.
 
 import json
 import zipfile
+from dataclasses import replace
 
 import numpy as np
 import pyarrow as pa
@@ -14,6 +15,7 @@ import pytest
 
 from tests.test_pipeline import SOURCES, make_cfg, vi_text
 from vi_corpus.common.parsers import detect_format, parse_file
+from vi_corpus.pipeline import runner
 from vi_corpus.pipeline.contamination import load_benchmarks, scan
 from vi_corpus.pipeline.judge_sample import allocate, draw_sample, length_bucket
 from vi_corpus.pipeline.knowledge import build_cpt_segments
@@ -279,3 +281,79 @@ def test_finalize_ap_verdict_vong_2_va_so_tokenizer(tmp_path):
     assert manifest["finalize"]["global_verdict"]["rejected"] >= 1
     clean_ids = {r["parent_doc_id"] or r["doc_id"] for r in io.read_rows(run / "clean.parquet")}
     assert victim not in clean_ids
+
+
+def test_van_tay_khong_doi_khi_sua_nguon_ngoai_mix_hoac_doi_cach_viet_duong_dan(tmp_path):
+    """Sửa hồ sơ / ưu tiên của nguồn ngoài --mix, hay viết đường dẫn tập âm tiết khác đi, không làm lệch vân tay."""
+    root = _web_root(tmp_path)
+    (root / "syl").mkdir()
+    (root / "syl" / "syllables.json").write_text('["ha", "noi"]', encoding="utf-8")
+    base = make_cfg(mix={"sea_pile_v2": 15}, embed_spec=None, syllables=str(root / "syl" / "syllables.json"))
+    ref = fingerprints(SOURCES, root, base)
+    profiles = {**base.profiles, "stbook": replace(base.profiles["stbook"], odd_words=not base.profiles["stbook"].odd_words),
+                "nguon_moi": base.profiles["stbook"]}
+    priority = {**base.source_priority, "stbook": 9, "nguon_moi": 1}
+    other_path = str(root / "syl" / ".." / "syl" / "syllables.json")
+    changed = replace(base, profiles=profiles, source_priority=priority, syllables=other_path)
+    assert fingerprints(SOURCES, root, changed) == ref
+
+
+def test_van_tay_cach_bam_cu_duoc_nhan_va_doi_sang_cach_moi(tmp_path):
+    """Run ghi vân tay theo cách băm cũ: sau khi sửa nguồn ngoài mix vẫn dùng lại kết quả (không xoá) và manifest được đổi sang cách mới;
+    sửa hồ sơ của chính nguồn trong mix thì vẫn chạy lại."""
+    root = _web_root(tmp_path)
+    cfg = make_cfg(mix={"sea_pile_v2": 15}, embed_spec=None)
+    run = root / "run"
+    run_pipeline(SOURCES, root, run, cfg)
+    new = fingerprints(SOURCES, root, cfg)
+    old = runner._chain(runner._digest(runner.input_inventory(SOURCES, root, cfg)), cfg, runner._old_schemes(cfg, {})[0])
+    assert old != new
+    manifest = json.loads((run / "manifest.json").read_text(encoding="utf-8"))
+    manifest["fingerprints"] = {k: old[k] for k in manifest["fingerprints"]}
+    manifest["dedup_index"]["fingerprint"] = old["dedup"]
+    (run / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    dedup_mtime = (run / "05_dedup.parquet").stat().st_mtime_ns
+
+    profiles = {**cfg.profiles, "stbook": replace(cfg.profiles["stbook"], odd_words=not cfg.profiles["stbook"].odd_words)}
+    later = replace(cfg, profiles=profiles)  # cấu hình cũ chỉ còn trong manifest["config"]
+    manifest = run_pipeline(SOURCES, root, run, later)
+    assert (run / "05_dedup.parquet").stat().st_mtime_ns == dedup_mtime
+    assert manifest["fingerprints"] == {k: new[k] for k in manifest["fingerprints"]}
+    assert manifest["dedup_index"]["fingerprint"] == new["dedup"]
+
+    mine = {**cfg.profiles, "sea_pile_v2": replace(cfg.profiles["sea_pile_v2"], min_words=10)}
+    run_pipeline(SOURCES, root, run, replace(cfg, profiles=mine))
+    assert (run / "05_dedup.parquet").stat().st_mtime_ns != dedup_mtime
+
+
+def test_mat_du_lieu_tho_thi_dung_va_giu_ket_qua(tmp_path):
+    """Xoá dữ liệu thô: chạy lại dừng, không xoá gì; --keep-stale finalize từ 05_dedup; khôi phục dữ liệu thô thì vân tay cũ vẫn nhận ra."""
+    root = _web_root(tmp_path)
+    cfg = make_cfg(mix={"sea_pile_v2": 15}, embed_spec=None)
+    run = root / "run"
+    run_pipeline(SOURCES, root, run, cfg)
+    manifest = json.loads((run / "manifest.json").read_text(encoding="utf-8"))
+    old = runner._chain(runner._digest(runner.input_inventory(SOURCES, root, cfg)), cfg, runner._old_schemes(cfg, {})[0])
+    manifest["fingerprints"] = {k: old[k] for k in manifest["fingerprints"]}
+    manifest["dedup_index"]["fingerprint"] = old["dedup"]
+    (run / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    kept = pq.read_table(run / "clean.parquet").num_rows
+    dedup_mtime = (run / "05_dedup.parquet").stat().st_mtime_ns
+    raw = root / "raw/sea_vi/sea_pile_v2/vi/a.parquet"
+    raw.rename(root / "a.bak")
+
+    profiles = {**cfg.profiles, "stbook": replace(cfg.profiles["stbook"], odd_words=not cfg.profiles["stbook"].odd_words)}
+    later = replace(cfg, profiles=profiles)
+    for kwargs in ({}, {"force_from": "dedup", "keep_stale": True}):
+        with pytest.raises(RuntimeError, match="dữ liệu thô"):
+            run_pipeline(SOURCES, root, run, later, **kwargs)
+        assert (run / "05_dedup.parquet").stat().st_mtime_ns == dedup_mtime and (run / "clean.parquet").exists()
+
+    run_pipeline(SOURCES, root, run, later, keep_stale=True)
+    assert (run / "05_dedup.parquet").stat().st_mtime_ns == dedup_mtime
+    assert pq.read_table(run / "clean.parquet").num_rows == kept
+
+    (root / "a.bak").rename(raw)
+    manifest = run_pipeline(SOURCES, root, run, later)
+    assert (run / "05_dedup.parquet").stat().st_mtime_ns == dedup_mtime
+    assert manifest["fingerprints"]["dedup"] == fingerprints(SOURCES, root, cfg)["dedup"]
