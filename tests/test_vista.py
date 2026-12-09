@@ -342,8 +342,8 @@ def test_pipeline_ca_kho_chia_phan_gop_dedup_toan_cuc_va_tong_hop(tmp_path):
     assert res["total"]["kept"] > 0 and res["total"]["tokens_kept"] > 0  # văn bản giả đủ tốt để có đoạn được giữ (không phải toàn bộ bị loại)
     out = subprocess.run([sys.executable, str(REPO / "scripts/vista/summarize_runs.py"), "--data-root", str(root)], capture_output=True, text=True, timeout=120, check=False)
     assert "vista_full_s0of2" in out.stdout and "TỔNG" in out.stdout
-    bad = run_pipe(root, "--mix", "stbook=1", "--shard", "0/2")
-    assert bad.returncode == 2 and "chỉ dùng được khi --mix chỉ có" in bad.stderr and "thừa: stbook" in bad.stderr
+    bad = run_pipe(root, "--mix", "giao_trinh=1", "--shard", "0/2")  # stbook chia phần được từ 2026-12-09
+    assert bad.returncode == 2 and "chỉ dùng được khi --mix chỉ có" in bad.stderr and "thừa: giao_trinh" in bad.stderr
     bad = run_pipe(root, "--mix", "nguon_la=1", "--take-all")
     assert bad.returncode == 2 and "chỉ dùng được cho nguồn sách" in bad.stderr
 

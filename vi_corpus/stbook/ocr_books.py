@@ -14,6 +14,7 @@ Vì PDF không có lớp chữ, xử lý qua 2 bước:
 2. iter_records: đọc kết quả OCR, sinh bản ghi theo schema chung (mỗi cuốn một bản ghi).
 """
 
+import hashlib
 import json
 import logging
 from collections.abc import Iterator
@@ -156,8 +157,24 @@ def _drop_junk_baseline(done: dict, vocab: frozenset[str]) -> tuple[list[str], i
     return pages, dropped
 
 
+def in_shard(ocr_path: Path, shard: tuple[int, int] | None) -> bool:
+    """
+    True nếu cuốn có file OCR này thuộc phần `shard` = (I, N): băm sha256 của "<slug>/<product_id>.json" (8 ký tự hex đầu) chia dư N.
+    Không phụ thuộc thư mục gốc dữ liệu, nên chuyển đĩa vẫn chia y như cũ. shard None thì mọi cuốn đều thuộc.
+    """
+    if shard is None:
+        return True
+    key = f"{ocr_path.parent.name}/{ocr_path.name}"
+    return int(hashlib.sha256(key.encode("utf-8")).hexdigest()[:8], 16) % shard[1] == shard[0]
+
+
+def ocr_files(data_root: Path, shard: tuple[int, int] | None = None) -> list[Path]:
+    """Các file kết quả OCR (interim/stbook_ocr/<slug>/<product_id>.json) thuộc phần `shard`, sắp xếp cố định."""
+    return [p for p in sorted((data_root / OCR_DIR).glob("*/*.json")) if in_shard(p, shard)]
+
+
 def iter_records(spec: SourceSpec, data_root: Path, limit_files: int | None = None,
-                 clean: bool = False, with_meta: bool = False) -> Iterator[dict]:
+                 clean: bool = False, with_meta: bool = False, shard: tuple[int, int] | None = None) -> Iterator[dict]:
     """
     Sinh bản ghi schema chung (vi_corpus.common.schema.CORPUS_SCHEMA) từ kết quả OCR, mỗi cuốn một bản ghi.
 
@@ -173,13 +190,14 @@ def iter_records(spec: SourceSpec, data_root: Path, limit_files: int | None = No
         limit_files: Chỉ đọc N cuốn đầu (chạy thử).
         clean:       Làm sạch theo trang (xem trên).
         with_meta:   Thêm khoá "meta" (JSON: tên sách, danh mục, số trang, số dòng tiêu đề / số trang bị clean_pages bỏ).
+        shard:       (I, N): chỉ lấy các cuốn thuộc phần I trong N phần (in_shard). None = lấy hết.
     """
     syllables = data_root / "processed" / "ocr_bakeoff" / "syllables.json"
     vocab = None
     if clean and syllables.is_file():
         from vi_corpus.ocr_bakeoff.syllables import load_syllables
         vocab = load_syllables(syllables)
-    for path in sorted((data_root / OCR_DIR).glob("*/*.json"))[:limit_files]:
+    for path in ocr_files(data_root, shard)[:limit_files]:
         done = read_json(path)
         if done is None:
             continue

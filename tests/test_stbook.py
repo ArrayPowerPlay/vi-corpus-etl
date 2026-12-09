@@ -109,3 +109,24 @@ def test_ensure_rec_weights_tai_lai_file_hong_va_khong_tranh_chap(tmp_path, monk
     assert zipfile.is_zipfile(tmp_path / "w.pth")
     assert len(calls) == 1
     assert not (tmp_path / "w.pth.part").exists()
+
+
+def test_chia_phan_theo_cuon_khong_giao_nhau_va_du_tap(tmp_path):
+    """Các phần (--shard I/N) chia theo cuốn: không cuốn nào ở hai phần, gộp lại đủ mọi cuốn, vân tay đầu vào chỉ gồm file của phần."""
+    from vi_corpus.pipeline.ingest import input_files, iter_book_source
+    from vi_corpus.pipeline.config import RunConfig
+
+    out = tmp_path / "interim/stbook_ocr/kinh-dien"
+    out.mkdir(parents=True)
+    for pid in range(12):
+        (out / f"{pid}.json").write_text(json.dumps({
+            "pdf_path": f"raw/stbook/kinh-dien/content/{pid}.pdf", "pages": [f"Cuốn số {pid} bàn về công tác xây dựng Đảng và Nhà nước trong thời kỳ đổi mới. " * 8],
+        }), encoding="utf-8")
+    spec = SOURCES["stbook"]
+    every = {r["doc_id"] for r in iter_records(spec, tmp_path)}
+    parts = [{r["doc_id"] for r in iter_records(spec, tmp_path, shard=(i, 3))} for i in range(3)]
+    assert set().union(*parts) == every and sum(map(len, parts)) == len(every) == 12
+    files = [set(input_files(spec, tmp_path, True, (i, 3))) for i in range(3)]
+    assert set().union(*files) == set(input_files(spec, tmp_path, True)) and sum(map(len, files)) == 12
+    cfg = RunConfig(mix={"stbook": 1}, shard=(1, 3))
+    assert len(list(iter_book_source(spec, tmp_path, cfg))) == len(parts[1])

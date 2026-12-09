@@ -39,7 +39,7 @@ from vi_corpus.pipeline.runner import STAGES, run_pipeline  # noqa: E402
 EXECUTORS = ("xenna", "ray_actor_pool", "ray_data")
 
 
-SHARDABLE = {"vjol", "vista", "phap_luat", "phap_luat_legacy", "sea_pile_v2", "sea_lion_pile_v1", "sea_instruct_2602", "finepdfs_edu_vi", "finepdfs_vi", "fineweb2_vi", "finewiki_vi"}  # nguồn chia được thành phần: vjol / vista theo sha256 PDF, phap_luat* theo băm id (V-28), SEA theo chỉ số file (H-01)
+SHARDABLE = {"vjol", "vista", "phap_luat", "phap_luat_legacy", "sea_pile_v2", "sea_lion_pile_v1", "sea_instruct_2602", "finepdfs_edu_vi", "finepdfs_vi", "fineweb2_vi", "finewiki_vi", "stbook"}  # nguồn chia được thành phần: vjol / vista theo sha256 PDF, stbook theo cuốn, phap_luat* theo băm id (V-28), SEA theo chỉ số file (H-01)
 
 
 def parse_mix(text: str | None) -> dict[str, int]:

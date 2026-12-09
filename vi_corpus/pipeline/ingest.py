@@ -180,11 +180,11 @@ def sample_text_source(spec: SourceSpec, data_root: Path, n: int, cfg: RunConfig
 def iter_book_source(spec: SourceSpec, data_root: Path, cfg: RunConfig | None = None) -> Iterator[dict]:
     """Sinh bản ghi từng cuốn sách / tài liệu của nguồn dài (stbook đã làm sạch theo trang; giao_trinh, vjol đã làm sạch sẵn)."""
     shard = cfg.shard if cfg is not None else None
-    if shard and spec.key not in ("vjol", "vista", "finepdfs_edu_vi", "finepdfs_vi"):
-        raise ValueError(f"--shard chỉ hỗ trợ nguồn vjol, vista và finepdfs_*, không hỗ trợ {spec.key}")
-    if spec.key == "stbook":
+    if shard and spec.key not in ("vjol", "vista", "finepdfs_edu_vi", "finepdfs_vi", "stbook"):
+        raise ValueError(f"--shard chỉ hỗ trợ nguồn vjol, vista, stbook và finepdfs_*, không hỗ trợ {spec.key}")
+    if spec.key == "stbook":  # chia phần theo cuốn (băm tên file OCR); dedup giữa các phần ở vòng 2 toàn cục
         from vi_corpus.stbook.ocr_books import iter_records
-        yield from iter_records(spec, data_root, clean=True, with_meta=True)
+        yield from iter_records(spec, data_root, clean=True, with_meta=True, shard=shard)
     elif spec.key == "giao_trinh":
         from vi_corpus.giao_trinh.records import iter_records
         yield from iter_records(spec, data_root, with_meta=True)
@@ -235,10 +235,12 @@ def input_files(spec: SourceSpec, data_root: Path, chunked: bool, shard: tuple[i
         from vi_corpus.finepdfs.layout import SELECTED_REL, TOPICS_REL, parquet_files
         extra = [data_root / SELECTED_REL, data_root / TOPICS_REL]
         return parquet_files(spec, data_root) + [p for p in extra if p.is_file()]
-    if spec.key == "stbook":  # kết quả OCR + bố cục trang (gạch chú thích, ST-02): tính lại bố cục thì ingest chạy lại
+    if spec.key == "stbook":  # kết quả OCR + bố cục trang (gạch chú thích, ST-02) của các cuốn thuộc phần: tính lại bố cục thì ingest chạy lại
         from vi_corpus.stbook.layout import LAYOUT_DIR
-        from vi_corpus.stbook.ocr_books import OCR_DIR
-        return sorted((data_root / OCR_DIR).glob("*/*.json")) + sorted((data_root / LAYOUT_DIR).glob("*/*.json"))
+        from vi_corpus.stbook.ocr_books import ocr_files
+        books = ocr_files(data_root, shard)
+        layouts = [data_root / LAYOUT_DIR / p.parent.name / p.name for p in books]
+        return books + [p for p in layouts if p.is_file()]
     if spec.key == "giao_trinh":
         from vi_corpus.giao_trinh.extract import TEXT_DIR
         return sorted((data_root / TEXT_DIR).glob("*.json"))

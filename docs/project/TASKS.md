@@ -787,9 +787,10 @@ Giới hạn: chỉ CPU (GPU chưa có); không chạy cả kho, không commit, 
 ### M5. Chạy cả kho stbook (phiên sau; mọi quyết định SB-01..SB-14 đã chốt)
 
 1. Kiểm bố cục trang còn đủ: `uv run --no-sync python scripts/stbook/build_layout.py --data-root data --status` (701 cuốn, `LAYOUT_VERSION` 5). Thiếu thì chạy lại không có `--status` (khoảng 6 phút, chạy tiếp được).
-2. Chạy một lần, không chia phần (`--shard` chưa hỗ trợ stbook), CPU:
-   `source /home/jovyan/dinh/env.sh && export HF_HUB_OFFLINE=1; uv run --no-sync python scripts/run_pipeline.py --mix stbook=1 --take-all --run-name stbook_full_<ngày> --embedder none --no-knowledge`
-   Ước lượng: ingest khoảng 15 phút; mẫu 5.000 đoạn đã cần khoảng 47 GB RAM ở bước prepare (đọc cả 698 cuốn), cả kho có thể cần hơn: theo dõi RAM.
+2. Chạy chia 16 phần theo cuốn (mỗi cuốn vào phần `sha256("<slug>/<product_id>.json") % 16`), CPU:
+   `source /home/jovyan/dinh/env.sh && export HF_HUB_OFFLINE=1; make pipeline-cpu ROOT=data SOURCES=stbook SHARDS=16 JOBS=16`
+   Lệnh tự chạy: từng phần (tới dedup vòng 1) -> `dedup_global.py` (vòng 2, so cả với các nguồn khác trong `state/dedup_index/`) -> content -> finalize (`--global-verdict`) -> bảng tổng hợp `processed/stbook_full_summary.json`. Kết quả từng phần ở `processed/pipeline_runs/stbook_full_s<i>of16/`.
+   Đo thử 2026-12-09 (phần 0 và 1 trên 16, chạy song song): mỗi phần khoảng 40 cuốn, hết khoảng 5 phút, RAM đỉnh 1,5 GB, khoảng 7.500 đoạn trước lọc. Cả 16 phần song song ước khoảng 6 phút và khoảng 25 GB RAM (chưa đo, chỉ suy ra).
 3. Sau khi chạy: `scripts/stbook/review_run.py stats|suspects <run>` so với mẫu `stbook_st4` (footnote_cite ~0, note_mark rất ít); đọc tay vài chục đoạn.
 4. Dedup với các nguồn khác (`dedup_global.py`) và đẩy HF / MinIO **chỉ khi chủ dự án bảo** (README `docs/sources/read_me/README_stbook.md` cần viết khi đẩy HF).
 5. Chưa làm được trên CPU: 43 cuốn chưa OCR; các lỗi còn sót ở M2 chờ OCR lại (`docs/sources/STBOOK_OCR.md`).
