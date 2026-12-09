@@ -22,10 +22,11 @@ from pathlib import Path
 
 from tqdm import tqdm
 
-from vi_corpus.common.pdf_text import clean_pages
 from vi_corpus.common.state import read_json, write_json_atomic
 from vi_corpus.common.schema import make_doc_id, text_sha256
 from vi_corpus.common.registry import SourceSpec
+from vi_corpus.stbook.clean import clean_book
+from vi_corpus.stbook.layout import load_layout
 
 logger = logging.getLogger("vi_corpus")
 
@@ -131,13 +132,39 @@ def run_ocr(stbook_root: Path, data_root: Path, device: str, limit_books: int | 
     return failed
 
 
+def _drop_junk_baseline(done: dict, vocab: frozenset[str]) -> tuple[list[str], int]:
+    """
+    Luật O-30 mục 2 áp trong bộ nhớ (không sửa file OCR): trang của tầng dự phòng (baseline) có tỷ lệ âm tiết thật dưới ngưỡng là
+    chữ rác (đọc chữ Lào, Khmer, ảnh thành chuỗi Latinh) nên để trống. Đã chạy filter_ocr_pages.py thì trang đó vốn đã trống.
+
+    Returns:
+        (văn bản từng trang, số trang bị để trống).
+    """
+    # import tại chỗ: ocr_check / ocr_filter import ngược lại module này
+    from vi_corpus.ocr_bakeoff.syllables import unknown_rate
+    from vi_corpus.stbook.ocr_check import SYL_MIN_WORDS
+    from vi_corpus.stbook.ocr_filter import BASELINE_MIN_REAL_RATE, BASELINE_TIER
+
+    pages, dropped = list(done["pages"]), 0
+    for i, info in enumerate(done.get("page_info") or []):
+        if info.get("tier") != BASELINE_TIER or not pages[i]:
+            continue
+        unknown, words = unknown_rate(pages[i], vocab)
+        if words >= SYL_MIN_WORDS and 1 - unknown / words < BASELINE_MIN_REAL_RATE:
+            pages[i] = ""
+            dropped += 1
+    return pages, dropped
+
+
 def iter_records(spec: SourceSpec, data_root: Path, limit_files: int | None = None,
                  clean: bool = False, with_meta: bool = False) -> Iterator[dict]:
     """
     Sinh bản ghi schema chung (vi_corpus.common.schema.CORPUS_SCHEMA) từ kết quả OCR, mỗi cuốn một bản ghi.
 
-    Mặc định text là các trang nối bằng dòng trống, giữ nguyên kết quả OCR. Với clean=True thì làm sạch theo
-    trang bằng vi_corpus.common.pdf_text.clean_pages (bỏ tiêu đề/chân trang chạy, số trang lẻ, ghép dòng thành đoạn).
+    Mặc định text là các trang nối bằng dòng trống, giữ nguyên kết quả OCR. Với clean=True thì bỏ trang chữ rác của tầng dự phòng
+    (_drop_junk_baseline, khi có processed/ocr_bakeoff/syllables.json) rồi làm sạch cả cuốn bằng
+    vi_corpus.stbook.clean.clean_book (bỏ trang không phải nội dung, số trang / tiêu đề chạy, bỏ chú thích cuối trang theo bố cục
+    trang interim/stbook_layout/ nếu có, ghép đoạn).
     source_path trỏ về PDF gốc. Chỉ đọc sách đã OCR xong; chạy run_ocr trước.
 
     Args:
@@ -147,12 +174,23 @@ def iter_records(spec: SourceSpec, data_root: Path, limit_files: int | None = No
         clean:       Làm sạch theo trang (xem trên).
         with_meta:   Thêm khoá "meta" (JSON: tên sách, danh mục, số trang, số dòng tiêu đề / số trang bị clean_pages bỏ).
     """
+    syllables = data_root / "processed" / "ocr_bakeoff" / "syllables.json"
+    vocab = None
+    if clean and syllables.is_file():
+        from vi_corpus.ocr_bakeoff.syllables import load_syllables
+        vocab = load_syllables(syllables)
     for path in sorted((data_root / OCR_DIR).glob("*/*.json"))[:limit_files]:
         done = read_json(path)
         if done is None:
             continue
         page_stats: dict = {}
-        text = clean_pages(done["pages"], stats=page_stats) if clean else "\n\n".join(done["pages"])
+        pages, junk = _drop_junk_baseline(done, vocab) if vocab else (done["pages"], 0)
+        if junk:
+            page_stats["pages_junk_ocr"] = junk
+        layout = load_layout(data_root, path.parent.name, path.stem, len(pages)) if clean else None
+        text = clean_book(pages, stats=page_stats, layout=layout) if clean else "\n\n".join(done["pages"])
+        if not text.strip():
+            continue
         rec = {
             "doc_id": make_doc_id(spec.key, done["pdf_path"], 0),
             "source_key": spec.key,
@@ -173,5 +211,10 @@ def iter_records(spec: SourceSpec, data_root: Path, limit_files: int | None = No
             book = done.get("book") or {}
             rec["meta"] = json.dumps({"title": book.get("title"), "category": done.get("category_slug"),
                                       "pages": len(done["pages"]),
-                                      "page_lines_removed": page_stats.get("lines_removed", 0)}, ensure_ascii=False)
+                                      "page_lines_removed": page_stats.get("lines_removed", 0),
+                                      "footnote_blocks": page_stats.get("footnote_blocks", 0),
+                                      "footnote_chars": page_stats.get("footnote_chars", 0),
+                                      "layout": layout is not None,
+                                      "pages_dropped": {k[6:]: v for k, v in page_stats.items() if k.startswith("pages_")}},
+                                     ensure_ascii=False)
         yield rec
