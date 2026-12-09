@@ -55,7 +55,9 @@ class TokenCounter:
         return [len(t.split()) for t in texts]
 
     def count(self, text: str) -> int:
-        """Số token của một văn bản."""
+        """Số token của một văn bản (encode đơn: encode_batch cho một chuỗi tốn chi phí khởi động đa luồng, chậm khi gọi hàng triệu lần)."""
+        if self._tok is not None:
+            return len(self._tok.encode(text or "", add_special_tokens=False).ids)
         return self.count_batch([text])[0]
 
     def hard_split(self, text: str, max_tokens: int) -> list[str]:

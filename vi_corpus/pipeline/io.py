@@ -58,7 +58,7 @@ def write_rows(path: Path, rows: Iterable[dict]) -> int:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
     total, batch = 0, []
-    with pq.ParquetWriter(tmp, PIPELINE_SCHEMA) as writer:
+    with pq.ParquetWriter(tmp, PIPELINE_SCHEMA, compression="zstd") as writer:
         for row in rows:
             batch.append(fill(row))
             if len(batch) == BATCH:
