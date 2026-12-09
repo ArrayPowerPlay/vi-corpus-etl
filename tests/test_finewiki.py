@@ -65,7 +65,7 @@ def test_template_lines_errors_html():
     assert "coordinates" not in out and "\ufeff" not in out and "(45.365201, -122.641024)." in out
     out = _clean('- Brad Stone (1 tháng 11 năm 2005). "It\'s Like a Blog". Newsweek. {{Chú thích báo}}: Kiểm tra giá trị ngày tháng trong: |date= (trợ giúp)')
     assert out == '- Brad Stone (1 tháng 11 năm 2005). "It\'s Like a Blog". Newsweek.'
-    assert _clean("Na<sub id=\"mwLA\">2</sub>O") == "Na 2 O"
+    assert _clean("Na<sub id=\"mwLA\">2</sub>O") == "Na2O"  # thẻ của công cụ dịch: giữ chữ, không chèn dấu cách (CLEAN 6)
     # Bản mẫu nằm giữa câu: giữ (chữ sau nó có thể là nội dung)
     assert "Bản mẫu:Lang-Latn" in _clean("tiếng Thái: เครื่องบิน, Bản mẫu:Lang-Latn, [kʰrɯa̯ŋ˥˩.bin]) là ban nhạc")
 
@@ -306,3 +306,107 @@ def test_fuzzy_min_words_fingerprint_only_for_wiki():
     """fuzzy_min_words chỉ vào vân tay dedup của nguồn đặt khác mặc định (finewiki_vi), nguồn khác không chạy lại."""
     assert "fuzzy_min_words" in json.dumps(stage_params("dedup", RunConfig(mix={"finewiki_vi": 10})), default=str)
     assert "fuzzy_min_words" not in json.dumps(stage_params("dedup", RunConfig(mix={"sea_pile_v2": 10})), default=str)
+
+
+# ---------- rác tìm được khi đọc tay mẫu pipeline (WK-12, CLEAN 6-7) ----------
+
+def test_chess_census_and_ui_text_removed():
+    """Bàn cờ, chú thích dân số tiếng Anh, Wayback, "Upload image", tuỳ chọn ảnh, tên tệp ảnh bị bỏ; chữ nội dung bên cạnh giữ (ví dụ thật)."""
+    board = "|  | a | b | c | d | e | f | g | h |  |\n| 8 | a8 black rook · c8 black bishop | a8 black rook · c8 black bishop |\n| 1 |  |  | 1 |"
+    assert _clean(f"Nước đi sau:\n{board}\nĐen thua.") == "Nước đi sau:\nĐen thua."
+    out = _clean("| Dân số | 205 | 229 |\n| From the year 1962 on: No double counting—residents of multiple communes are counted only once. |  |  |")
+    assert out == "| Dân số | 205 | 229 |"
+    assert _clean("- Ogura Hyakunin Isshu, chimviet.free.fr Lưu trữ ngày 22 tháng 12 năm 2016 tại Wayback Machine") == "- Ogura Hyakunin Isshu, chimviet.free.fr"
+    assert _clean("| Nhà thờ | Di tích | 08-11-1988 | Iglesia · Upload image |") == "| Nhà thờ | Di tích | 08-11-1988 | Iglesia |"
+    assert _clean("| Chủ tịch | liên_kết=\\|viền Gábor Szima |") == "| Chủ tịch | Gábor Szima |"
+    assert _clean("| 42 | Tập tin:Bob Casey Sr (cropped).jpg | Bob Casey Sr. |") == "| 42 |  | Bob Casey Sr. |"
+
+
+def test_wiki_markup_leaks():
+    """Khối bản mẫu chưa đóng, "}}" lẻ, [[a|b]], '''đậm''', thuộc tính ô bảng, thẻ của công cụ dịch được dựng thành chữ."""
+    leak = "# Phyllotreta nemorum\n{{Bảng phân loại\n| name = Phyllotreta nemorum\n| regnum = Animalia\nPhyllotreta nemorum là một loài bọ cánh cứng."
+    assert _clean(leak) == "# Phyllotreta nemorum\nPhyllotreta nemorum là một loài bọ cánh cứng."
+    assert _clean("## Dân số\n{{Demography\n|1962 = 40\n|1968 = 50\n|}") == "## Dân số\n- 1962: 40\n- 1968: 50"
+    assert _clean("tỉ lệ khoảng (~15625 [[ppm]]). Âm nhạc: [[::ru::Шварц|Isaak Shvarts]]") == "tỉ lệ khoảng (~15625 ppm). Âm nhạc: Isaak Shvarts"
+    assert _clean("chiến tranh '''Đại đội độc lập''' và") == "chiến tranh Đại đội độc lập và"
+    assert _clean('| 2011 | Chính mình | style="background: #FDD; color: black;" class="no table-no2"\\|Đề cử |') == "| 2011 | Chính mình | Đề cử |"
+    assert _clean('nhiễm <i id="mwHg">C. difficile</i>. Tuy nhiên') == "nhiễm C. difficile. Tuy nhiên"
+
+
+def test_misplaced_wikitext_ref_heading_keeps_body():
+    """ "==Tham khảo==" sai chỗ (thân bài nằm dưới) chỉ bị bỏ dòng tiêu đề, không làm mất thân bài (bài "Emiri Miyasaka")."""
+    out = _clean("# Emiri Miyasaka\n==Tham khảo==\nEmiri Miyasaka là đại diện của Nhật Bản tại cuộc thi Hoa hậu Hoàn vũ năm 2009.")
+    assert out == "# Emiri Miyasaka\n\nEmiri Miyasaka là đại diện của Nhật Bản tại cuộc thi Hoa hậu Hoàn vũ năm 2009."
+    assert _clean("Thân bài.\n\n## External links\n- Trang chủ") == "Thân bài."
+
+
+def test_nested_pipes_empty_ratings_parens_county():
+    """Bảng lồng "\\|" gộp thành " · ", hộp đánh giá rỗng bỏ, " ()" rỗng bỏ (trừ ô bảng), số "6" sau quận lỵ / toạ độ bỏ."""
+    assert _clean("|  | \\| \\| Leptomeria \\| \\| \\| \\| Spirogardnera \\| \\| |") == "|  | Leptomeria · Spirogardnera |"
+    rating = "Bài.\n| Đánh giá chuyên môn |  |\n| Nguồn đánh giá |  |\n| Nguồn | Đánh giá |\n| --- | --- |\n| AllMusic |  |\n\nTiếp."
+    assert _clean(rating) == "Bài.\n\nTiếp."
+    assert _clean("- Chiều cao: 5,50 m ()\n- Chiều cao:  ()") == "- Chiều cao: 5,50 m"
+    assert _clean("| Ath | T | () | B |") == "| Ath | T | () | B |"
+    assert _clean("Quận lỵ đóng ở Mount Ayr6. Quận lỵ là Colby.6\nXong.") == "Quận lỵ đóng ở Mount Ayr. Quận lỵ là Colby.\nXong."
+    assert _clean("Quận lỵ là Alpha, diện tích 26.6 km") == "Quận lỵ là Alpha, diện tích 26.6 km"
+    assert _clean("nằm ở vị trí (45.409942, -122.560180)1.") == "nằm ở vị trí (45.409942, -122.560180)."
+    assert _clean("## Phân loài\n- - Liarea turriculata\n  - Liarea tu") == "## Phân loài\n- Liarea turriculata\n  - Liarea tu"
+    assert _clean("| Brasil | không khung | José Bustani |") == "| Brasil |  | José Bustani |"
+
+
+def test_code_blocks_restored_and_protected():
+    """Khối mã vỡ mỗi từ một dòng lấy lại từ wikitext; `[1]` và "#" trong mã không bị coi là chú thích / tiêu đề."""
+    text = "Ví dụ:\n```\nx\n \n=\n \n1\n;\n\n\nassert\n \nx\n \n>\n \n0\n;\n```\nXong."
+    wikitext = "Ví dụ:\n<syntaxhighlight lang=\"c\">\nx = 1;\nassert x > 0;\n</syntaxhighlight>"
+    assert clean_text(text, wikitext)[0] == "Ví dụ:\n```\nx = 1;\nassert x > 0;\n```\nXong."
+    code = "```\n# chú thích\nprint(a[1])\n```"
+    assert _clean(f"Mã:\n{code}") == f"Mã:\n{code}"
+
+
+def test_mathml_tree_keeps_latex():
+    """Khối ``` chứa cây MathML trải thành mỗi ký hiệu một dòng chỉ giữ công thức LaTeX ở cuối, đổi thành $$...$$."""
+    tree = "\n  \n\n    \n\n      \n\n        \nx\n\n        \n≡\n\n        \n2\n\n      \n\n    \n\n    \n{\\displaystyle x\\equiv 2}\n\n  \n\n\n"
+    assert _clean(f"Giải hệ\n```\n{tree}```\nXong.") == "Giải hệ\n$$x\\equiv 2$$\nXong."
+
+
+def test_repeated_table_blocks_dropped():
+    """Khối bảng lặp y hệt trong bài (cây {{clade}} bung ra) chỉ giữ lần đầu; khối khác nhau giữ."""
+    a, b = "|  | Leptomeria |\n|  | Spirogardnera |", "|  | Dufrenoya |\n|  | Phacellaria |"
+    assert _clean(f"Cây:\n\n{a}\n\n{b}\n\n{a}\n\n{b}") == f"Cây:\n\n{a}\n\n{b}"
+
+
+# ---------- cứu đoạn bảng / danh sách ở stage quality (WK-13) ----------
+
+def _score(text: str, lang: str = "vi", lang_score: float = 0.5) -> tuple[float, list[str]]:
+    """Chấm điểm một đoạn finewiki_vi như annotate_quality (gồm bước cứu prose_gate)."""
+    from vi_corpus.pipeline.quality import annotate_quality
+    row = {"text": text, "language": lang, "source_key": "finewiki_vi", "lang_score": lang_score, "lang_mix": json.dumps({lang: 1.0})}
+    annotate_quality([row], RunConfig(mix={"finewiki_vi": 1}))
+    return row["quality_score"], row["reason_codes"]
+
+
+def test_prose_gate_rescues_tables_and_lists():
+    """Bài tiếng Việt có bảng phim tên Anh / danh sách loài Latinh / bảng dân số được giữ, mang mã structured_content."""
+    films = "# Katie Findlay\nKatie Findlay (sinh ngày 28 tháng 8 năm 1990) là một nữ diễn viên người Canada.\n\n## Danh sách phim\n| Năm | Phim | Vai |\n| --- | --- | --- |\n" + \
+        "\n".join(f"| 201{i} | The Dark Stranger Part {i} | Leah Garrison |" for i in range(10))
+    score, codes = _score(films, "en")
+    assert score >= 55 and "structured_content" in codes and "lang_not_allowed" not in codes
+    species = "# Schrankia\nSchrankia là một chi bướm đêm thuộc họ Erebidae.\n\n## Các loài\n" + \
+        "\n".join(f"- Schrankia species{i} Butler, 18{i:02d}" for i in range(30))
+    assert _score(species, "en")[0] >= 55
+
+
+def test_prose_gate_keeps_rejecting_untranslated_and_junk():
+    """Đoạn văn xuôi chưa dịch (tiếng Anh) và bảng rác ô gộp bung vẫn bị loại; đoạn đang được giữ không bị đổi."""
+    english = "# Torrijas\nTorrijas là một đô thị.\n" + " ".join(["This village stands very close to the ski resort in the mountains and the fiesta takes place."] * 6)
+    assert "lang_not_allowed" in _score(english, "en")[1]
+    junk = "\n".join("| " + " | ".join(["Rồng: 3 ⋅ Trụ: 8 ⋅ Vàng: 65k"] * 8) + f" | Trận {i} |" for i in range(20))
+    assert _score(junk)[0] < 55
+    fine = "Hà Nội là thủ đô của Việt Nam, có lịch sử hơn một nghìn năm và là trung tâm chính trị, văn hoá của cả nước."
+    assert _score(fine, lang_score=0.99) == (100.0, [])
+
+
+def test_prose_gate_fingerprint_only_for_wiki():
+    """Trường prose_gate chỉ vào vân tay stage quality khi bật (nguồn khác giữ vân tay cũ)."""
+    assert "prose_gate" not in json.dumps(stage_params("quality", RunConfig(mix={"sea_pile_v2": 1})))
+    assert "prose_gate" in json.dumps(stage_params("quality", RunConfig(mix={"finewiki_vi": 1})))

@@ -19,6 +19,8 @@ file được băm vào vân tay stage, nên sửa danh sách / ngưỡng thì s
 - Nguồn trong `exempt_sources` (nguồn tuyển chọn: luật, bản án, bài báo khoa học, giáo trình, sách, wiki, hội thoại sea_instruct) không bị chấm: đo trên mẫu
   anle thì bản án về tội đánh bạc dày cụm "cá độ bóng đá", "tiền cược" không kém trang cá cược. Stage thực chất nhắm nguồn web
   (fineweb2_vi, SEA).
+Lớp riêng theo nguồn (`vi_corpus.fineweb2.junk`, chỉ fineweb2_vi): rác web (bài bị máy thay từ đồng nghĩa, chữ giả, trang spam, trang cờ bạc /
+khiêu dâm nhận theo URL). Chỉ vào vân tay khi --mix có nguồn đó, nên kết quả của nguồn khác (SEA) không đổi.
 Tầng 2 (thù ghét / công kích, bộ phân loại nhỏ) và tầng 3 (LLM judge đo độ chính xác, K-06): CHƯA code; chỗ móc là `TIERS`
 (thêm hàm (rows, cfg) -> thống kê, đổi status giống tầng 1).
 
@@ -36,6 +38,8 @@ from pathlib import Path
 
 import pyarrow as pa
 import pyarrow.parquet as pq
+
+from vi_corpus.fineweb2 import junk as fineweb2_junk
 
 CONTENT_VERSION = "1"  # đổi luật trong code (cách khớp, cách gộp theo văn bản) thì nâng số này
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -152,7 +156,10 @@ def file_digest(path: Path) -> str:
 def identity(cfg) -> dict:
     """Phần của vân tay stage content: phiên bản code, phiên bản + mã băm danh sách, tầng đang bật."""
     path = keywords_path(cfg)
-    return {"version": CONTENT_VERSION, "keywords": [lexicon_for(cfg).version, file_digest(path)], "tiers": list(TIERS)}
+    out = {"version": CONTENT_VERSION, "keywords": [lexicon_for(cfg).version, file_digest(path)], "tiers": list(TIERS)}
+    if fineweb2_junk.SOURCES & set(getattr(cfg, "mix", {})):  # lớp riêng của fineweb2_vi: chỉ vào vân tay khi mix có nguồn đó
+        out["fineweb2_junk"] = fineweb2_junk.identity(file_digest)
+    return out
 
 
 def _words(text: str) -> int:
@@ -214,7 +221,7 @@ def scan_rows(rows: list[dict], lex: Lexicon) -> list[dict]:
 
 def reason_code(lex: Lexicon, name: str) -> str:
     """Reason code của một nhóm (vd content_gambling)."""
-    return lex.categories[name].get("reason", f"content_{name}")
+    return lex.categories.get(name, {}).get("reason", f"content_{name}")  # nhóm của lớp riêng theo nguồn không nằm trong lexicon
 
 
 def apply_side(rows: list[dict], side: list[dict], lex: Lexicon) -> dict:
@@ -260,6 +267,10 @@ def run_content(rows: list[dict], cfg) -> tuple[list[dict], dict]:
         part, st = fn(rows, cfg)
         side.extend(part)
         stats[name] = st
+    if any(r["source_key"] in fineweb2_junk.SOURCES for r in rows):
+        part = fineweb2_junk.scan(rows, fineweb2_junk.rules(file_digest), lexicon_for(cfg))
+        side.extend(part)
+        stats["fineweb2_junk"] = {"flagged_chunks": len(part)}
     return side, stats
 
 

@@ -135,10 +135,10 @@ def row_to_record(spec: SourceSpec, rel_path: str, row: dict, stats: Counter) ->
     """
     Một dòng FineWiki thành bản ghi schema chung; None nếu sau làm sạch không còn chữ.
 
-    `row["wikitext"]` (nếu có) chỉ dùng để dò bài cụt, không vào bản ghi.
+    `row["wikitext"]` (nếu có) chỉ dùng để dò bài cụt và khôi phục khối mã vỡ, không vào bản ghi.
     """
     raw = row.get("text") or ""
-    text, st = clean_text(raw)
+    text, st = clean_text(raw, row.get("wikitext"))
     if not text:
         stats["empty_after_clean"] += 1
         return None

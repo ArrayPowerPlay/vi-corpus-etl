@@ -36,7 +36,7 @@ from pathlib import Path
 
 from vi_corpus.common.defects import (GIBBERISH_MIN_TOKENS, dropped_letters_runs, gibberish_ratio, joined_words_hits,
                                       tone_shift_hits)
-from vi_corpus.common.garbled import (DEFAULT_THRESHOLDS, GARBLED_HARD_RATIO, GARBLED_MIN_WORDS, garbled_ratio, hyphen_lost,
+from vi_corpus.common.garbled import (GARBLED_HARD_RATIO, GARBLED_MIN_WORDS, garbled_ratio, hyphen_lost,
                                       latin_tokens, load_unaccented, load_vocab, reversed_gain, unaccented_ratio)
 from vi_corpus.common.references import reference_share
 from vi_corpus.pipeline.config import RunConfig, SourceProfile
@@ -205,7 +205,7 @@ def score_metrics(m: dict, lang: str | None, profile: SourceProfile, lang_score:
         reasons.append("private_use_chars")
     if profile.font_checks and m.get("junk_script_chars", 0) >= JUNK_HARD_CHARS and m.get("junk_share", 1.0) >= profile.junk_min_share:
         reasons.append("math_font_junk")
-    if profile.font_checks and m.get("unaccented", 0.0) >= DEFAULT_THRESHOLDS.nodiac:
+    if profile.font_checks and m.get("unaccented", 0.0) >= profile.nodiac_hard:
         reasons.append("lost_diacritics")
     if m.get("reversed_gain", 0.0) >= REVERSED_HARD:
         reasons.append("reversed_text")
@@ -308,6 +308,25 @@ def unaccented_identity(cfg: RunConfig) -> list | None:
     return _file_identity(cfg.unaccented)
 
 
+def _rescore_prose(row: dict, m: dict, profile: SourceProfile, score: float, codes: list[str], vocab, unaccented) -> tuple[float, list[str]]:
+    """
+    Chấm lại một đoạn band D theo phần văn xuôi (vi_corpus.finewiki.gate, nguồn bật SourceProfile.prose_gate). Chỉ nhận kết quả mới khi đoạn
+    thoát band D, và gắn thêm mã `structured_content`; ngược lại trả điểm và mã cũ.
+    """
+    from dataclasses import replace
+
+    from vi_corpus.finewiki.gate import PROSE_REP_HARD, gated_view
+
+    gated = gated_view(row["text"] or "", m, row["language"], profile.allowed_langs, lambda t: compute_metrics(t, vocab, unaccented))
+    if gated is None:
+        return score, codes
+    view, lang = gated
+    new_score, new_codes = score_metrics(view, lang, replace(profile, rep_hard=max(profile.rep_hard, PROSE_REP_HARD)), row.get("lang_score") if lang == row["language"] else None, row.get("lang_mix"))
+    if band_of(new_score) == "D":
+        return score, codes
+    return new_score, [*new_codes, "structured_content"]
+
+
 def annotate_quality(rows: list[dict], cfg: RunConfig) -> list[dict]:
     """
     Điền quality_metrics, quality_score, quality_band, reason_codes cho mọi bản ghi (sửa tại chỗ, trả lại chính list đó).
@@ -320,6 +339,9 @@ def annotate_quality(rows: list[dict], cfg: RunConfig) -> list[dict]:
         m = compute_metrics(row["text"] or "", vocab, unaccented)
         score, codes = score_metrics(m, row["language"], cfg.profile(row["source_key"]), row.get("lang_score"),
                                      row.get("lang_mix"))
+        profile = cfg.profile(row["source_key"])
+        if profile.prose_gate and band_of(score) == "D":  # WK-13 (finewiki_vi): chấm lại trên văn xuôi, chỉ để cứu đoạn bảng / danh sách
+            score, codes = _rescore_prose(row, m, profile, score, codes, vocab, unaccented)
         row["quality_metrics"] = json.dumps({k: round(v, 4) for k, v in m.items()})
         row["quality_score"] = round(score, 1)
         row["quality_band"] = band_of(score)

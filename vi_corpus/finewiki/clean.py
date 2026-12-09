@@ -27,6 +27,10 @@ Chỉ xoá những gì chắc chắn là rác của bước dựng HTML -> markd
    Dòng có chữ số giống nhau ở mọi ô ("| 0 | 0 | 0 |") là dữ liệu thật nên không gộp. Dòng mọi ô rỗng ("| | |", cây phân loại `{{clade}}` bung ra) bị bỏ.
 10. `[[` / `]]` lẻ của liên kết wikitext hỏng ("loài thực vật]] thuộc họ") bị bỏ; ngoặc có cặp trên cùng dòng (mã "a[b[i]]") giữ.
 
+11. Rác tìm được khi đọc tay mẫu (WK-12, CLEAN 6): khối mã vỡ, bàn cờ, chú thích dân số tiếng Anh, chữ giao diện, mã wiki chưa dựng,
+   bảng lồng nhau, hộp đánh giá rỗng, ngoặc rỗng, số dính sau quận lỵ, mục tham khảo tiêu đề tiếng Anh: xem vi_corpus.finewiki.residue.
+   Khối mã ``` được giấu đi trước mọi luật (trước đó `[1]` trong mã bị coi là chú thích, chú thích "#" của Python bị coi là tiêu đề rỗng).
+
 Không xử lý (lỗi chấp nhận, NS-75): số mũ bị dẹp (`10⁶` thành `106`), infobox không có trong `text`. Lỗ số liệu do bản mẫu không dựng được
 ("quận có dân số người.") chỉ được đếm (`value_holes`), không sửa.
 Nâng CLEAN_VERSION khi đổi một luật để stage ingest tự chạy lại (vân tay ingest, vi_corpus.pipeline.runner.stage_params).
@@ -35,7 +39,9 @@ Nâng CLEAN_VERSION khi đổi một luật để stage ingest tự chạy lại
 import re
 from collections import Counter
 
-CLEAN_VERSION = "5"  # 5 = bỏ "[[" / "]]" lẻ (liên kết wikitext hỏng: "loài thực vật]] thuộc", ~0,15% bài);  4 = rút cả dòng kẻ có ô "--";  3 = đếm lỗ số liệu (value_holes, chỉ đếm);  2 = bỏ dòng bảng mọi ô rỗng (cây phân loại `{{clade}}` bung thành "| | |", WK-08)
+from vi_corpus.finewiki import residue
+
+CLEAN_VERSION = "8"  # 8 = "- - X" -> "- X", ô "không khung" rỗng;  7 = bỏ khối bảng lặp y hệt trong bài (cây {{clade}} bung);  6 = rác đọc tay WK-12 (vi_corpus.finewiki.residue): giữ / khôi phục khối mã, bàn cờ, chú thích dân số, mã wiki sót, chữ giao diện;  5 = bỏ "[[" / "]]" lẻ (liên kết wikitext hỏng: "loài thực vật]] thuộc", ~0,15% bài);  4 = rút cả dòng kẻ có ô "--";  3 = đếm lỗ số liệu (value_holes, chỉ đếm);  2 = bỏ dòng bảng mọi ô rỗng (cây phân loại `{{clade}}` bung thành "| | |", WK-08)
 
 _MATH_OPEN = re.compile(r"\{\\(?:displaystyle|textstyle)\b\s*")
 _PLACEHOLDER = "\x00M{}\x00"
@@ -51,8 +57,11 @@ REF_HEADINGS = frozenset({
     "tham khảo", "chú thích", "liên kết ngoài", "liên kết bên ngoài", "đọc thêm", "xem thêm", "sách tham khảo", "tài liệu tham khảo",
     "nguồn tham khảo", "thư mục tham khảo", "tham khảo và chú thích", "chú thích và tham khảo", "ghi chú và tham khảo",
     "tham khảo và ghi chú", "chú thích và nguồn", "tư liệu tham khảo", "nguồn và chú thích", "liên kết và tham khảo", "tham khảo và liên kết ngoài",
+    "external links", "references", "further reading", "bibliography", "footnotes", "citations", "see also",  # mục chưa dịch (182 bài)
 })
-REF_HEADINGS_IF_LIST = frozenset({"liên kết", "nguồn", "chú giải", "ghi chú", "thư mục", "tài liệu", "đọc thêm và liên kết ngoài"})
+REF_HEADINGS_IF_LIST = frozenset({"liên kết", "nguồn", "chú giải", "ghi chú", "thư mục", "tài liệu", "đọc thêm và liên kết ngoài", "notes", "sources",
+                                  "tìm hiểu thêm", "tác phẩm nguồn", "công trình được trích dẫn", "nguồn trích dẫn", "nguồn thứ cấp",
+                                  "nghiên cứu thêm", "sách tham khảo chính"})
 LIST_SHARE = 0.6  # mục REF_HEADINGS_IF_LIST bị bỏ khi >= tỷ lệ này số dòng có chữ của thân mục là dòng danh sách / chú thích
 _LIST_LINE = re.compile(r"^\s*(?:[-*•]|\d+\.)\s|↑")
 
@@ -243,9 +252,13 @@ def _drop_stray_brackets(line: str, stats: Counter) -> str:
     return "".join(out)
 
 
-def clean_text(text: str) -> tuple[str, Counter]:
+def clean_text(text: str, wikitext: str | None = None) -> tuple[str, Counter]:
     """
     Làm sạch chữ của một bài (xem docstring module).
+
+    Args:
+        text:     Cột `text` của FineWiki.
+        wikitext: Cột `wikitext` (tuỳ chọn), chỉ dùng để khôi phục ngắt dòng của khối mã bị vỡ.
 
     Returns:
         (chữ đã làm sạch, bộ đếm số chỗ đã sửa theo từng luật). Chữ rỗng thì trả ("", Counter()).
@@ -255,20 +268,28 @@ def clean_text(text: str) -> tuple[str, Counter]:
         return "", stats
     text = _sub_count(_INTERLANG, "", text, stats, "interlang_links")  # trước khi đổi \xa0
     text = text.replace("\xa0", " ").replace("\ufeff", "")
+    text, code = residue.protect_code(text, wikitext, stats)
     text, spans = convert_math(text, stats)
+    text = residue.strip_wiki_markup(text, stats, REF_HEADINGS | REF_HEADINGS_IF_LIST)
     text = _FOOTNOTE_LINE.sub(lambda m: _footnote(m, stats), text)
-    text = drop_sections(text, stats)
     text = _sub_count(_TEMPLATE_LINE, "", text, stats, "template_lines")
     for pattern in _ERRORS:
         text = _sub_count(pattern, "", text, stats, "error_messages")
+    text = residue.strip_ui_text(text, stats)
     text = _sub_count(_HTML_TAG, " ", text, stats, "html_tags")
     text = _sub_count(_PAGE_REF, "", text, stats, "page_refs")
     text = _sub_count(_CITE, "", text, stats, "citations")
+    text = residue.clean_table_residue(text, stats)
     text = clean_tables(text, stats)
+    text = residue.drop_empty_ratings(text, stats)
+    text = residue.drop_repeated_table_blocks(text, stats)
     text = "\n".join(_drop_stray_brackets(ln, stats) for ln in text.split("\n"))
+    text = residue.clean_small_residue(text, stats)
+    text = drop_sections(text, stats)  # sau cùng: mục chỉ còn rác đã bỏ ở trên trở thành tiêu đề rỗng
     text = restore_math(text, spans)
     text = "\n".join(ln.rstrip() for ln in text.split("\n"))
+    text = _BLANK_LINES.sub("\n\n", text).strip()
     holes = len(_VALUE_HOLE.findall(text))
     if holes:
         stats["value_holes"] = holes
-    return _BLANK_LINES.sub("\n\n", text).strip(), stats
+    return residue.restore_code(text, code), +stats

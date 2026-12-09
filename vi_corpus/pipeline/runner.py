@@ -57,6 +57,7 @@ from vi_corpus.pipeline import (
     reduce,
     spans,
 )
+from vi_corpus.fineweb2.clean import CLEAN_VERSION as CLEAN_VERSION_FINEWEB2
 from vi_corpus.pipeline.config import RunConfig
 from vi_corpus.pipeline.ingest import INGEST_VERSION, ingest, input_files
 from vi_corpus.pipeline.tokens import get_counter
@@ -94,12 +95,12 @@ INVENTORY_THREADS = 64  # số luồng stat file đầu vào khi lập vân tay 
 
 PROFILE_FIELDS = {"ingest": ("chunked",), "prepare": ("chunked", "split_long", "in_doc_line_clean", "cross_line_clean", "keep_table_cells"),
                   "quality": ("min_words", "max_words", "min_alpha", "web_checks", "allowed_langs", "min_lang_score",
-                              "odd_words", "perplexity", "rep_soft", "rep_hard", "rep_raw_hard", "digit_soft", "symbol_soft", "junk_min_share", "garbled_check"),
+                              "odd_words", "perplexity", "rep_soft", "rep_hard", "rep_raw_hard", "digit_soft", "symbol_soft", "junk_min_share", "garbled_check", "nodiac_hard", "prose_gate"),
                   "dedup": ("dedup_group", "dedup_ident", "fuzzy_min_words")}
 
 
 # Trường hồ sơ thêm sau (V-32): chỉ vào vân tay khi khác mặc định, để vân tay các lần chạy cũ của nguồn khác không đổi.
-OPTIONAL_PROFILE_FIELDS = {"rep_soft": 0.3, "rep_hard": 0.5, "rep_raw_hard": 0.8, "digit_soft": 0.3, "symbol_soft": 0.35, "dedup_ident": False, "junk_min_share": 0.0, "garbled_check": True, "fuzzy_min_words": 0}
+OPTIONAL_PROFILE_FIELDS = {"rep_soft": 0.3, "rep_hard": 0.5, "rep_raw_hard": 0.8, "digit_soft": 0.3, "symbol_soft": 0.35, "dedup_ident": False, "junk_min_share": 0.0, "garbled_check": True, "fuzzy_min_words": 0, "prose_gate": False, "nodiac_hard": 0.02}
 
 
 # Chỉ còn dùng để dựng lại vân tay theo cách băm cũ (_OldScheme): các nguồn này khi đó chỉ được băm khi có trong --mix.
@@ -179,6 +180,16 @@ def _finepdfs_version() -> str:
     return RECORDS_VERSION
 
 
+def _stbook_clean_version() -> str:
+    """
+    Phiên bản bộ làm sạch stbook (vi_corpus.stbook.clean.CLEAN_VERSION) và bộ đọc bố cục trang (vi_corpus.stbook.layout.LAYOUT_VERSION),
+    nhập muộn để nguồn khác không phải nạp module.
+    """
+    from vi_corpus.stbook.clean import CLEAN_VERSION
+    from vi_corpus.stbook.layout import LAYOUT_VERSION
+    return f"{CLEAN_VERSION}+layout{LAYOUT_VERSION}"
+
+
 def _anle_clean_version() -> str:
     """Phiên bản làm sạch của adapter anle (vi_corpus.anle.records.CLEAN_VERSION), nhập muộn để nguồn khác không phải nạp module."""
     from vi_corpus.anle.records import CLEAN_VERSION
@@ -191,6 +202,12 @@ def _finewiki_version() -> str:
     return adapter_version()
 
 
+def _prose_gate_version() -> str:
+    """Phiên bản bộ cứu đoạn bảng / danh sách của finewiki_vi (vi_corpus.finewiki.gate.GATE_VERSION), nhập muộn."""
+    from vi_corpus.finewiki.gate import GATE_VERSION
+    return GATE_VERSION
+
+
 def stage_params(name: str, cfg: RunConfig, old: _OldScheme | None = None) -> dict:
     """
     Tham số (và phiên bản code) quyết định kết quả của một stage; đổi bất kỳ giá trị nào thì stage đó và các stage sau
@@ -201,8 +218,10 @@ def stage_params(name: str, cfg: RunConfig, old: _OldScheme | None = None) -> di
                            "profiles": _profiles(cfg, "ingest", old), "hyphen_lm": cfg.hyphen_lm_model,
                            **({"shard": list(cfg.shard)} if cfg.shard else {}),
                            **({"finepdfs": _finepdfs_version()} if any(k.startswith("finepdfs") for k in cfg.mix) else {}),  # đổi chẻ trang / meta của adapter thì ingest chạy lại
+                           **({"stbook_clean": _stbook_clean_version()} if "stbook" in cfg.mix else {}),  # đổi vi_corpus/stbook/clean.py thì ingest chạy lại
                            **({"anle_clean": _anle_clean_version()} if "anle" in cfg.mix else {}),  # AL-04..06: đổi clean.py / pii.py thì ingest chạy lại
                            **({"finewiki": _finewiki_version()} if "finewiki_vi" in cfg.mix else {}),  # WK-02: đổi vi_corpus/finewiki/clean.py / truncation.py thì ingest chạy lại
+                           **({"fineweb2_clean": CLEAN_VERSION_FINEWEB2} if "fineweb2_vi" in cfg.mix else {}),  # đổi vi_corpus/fineweb2/clean.py thì ingest chạy lại
                            **({"ids_file": hashlib.sha256(Path(cfg.ids_file).read_bytes()).hexdigest()} if cfg.ids_file else {})},  # chỉ khi đặt, để vân tay các lần chạy cũ không đổi (VS-06)
         "prepare": lambda: {"normalizer": normalize.NORMALIZER_VERSION, "lines": lines.LINES_VERSION,
                             "chunk": chunk.CHUNK_VERSION, "minhash": dedup.MINHASH_VERSION, "tokenizer": cfg.tokenizer,
@@ -216,6 +235,7 @@ def stage_params(name: str, cfg: RunConfig, old: _OldScheme | None = None) -> di
                             "vocab": _aux_identity(quality.vocab_identity(cfg), old and old.syllables, old),
                             "unaccented": _aux_identity(quality.unaccented_identity(cfg), old and old.unaccented, old),
                             "perplexity": [cfg.perplexity_model, quality.PPL_HIGH] if cfg.perplexity_model else None,
+                            **({"prose_gate": _prose_gate_version()} if any(cfg.profile(k).prose_gate for k in cfg.mix) else {}),  # WK-13, chỉ khi bật
                             "profiles": _profiles(cfg, "quality", old)},
         "dedup": lambda: {"version": dedup.DEDUP_VERSION, "minhash": dedup.MINHASH_VERSION, "keep_bands": cfg.keep_bands,
                           "rights_gate": cfg.rights_gate, "fuzzy": cfg.fuzzy_threshold,

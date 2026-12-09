@@ -19,6 +19,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from vi_corpus.common.registry import SourceSpec
+from vi_corpus.fineweb2.clean import restore_lookalikes
 from vi_corpus.pipeline.config import TAKE_ALL, RunConfig
 from vi_corpus.sea.reader import _iter_rows, row_to_record, source_files
 
@@ -101,6 +102,12 @@ def iter_text_source(spec: SourceSpec, data_root: Path, cfg: RunConfig) -> Itera
             yield row_to_record(spec, rel, i, row, with_meta=True)
 
 
+def _clean_source_text(spec: SourceSpec, rec: dict) -> None:
+    """Làm sạch ký tự riêng theo nguồn (sửa tại chỗ): fineweb2_vi đổi chữ giả về chữ Latinh (vi_corpus.fineweb2.clean); source_sha256 vẫn là của chữ gốc."""
+    if spec.key == "fineweb2_vi":
+        rec["text"], _ = restore_lookalikes(rec["text"] or "")
+
+
 def iter_row_group_source(spec: SourceSpec, data_root: Path, cfg: RunConfig) -> Iterator[dict]:
     """
     Đọc hết nguồn parquet có ít file nhưng mỗi file rất nhiều row group (fineweb2_vi): row group thứ k (đếm liên tục qua mọi file) thuộc phần k % N.
@@ -119,6 +126,7 @@ def iter_row_group_source(spec: SourceSpec, data_root: Path, cfg: RunConfig) -> 
             if k % n_shard == i_shard:
                 for i, row in enumerate(pf.read_row_group(group, columns=cols).to_pylist()):
                     rec = row_to_record(spec, rel, offset + i, row)
+                    _clean_source_text(spec, rec)
                     rec["meta"] = json.dumps({c: row[c] for c in cols if c != spec.text_col}, ensure_ascii=False)
                     yield rec
             offset += rows
@@ -160,7 +168,10 @@ def sample_text_source(spec: SourceSpec, data_root: Path, n: int, cfg: RunConfig
         picked = (_sample_parquet(path, spec.text_col, k, rng) if spec.fmt in ("parquet", "parquet_rg")
                   else _sample_jsonl_gz(path, k, rng))
         rel = str(path.relative_to(data_root)) if path.is_relative_to(data_root) else str(path)
-        records.extend(row_to_record(spec, rel, i, row, with_meta=True) for i, row in picked)
+        for i, row in picked:
+            rec = row_to_record(spec, rel, i, row, with_meta=True)
+            _clean_source_text(spec, rec)
+            records.append(rec)
     if len(records) < n:
         logger.warning("Nguồn %s: chỉ lấy được %d/%d mẫu", spec.key, len(records), n)
     return records
@@ -224,9 +235,10 @@ def input_files(spec: SourceSpec, data_root: Path, chunked: bool, shard: tuple[i
         from vi_corpus.finepdfs.layout import SELECTED_REL, TOPICS_REL, parquet_files
         extra = [data_root / SELECTED_REL, data_root / TOPICS_REL]
         return parquet_files(spec, data_root) + [p for p in extra if p.is_file()]
-    if spec.key == "stbook":
+    if spec.key == "stbook":  # kết quả OCR + bố cục trang (gạch chú thích, ST-02): tính lại bố cục thì ingest chạy lại
+        from vi_corpus.stbook.layout import LAYOUT_DIR
         from vi_corpus.stbook.ocr_books import OCR_DIR
-        return sorted((data_root / OCR_DIR).glob("*/*.json"))
+        return sorted((data_root / OCR_DIR).glob("*/*.json")) + sorted((data_root / LAYOUT_DIR).glob("*/*.json"))
     if spec.key == "giao_trinh":
         from vi_corpus.giao_trinh.extract import TEXT_DIR
         return sorted((data_root / TEXT_DIR).glob("*.json"))

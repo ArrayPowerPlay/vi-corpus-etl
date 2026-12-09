@@ -45,6 +45,7 @@ class SourceProfile:
         font_checks:      Bật hai mã cứng dò chữ hỏng do font / OCR: math_font_junk (chữ Ấn Độ / Ả Rập / Thái) và lost_diacritics (mất dấu).
                           Tắt với hội thoại SFT (SEA-Instruct, vòng 1 SEA-4k): bản dịch Thái / Sanskrit, tên biến trong code, LaTeX là nội dung thật
                           chứ không phải rác font, trong khi nguồn này không đi qua OCR / PDF nên không có lỗi font để dò.
+        nodiac_hard:      Ngưỡng cứng của lost_diacritics (tỷ lệ từ trần thông dụng). Mặc định 0,02 (trang PDF); fineweb2_vi 0,05 (FW-L1). Chỉ vào vân tay khi khác mặc định.
         junk_min_share:   math_font_junk chỉ áp khi chữ Ấn Độ / Ả Rập / Thái chiếm ít nhất tỷ lệ này trên ký tự không trắng (mặc định 0 = chỉ cần đủ số ký tự).
                           FinePDFs đặt 0,15 (đọc tay: Việt + Ả Rập 1-10% là nội dung thật): sách Việt có trích dẫn Ả Rập (Qur'an) / Thái là nội dung thật, chỉ đoạn toàn rác font mới bị loại (FP-A, NS-60).
         garbled_check:    Bật mã cứng garbled_font (từ có >= 2 dấu thanh, lỗi font PDF, J-10). Tắt với nguồn không đi qua PDF / OCR mà có nhiều tên riêng nước ngoài
@@ -83,6 +84,8 @@ class SourceProfile:
     junk_min_share: float = 0.0
     garbled_check: bool = True
     fuzzy_min_words: int = 0
+    nodiac_hard: float = 0.02
+    prose_gate: bool = False  # finewiki_vi (WK-13): đoạn bảng / danh sách bị band D được chấm lại trên phần văn xuôi (vi_corpus/finewiki/gate.py)
 
 
 PROFILES: dict[str, SourceProfile] = {
@@ -94,7 +97,8 @@ PROFILES: dict[str, SourceProfile] = {
     # chỉ giữ tiếng Việt và tiếng Anh (O-30 mục 1); đoạn có ngôn ngữ chính khác (Lào, Nga, Tây Ban Nha ...) bị loại
     # ở stage quality bằng mã lang_not_allowed. Lọc theo đoạn (~2 trang), nên cuốn ngoại ngữ bị loại gần hết còn
     # trang ngoại ngữ lẻ trong sách tiếng Việt chỉ mất khi cả đoạn là ngoại ngữ.
-    "stbook": SourceProfile(chunked=True, min_words=80, allowed_langs=("vi", "en")),
+    # stbook: OCR bằng VLM thỉnh thoảng bịa chữ vô nghĩa (trang chụp ảnh, bảng xoay ngang) nên bật odd_words.
+    "stbook": SourceProfile(chunked=True, min_words=80, allowed_langs=("vi", "en"), odd_words=True),
     # giữ sách tiếng Anh (P-08); ngưỡng lang_score thấp hơn vì giáo trình hay trộn Việt - Anh
     "giao_trinh": SourceProfile(chunked=True, min_words=80, allowed_langs=("vi", "en"), min_lang_score=0.5),
     # bài báo khoa học: giữ cả bản Việt và bản Anh (R-26, P-08); ngưỡng là điểm khởi đầu như giáo trình, chưa kiểm trên bài thật
@@ -128,7 +132,9 @@ PROFILES["finepdfs_edu_vi"] = SourceProfile(chunked=True, take_all=True, min_wor
 PROFILES["finepdfs_vi"] = PROFILES["finepdfs_edu_vi"]
 
 # FineWeb-2: văn bản web, cùng hồ sơ với SEA-PILE (ngưỡng chưa kiểm riêng trên FineWeb-2).
-PROFILES["fineweb2_vi"] = SourceProfile(web_checks=True, cross_line_clean=False, take_all=True)
+# nodiac_hard 0,05 (FW-L1, đọc tay 2026-12-08): ngưỡng 0,02 chung (đặt cho PDF) loại oan trang web có dấu mà chỉ lẫn vài cụm không dấu (từ khoá SEO, vài bình luận)
+# hay từ thật trùng chữ trần ("cua" = con cua, "CO2"); đoạn mất dấu thật ở từ 0,05 trở lên.
+PROFILES["fineweb2_vi"] = SourceProfile(web_checks=True, cross_line_clean=False, take_all=True, nodiac_hard=0.05)
 
 # finewiki_vi (WK-02, FineWiki): bài bách khoa đã làm sạch ở adapter (vi_corpus/finewiki/clean.py), không cắt theo trang (bài dài hơn chunk_max_tokens vẫn được cắt, split_long).
 # min_words=5: GIỮ bài sơ khai ngắn ("X là một loài bọ cánh cứng trong họ Y.", ~58% số bài dưới 50 token) cho tới khi chủ dự án chốt WK-Q3; ngưỡng mặc định 50 sẽ loại
@@ -139,8 +145,10 @@ PROFILES["fineweb2_vi"] = SourceProfile(web_checks=True, cross_line_clean=False,
 # fuzzy_min_words=150 (NS-80): đo trên 1/8 kho (159.500 bài), MinHash 0,8 gộp 560 bài thành 167 họ (loại 393 bài); 554/560 bài dưới 100 từ, 25/25 họ đọc tay
 # đều là bài KHÁC nhau cùng khuôn (xã Pháp cùng độ cao, dương xỉ cùng người mô tả + năm, đô thị Tây Ban Nha). Bài dưới 150 từ chỉ dedup y hệt / bao hàm;
 # bài dài vẫn dedup mờ để bản Wikipedia chép lại trong web crawl bị gộp về bản wiki (ưu tiên 0).
+# in_doc_line_clean=False (WK-14, CLEAN 6): bài wiki không có đầu / chân trang; luật dòng ngắn lặp xoá mất năm / tên trong danh sách ("- Linkin Park" x4, "- 1992").
+# prose_gate (WK-13): đoạn bảng / danh sách bị band D được chấm lại trên phần văn xuôi (vi_corpus/finewiki/gate.py).
 PROFILES["finewiki_vi"] = SourceProfile(take_all=True, min_words=5, cross_line_clean=False, keep_table_cells=True, font_checks=False, garbled_check=False,
-                                    fuzzy_min_words=150)
+                                    fuzzy_min_words=150, in_doc_line_clean=False, prose_gate=True)
 
 # Cơ cấu mặc định khi không chỉ định --mix (tỷ lệ, sẽ được quy về --total).
 DEFAULT_MIX: dict[str, int] = {"sea_pile_v2": 30, "sea_lion_pile_v1": 30, "sea_instruct_2602": 15, "stbook": 25}
