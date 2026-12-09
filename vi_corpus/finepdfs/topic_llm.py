@@ -16,22 +16,25 @@ from pathlib import Path
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from vi_corpus.finepdfs.topic_labels import ANSWER_SCHEMA, build_messages, parse_answer, prompt_hash
+from vi_corpus.finepdfs.topic_labels import ANSWER_SCHEMA, KEEP_LABELS, build_messages, parse_answer, prompt_hash
 from vi_corpus.finepdfs.vllm_fleet import VllmFleet
 
 logger = logging.getLogger("vi_corpus")
 
 ABORT_AFTER = 200  # đủ ngần này yêu cầu mà tỉ lệ lỗi mạng / server vượt ABORT_FRACTION thì dừng (server chết hẳn)
 ABORT_FRACTION = 0.2
+THINK_MAX_TOKENS = 4096  # tầng kiểm lại có suy nghĩ: trung bình ~560 token, 1500 làm cắt ~1% (đo 2026-12-04)
 
 
-def read_done(path: Path) -> set[str]:
-    """Id đã có nhãn trong file JSONL (bỏ qua dòng cuối ghi dở)."""
+def read_done(path: Path, ph: str | None = None) -> set[str]:
+    """Id đã có nhãn trong file JSONL (bỏ qua dòng cuối ghi dở); có `ph` thì chỉ tính nhãn của đúng prompt đó (đổi prompt thì gán lại)."""
     done: set[str] = set()
     if path.is_file():
         for line in path.read_text(encoding="utf-8").splitlines():
             try:
-                done.add(json.loads(line)["id"])
+                r = json.loads(line)
+                if ph is None or r.get("prompt_hash") == ph:
+                    done.add(r["id"])
             except (ValueError, KeyError):
                 continue
     return done
@@ -50,9 +53,14 @@ def read_labels(path: Path) -> list[dict]:
     return list(rows.values())
 
 
-def label_docs(fleet: VllmFleet, docs: list[dict], out_path: Path, model: str, threads_per_server: int = 64) -> dict[str, int]:
+def label_docs(fleet: VllmFleet, docs: list[dict], out_path: Path, model: str, threads_per_server: int = 64, think: bool = False,
+               fallback: dict[str, dict] | None = None) -> dict[str, int]:
     """
-    Gán nhãn cho `docs` (mỗi doc: id, host, token_count, head, mid), ghi nối vào `out_path`, bỏ qua id đã có.
+    Gán nhãn cho `docs` (mỗi doc: id, host, token_count, head, mid), ghi nối vào `out_path`, bỏ qua id đã có nhãn của prompt hiện tại.
+
+    Args:
+        think:    Gọi mô hình ở chế độ suy nghĩ (tầng kiểm lại).
+        fallback: {id: dòng nhãn tầng đầu}; đáp án hỏng sau hai lần hỏi thì giữ nhãn tầng đầu (cờ `verify_error`) thay vì `khac`.
 
     Returns:
         {"total", "skipped" (đã có), "labeled", "parse_error", "failed" (lỗi server, sẽ làm lại ở lần chạy sau)}.
@@ -60,7 +68,8 @@ def label_docs(fleet: VllmFleet, docs: list[dict], out_path: Path, model: str, t
     Raises:
         RuntimeError: tỉ lệ yêu cầu lỗi quá cao (server chết).
     """
-    done = read_done(out_path)
+    ph = prompt_hash()
+    done = read_done(out_path, ph)
     todo = [d for d in docs if d["id"] not in done]
     stats = {"total": len(docs), "skipped": len(docs) - len(todo), "labeled": 0, "parse_error": 0, "failed": 0}
     if not todo:
@@ -68,7 +77,6 @@ def label_docs(fleet: VllmFleet, docs: list[dict], out_path: Path, model: str, t
     out_path.parent.mkdir(parents=True, exist_ok=True)
     lock = threading.Lock()
     abort = threading.Event()  # đặt khi server chết: các luồng còn lại bỏ việc ngay thay vì chờ hết hàng đợi
-    ph = prompt_hash()
     t0 = time.time()
     fh = open(out_path, "a", encoding="utf-8")  # noqa: SIM115 — đóng ở cuối hàm
 
@@ -77,10 +85,13 @@ def label_docs(fleet: VllmFleet, docs: list[dict], out_path: Path, model: str, t
         if abort.is_set():
             return
         msgs = build_messages(d.get("host") or "", d.get("token_count"), d.get("head") or "", d.get("mid") or "")
+        kw = {"schema": ANSWER_SCHEMA, "think": True, "max_tokens": THINK_MAX_TOKENS} if think else {"schema": ANSWER_SCHEMA}
         try:
-            label, conf, reason, ok = parse_answer(fleet.chat(msgs, schema=ANSWER_SCHEMA))
+            label, conf, reason, ok = parse_answer(fleet.chat(msgs, **kw))
             if not ok:
-                label, conf, reason, ok = parse_answer(fleet.chat(msgs, schema=ANSWER_SCHEMA))
+                if think:
+                    kw["max_tokens"] = 2 * THINK_MAX_TOKENS  # temperature 0: hỏi lại y hệt thì hỏng y hệt
+                label, conf, reason, ok = parse_answer(fleet.chat(msgs, **kw))
         except RuntimeError as exc:
             with lock:
                 stats["failed"] += 1
@@ -89,6 +100,11 @@ def label_docs(fleet: VllmFleet, docs: list[dict], out_path: Path, model: str, t
                     raise RuntimeError(f"LLM lỗi {stats['failed']} / {stats['labeled'] + stats['failed']} yêu cầu: {exc}") from exc
             return
         row = {"id": d["id"], "label": label, "confidence": conf, "reason": reason, "parse_error": not ok, "model": model, "prompt_hash": ph}
+        first = (fallback or {}).get(d["id"])
+        if first is not None:
+            row["first_label"] = first["label"]
+            if not ok:
+                row.update(label=first["label"], confidence=first["confidence"], reason=first.get("reason", ""), parse_error=False, verify_error=True)
         with lock:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
             fh.flush()
@@ -105,6 +121,23 @@ def label_docs(fleet: VllmFleet, docs: list[dict], out_path: Path, model: str, t
     finally:
         fh.close()
     return stats
+
+
+def split_for_verify(first_path: Path, out_path: Path) -> dict[str, dict]:
+    """
+    Chuẩn bị tầng kiểm lại: chép nguyên nhãn tầng đầu thuộc nhóm BỎ sang `out_path`, trả về {id: dòng} của nhãn nhóm GIỮ còn phải kiểm.
+
+    Chỉ nhìn nhãn của prompt hiện tại; id đã có trong `out_path` thì bỏ qua (chạy lại được).
+    """
+    ph = prompt_hash()
+    done = read_done(out_path, ph)
+    todo = [r for r in read_labels(first_path) if r.get("prompt_hash") == ph and r["id"] not in done]
+    drop = [r for r in todo if r["label"] not in KEEP_LABELS]
+    if drop:
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(out_path, "a", encoding="utf-8") as fh:
+            fh.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in drop)
+    return {r["id"]: r for r in todo if r["label"] in KEEP_LABELS}
 
 
 def export_labels(jsonl_path: Path, out_path: Path, extra: dict | None = None) -> int:

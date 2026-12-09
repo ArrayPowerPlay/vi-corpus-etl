@@ -27,7 +27,7 @@ from vi_corpus.finepdfs.pages import clean_doc
 logger = logging.getLogger("vi_corpus")
 
 # Phiên bản code của adapter, nằm trong vân tay stage ingest khi nguồn có trong --mix (đổi chẻ trang / meta thì ingest chạy lại, không đụng nguồn khác).
-RECORDS_VERSION = "2"  # 2 = FP-A: bỏ trang font VNI, sửa ñ -> đ
+RECORDS_VERSION = "4"  # 4 = bỏ trang VNI-Windows, đổi / bỏ trang TCVN3; 3 = tách chữ dính của docling (fix_fused); 2 = FP-A: bỏ trang font VNI, sửa ñ -> đ
 ROWS_PER_UNIT_SAMPLE = 50  # chế độ lấy mẫu: mỗi row group chỉ lấy ngần này văn bản ngẫu nhiên để mẫu trải đều trên nhiều row group
 SAMPLE_OVERSHOOT = 3  # chế độ lấy mẫu: đọc đủ ngần này lần số token cần (stage chunk lấy mẫu xuống số đoạn yêu cầu)
 
@@ -74,7 +74,7 @@ def row_to_record(spec: SourceSpec, rel_path: str, row: dict, topics: dict, with
             "extractor": row.get("extractor"), "is_truncated": row.get("is_truncated"), "token_count_hf": row.get("token_count"),
             "n_pages": st.pages, "fw_edu_max": max(fw) if fw else None, "fw_edu_mean": _mean(fw), "duplicate_count": row.get("duplicate_count"),
             "topic": topic, "topic_prob": prob, "topic_tier": tier,
-            "page_lines_removed": st.lines_removed, "pages_dropped_lang": st.dropped_lang, "pages_dropped_empty": st.dropped_empty, "pages_dropped_vni": st.dropped_vni, "pages_enye_fixed": st.enye_fixed,
+            "page_lines_removed": st.lines_removed, "pages_dropped_lang": st.dropped_lang, "pages_dropped_empty": st.dropped_empty, "pages_dropped_vni": st.dropped_vni, "pages_enye_fixed": st.enye_fixed, "words_fused_fixed": st.fused_fixed, "pages_tcvn3_fixed": st.tcvn3_fixed,
         }, ensure_ascii=False)
     return rec
 

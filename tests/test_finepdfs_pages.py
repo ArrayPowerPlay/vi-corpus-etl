@@ -2,7 +2,7 @@
 Test chẻ trang và làm sạch theo trang của FinePDFs (vi_corpus/finepdfs/pages.py), không cần mạng.
 """
 
-from vi_corpus.finepdfs.pages import clean_doc, page_bounds, split_pages
+from vi_corpus.finepdfs.pages import clean_doc, page_bounds, split_pages, fix_fused
 from vi_corpus.finepdfs.layout import normalize_id
 
 
@@ -97,3 +97,37 @@ def test_fp_a_vni_va_enye():
     assert "đ" in fix_enye(vi) and "ñ" not in fix_enye(vi)
     pali = "Paṇḍitānañca sippañca Dānañca katapuññatā. " * 10
     assert fix_enye(pali) == pali
+
+
+def test_tach_chu_dinh():
+    """Chữ dính của docling được tách khi văn bản có nhiều kiểu dính; tên phiên âm và văn bản ít lỗi giữ nguyên."""
+    base = ("Chúng ta về các nơi số người từ Hải để làm thiết bị tia được thể có cả và vào tập giả thì sẽ thấy vấn đề Giê "
+            "chỉ đó mà rào cản nỗ lực quả hợp ")
+    bad = "vềcác sốngười TừHải đểlàm bịtia thểđược cóthểđược vàtập giảthì nỗlực hiệuquả Giêsu Môsê hoàng khuỷu"
+    out, n = fix_fused(base * 3 + bad)
+    assert n >= 8
+    for w in ("về các", "số người", "Từ Hải", "để làm", "bị tia", "thể được", "có thể được", "và tập", "giả thì", "nỗ lực"):
+        assert w in out
+    assert "Giêsu" in out and "Môsê" in out and "hoàng khuỷu" in out
+    it = base * 50 + "vềcác Giêsu"
+    assert fix_fused(it) == (it, 0)
+
+
+def test_trang_vni_windows():
+    """Trang gõ kiểu VNI-Windows bị nhận ra; một tên Pháp lặp lại và tiếng Việt thường thì không."""
+    from vi_corpus.finepdfs.pages import is_vni_page
+
+    assert is_vni_page("Noùi doái: Noùi chung laø nhöõng lôøi khoâng ñuùng söï thaät, chuyeân khoâng noùi coù " * 3)
+    assert not is_vni_page("Jacques và Raïssa tham dự các giảng khóa của triết gia ở trường học lớn. " + "Triết lý đưa ra giải pháp thay thế cho chủ nghĩa duy vật. " * 30)
+    assert not is_vni_page("Triết lý của Bergson đưa ra một giải pháp thay thế cho chủ nghĩa duy vật, hoa hoè loà xoà. " * 5)
+
+
+def test_trang_tcvn3():
+    """Trang TCVN3 được đổi sang Unicode; trang font VPS (đổi ra rác) bị bỏ; trang thường giữ nguyên."""
+    from vi_corpus.finepdfs.pages import fix_tcvn3
+
+    out = fix_tcvn3("C¨n bËc hai cña mét sè a kh«ng ©m lµ sè x sao cho x b»ng a. " * 3)
+    assert "Căn bậc hai của một số" in out
+    assert fix_tcvn3("ði«u lành và làm ðßþc ði«u lành s¨ ðßa lÕ i kªt quä t¯t ngß¶i " * 3) is None
+    s = "Căn bậc hai của một số không âm."
+    assert fix_tcvn3(s) == s

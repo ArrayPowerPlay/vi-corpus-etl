@@ -1,5 +1,7 @@
 # FinePDFs (`finepdfs_edu_vi`, `finepdfs_vi`): thiết kế pipeline xử lý
 
+> **Cập nhật 2026-12-08**: **cả hai bộ đã chạy cả kho** (NS-64..NS-70): Edu 1.259.439 đoạn / 1,34 tỷ token, `finepdfs_vi` 73.745 văn bản → 544.879 đoạn / 585 triệu (mọi ngôn ngữ); đã đẩy MinIO, chưa lên HF. Bộ lọc chủ đề đổi prompt v7 + tầng kiểm Qwen3-30B-A3B (NS-69). Phần "chưa chạy cả kho" và các số ước tính bên dưới là lúc thiết kế.
+>
 > Lập 2026-11-20 sau khi chủ dự án chốt các quyết định NS-25 … NS-30 (`docs/project/DECISION_LOG.md`). **Trạng thái (2026-12-03, NS-59): code F0, F1, F2 và nối vào pipeline chung đã viết và thử trên dữ liệu thật ở quy mô nhỏ (xem mục 13); CHƯA chạy cả kho** (catalog, LLM gán nhãn, embedding toàn bộ, bộ phân loại, chạy chia phần đều chưa chạy). Mọi ngưỡng ở đây là điểm khởi đầu, chưa kiểm trên dữ liệu thật.
 > Danh mục nguồn và lý do chọn: `docs/sources/SOURCES.md`, `docs/sources/SOURCE_CANDIDATES.md` (mục 6, số đo mẫu 300). Pipeline chung mà tài liệu này bám theo: `docs/design/PIPELINE.md`.
 

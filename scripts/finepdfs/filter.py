@@ -4,7 +4,7 @@ F2: bộ lọc chủ đề cho FinePDFs (docs/design/FinePDFs.md mục 5), chạ
 Các bước (--step), theo thứ tự:
   catalog     CPU   quét mọi row group của cả hai bộ -> processed/finepdfs_filter/catalog/ (đặc trưng rẻ + đoạn đầu / giữa văn bản)
   sample      CPU   mẫu eval (ngẫu nhiên), train_extra (bơm thêm theo tín hiệu rẻ), edu_check (Edu)
-  label       GPU   LLM (vLLM, mỗi GPU một server) gán nhãn ba mẫu -> labels/{eval,train_extra,edu_check}.jsonl
+  label       GPU   LLM (vLLM) gán nhãn ba mẫu hai tầng (8B mọi văn bản -> 30B suy nghĩ kiểm lại nhóm giữ) -> labels/{eval,train_extra,edu_check}.jsonl
   measure     CPU   tỷ lệ nền, ước lượng token thêm, cổng go/no-go (measure.json), phiếu gán nhãn tay (hand_labels.csv)
   features    GPU   embedding Qwen3-Embedding-0.6B của ~512 token đầu mọi văn bản, chia đơn vị cho các GPU
   train       CPU   hồi quy logistic + hiệu chỉnh + ngưỡng cao (classifier/, eval_report.json)
@@ -18,7 +18,7 @@ Ví dụ (từ gốc repo, sau `source /home/jovyan/dinh/env.sh`):
     uv run --no-sync python scripts/finepdfs/filter.py --data-root <root> --step catalog --jobs 64
     uv run --no-sync python scripts/finepdfs/filter.py --data-root <root> --step label --gpus 0,1,2,3     # 4 server vLLM song song
     uv run --no-sync python scripts/finepdfs/filter.py --data-root <root> --step features --gpus 0,1,2,3  # 4 tiến trình embedding song song
-Mô hình lớn (Qwen3-30B-A3B): thêm `--model Qwen/Qwen3-30B-A3B --gpus-per-server 2` (hai server TP2). Dùng server vLLM chạy sẵn: `--endpoints http://host:8200/v1,...`.
+Tầng kiểm lại: `--verify-model` (mặc định Qwen3-30B-A3B, hai server TP2), `none` để tắt. Dùng server vLLM chạy sẵn: `--endpoints http://host:8200/v1,...` và `--verify-endpoints`.
 """
 
 import argparse
@@ -31,20 +31,21 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from vi_corpus.common.state import acquire_run_lock, setup_logging  # noqa: E402
-from vi_corpus.finepdfs.catalog import build_catalog, catalog_dir, load_catalog_rows  # noqa: E402
+from vi_corpus.finepdfs.catalog import build_catalog, catalog_dir, load_catalog, load_catalog_rows  # noqa: E402
 from vi_corpus.finepdfs.gpu_pool import parse_gpus, run_on_gpus  # noqa: E402
-from vi_corpus.finepdfs.layout import FILTER_DIR, SOURCE_KEYS  # noqa: E402
+from vi_corpus.finepdfs.layout import FILTER_DIR, FULL_KEY, SOURCE_KEYS  # noqa: E402
 from vi_corpus.finepdfs.topic_embed import DEFAULT_MODEL as EMBED_MODEL, embeddings_dir  # noqa: E402
-from vi_corpus.finepdfs.topic_llm import export_labels, label_docs, read_labels  # noqa: E402
+from vi_corpus.finepdfs.topic_llm import export_labels, label_docs, read_labels, split_for_verify  # noqa: E402
 from vi_corpus.finepdfs.topic_model import CLASSIFIER_DIR, agreement, load_features, score_all, train  # noqa: E402
 from vi_corpus.finepdfs.topic_sample import make_samples, read_sample  # noqa: E402
-from vi_corpus.finepdfs.topic_select import (GRAY_FRACTION, LABELS_DIR, gray_ids, handsheet, hand_agreement, load_scores, measure, select,  # noqa: E402
+from vi_corpus.finepdfs.topic_select import (BIG_DOC_TOKENS, GRAY_FRACTION, LABELS_DIR, big_ids, gray_ids, handsheet, hand_agreement, load_scores, measure, select,  # noqa: E402
                                              set_low_thresholds)
 from vi_corpus.finepdfs.vllm_fleet import VllmFleet  # noqa: E402
 
 logger = logging.getLogger("vi_corpus")
 STEPS = ("catalog", "sample", "label", "measure", "features", "train", "score", "adjudicate", "select")
-DEFAULT_LLM = "Qwen/Qwen3-8B"  # NS-26: bản đầu Qwen3-8B; độ khớp tay thấp thì lên Qwen3-30B-A3B (TP2)
+DEFAULT_LLM = "Qwen/Qwen3-8B"  # NS-26: bản đầu Qwen3-8B
+DEFAULT_VERIFY_LLM = "Qwen/Qwen3-30B-A3B"  # tầng kiểm lại (có suy nghĩ) cho văn bản tầng đầu xếp nhóm GIỮ (FP-B2, 2026-12-04)
 SAMPLES_TO_LABEL = ("eval", "train_extra", "edu_check")
 
 
@@ -60,9 +61,12 @@ def build_parser() -> argparse.ArgumentParser:
     g = p.add_argument_group("LLM (bước label, adjudicate)")
     g.add_argument("--model", default=DEFAULT_LLM, help="Mô hình gán nhãn (mặc định %(default)s).")
     g.add_argument("--gpus-per-server", type=int, default=1, help="1 = mỗi GPU một server; 2 = mỗi cặp GPU một server TP2.")
+    g.add_argument("--verify-model", default=DEFAULT_VERIFY_LLM, help="Mô hình kiểm lại (suy nghĩ) nhãn nhóm giữ; 'none' = bỏ tầng này (mặc định %(default)s).")
+    g.add_argument("--verify-gpus-per-server", type=int, default=2, help="Số GPU mỗi server kiểm lại (mặc định %(default)s = TP2).")
     g.add_argument("--vllm-bin", default=os.getenv("VLLM_BIN", "vllm"))
     g.add_argument("--base-port", type=int, default=8200)
     g.add_argument("--endpoints", default=None, help="URL gốc của server vLLM chạy sẵn, cách nhau bằng dấu phẩy (không dựng server).")
+    g.add_argument("--verify-endpoints", default=None, help="Như --endpoints cho mô hình kiểm lại.")
     g.add_argument("--threads-per-server", type=int, default=64, help="Số yêu cầu đồng thời mỗi server (mặc định %(default)s).")
     g.add_argument("--max-model-len", type=int, default=8192)
     g.add_argument("--gpu-mem", type=float, default=0.90)
@@ -73,15 +77,18 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--hand-n", type=int, default=200, help="Số dòng phiếu gán nhãn tay.")
     g.add_argument("--seed", type=int, default=42)
     g.add_argument("--gray-fraction", type=float, default=GRAY_FRACTION, help="Tỉ lệ vùng xám gửi LLM tầng 2 (mặc định %(default)s).")
+    g.add_argument("--big-doc-tokens", type=int, default=BIG_DOC_TOKENS, help="văn bản bộ phân loại định giữ dài từ chừng này token cũng được LLM kiểm lại (0 = tắt)")
     g.add_argument("--embed-model", default=EMBED_MODEL)
     return p
 
 
-def make_fleet(args, gpus: list[int]) -> VllmFleet:
-    """Đội server vLLM theo tham số dòng lệnh."""
-    eps = [e.strip() for e in args.endpoints.split(",")] if args.endpoints else None
-    return VllmFleet(args.model, gpus, args.gpus_per_server, args.base_port, args.vllm_bin, args.data_root / "logs" / "finepdfs_vllm",
-                     args.max_model_len, args.gpu_mem, endpoints=eps)
+def make_fleet(args, gpus: list[int], verify: bool = False) -> VllmFleet:
+    """Đội server vLLM theo tham số dòng lệnh (`verify` = đội của mô hình kiểm lại)."""
+    raw = args.verify_endpoints if verify else args.endpoints
+    eps = [e.strip() for e in raw.split(",")] if raw else None
+    return VllmFleet(args.verify_model if verify else args.model, gpus, args.verify_gpus_per_server if verify else args.gpus_per_server, args.base_port, args.vllm_bin, args.data_root / "logs" / "finepdfs_vllm",
+                     args.max_model_len * (2 if verify else 1),  # tầng kiểm lại cần chỗ cho phần suy nghĩ (8192 làm vài yêu cầu vượt ngữ cảnh)
+                     args.gpu_mem, endpoints=eps)
 
 
 def docs_for(root: Path, ids: list[str]) -> list[dict]:
@@ -89,16 +96,40 @@ def docs_for(root: Path, ids: list[str]) -> list[dict]:
     return load_catalog_rows(root, set(ids), ["host", "token_count", "head", "mid"]).to_pylist()
 
 
-def step_label(args, gpus: list[int]) -> None:
-    """Gán nhãn ba mẫu bằng LLM trên đội server (một lần dựng server cho cả ba mẫu)."""
+def run_labeling(args, gpus: list[int], jobs: dict[str, list[str]]) -> None:
+    """
+    Gán nhãn {tên: id} hai tầng, ghi nhãn CUỐI vào labels/<tên>.jsonl.
+
+    Tầng đầu (`--model`, không suy nghĩ) gán mọi văn bản vào labels/<tên>.first.jsonl; tầng kiểm lại (`--verify-model`, có suy nghĩ) chỉ xem các văn bản
+    tầng đầu xếp nhóm giữ. Mỗi tầng dựng một đội server riêng (hai mô hình không cùng nằm trên một GPU). `--verify-model none` thì tầng đầu là nhãn cuối.
+    """
     root = args.data_root
+    verify = args.verify_model.lower() != "none"
+    firsts = {name: root / LABELS_DIR / (f"{name}.first.jsonl" if verify else f"{name}.jsonl") for name in jobs}
     with make_fleet(args, gpus) as fleet:
-        for name in SAMPLES_TO_LABEL:
-            docs = docs_for(root, read_sample(root, name))
-            out = root / LABELS_DIR / f"{name}.jsonl"
-            stats = label_docs(fleet, docs, out, args.model, args.threads_per_server)
-            logger.info("label %s: %s", name, stats)
-            export_labels(out, root / LABELS_DIR / f"{name}.parquet")
+        for name, ids in jobs.items():
+            logger.info("label %s: %s", name, label_docs(fleet, docs_for(root, ids), firsts[name], args.model, args.threads_per_server))
+    if not verify:
+        return
+    pending = {name: split_for_verify(firsts[name], root / LABELS_DIR / f"{name}.jsonl") for name in jobs}
+    total = sum(map(len, pending.values()))
+    logger.info("Kiểm lại %d văn bản nhóm giữ bằng %s", total, args.verify_model)
+    if not total:
+        return
+    with make_fleet(args, gpus, verify=True) as fleet:
+        for name, first in pending.items():
+            if first:
+                stats = label_docs(fleet, docs_for(root, list(first)), root / LABELS_DIR / f"{name}.jsonl", args.verify_model, args.threads_per_server,
+                                   think=True, fallback=first)
+                logger.info("verify %s: %s", name, stats)
+
+
+def step_label(args, gpus: list[int]) -> None:
+    """Gán nhãn ba mẫu bằng LLM hai tầng và xuất parquet."""
+    root = args.data_root
+    run_labeling(args, gpus, {name: read_sample(root, name) for name in SAMPLES_TO_LABEL})
+    for name in SAMPLES_TO_LABEL:
+        export_labels(root / LABELS_DIR / f"{name}.jsonl", root / LABELS_DIR / f"{name}.parquet")
 
 
 def step_features(args, gpus: list[int]) -> None:
@@ -162,9 +193,13 @@ def step_adjudicate(args, gpus: list[int]) -> None:
     (root / CLASSIFIER_DIR / "thresholds.json").write_text(json.dumps({"hi": model.hi, "lo": model.lo}, indent=2), encoding="utf-8")
     ids = gray_ids(scores, model.hi, model.lo)
     logger.info("Vùng xám: %d văn bản (hi=%s, lo=%s)", len(ids), model.hi, model.lo)
-    with make_fleet(args, gpus) as fleet:
-        stats = label_docs(fleet, docs_for(root, ids), root / LABELS_DIR / "tier2.jsonl", args.model, args.threads_per_server)
-    logger.info("tier2: %s", stats)
+    if args.big_doc_tokens > 0:
+        cat = load_catalog(root, columns=["id", "source", "token_count"]).to_pandas()
+        tokens = cat[cat.source == FULL_KEY].drop_duplicates("id").set_index("id").token_count
+        big = big_ids(scores, model.hi, tokens, args.big_doc_tokens)
+        logger.info("Văn bản dài (>= %d token) bộ phân loại định giữ, gửi thêm LLM: %d", args.big_doc_tokens, len(big))
+        ids = big + ids
+    run_labeling(args, gpus, {"tier2": ids})
 
 
 def step_measure(args) -> bool:
@@ -190,7 +225,7 @@ def main() -> int:
     setup_logging(root / "logs", "finepdfs_filter")
     _lock = acquire_run_lock(root / "state" / "finepdfs_filter")  # noqa: F841 — giữ khoá: hai lần chạy cùng ghi một thư mục kết quả
     steps = list(STEPS) if args.step == "all" else [args.step]
-    needs_gpu = ({"features", "gpucheck"} | (set() if args.endpoints else {"label", "adjudicate"})) & set(steps)  # có --endpoints thì LLM chạy ở nơi khác
+    needs_gpu = ({"features", "gpucheck"} | (set() if args.endpoints and (args.verify_endpoints or args.verify_model.lower() == "none") else {"label", "adjudicate"})) & set(steps)  # có --endpoints thì LLM chạy ở nơi khác
     gpus = parse_gpus(args.gpus) if needs_gpu else []
     for step in steps:
         logger.info("=== bước %s", step)

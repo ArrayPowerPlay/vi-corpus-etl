@@ -2,7 +2,8 @@
 Đo nhanh prompt gán nhãn chủ đề trên phiếu nhãn tay (FinePDFs vòng B, NS-60): gán lại các id của `hand_labels.csv` bằng prompt hiện tại,
 rồi in độ khớp, precision hai nhóm giữ và các ca nhầm. Chạy trên server vLLM đã dựng sẵn (`--endpoint`), mỗi lần vài chục giây.
 
-Chạy: uv run --no-sync python scripts/finepdfs/hand_eval.py --data-root <root> --endpoint http://127.0.0.1:8300/v1 [--model Qwen/Qwen3-8B] [--show-errors]
+Chạy: uv run --no-sync python scripts/finepdfs/hand_eval.py --data-root <root> --endpoint http://127.0.0.1:8310/v1 [--model Qwen/Qwen3-8B] [--show-errors]
+      Thêm `--verify-endpoint http://127.0.0.1:8300/v1` để đo cả chuỗi hai tầng (tầng kiểm lại có suy nghĩ chỉ xem nhãn nhóm giữ).
 """
 
 import argparse
@@ -14,7 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from vi_corpus.finepdfs.topic_labels import KEEP_LABELS, PROMPT_VERSION, prompt_hash  # noqa: E402
-from vi_corpus.finepdfs.topic_llm import label_docs, read_labels  # noqa: E402
+from vi_corpus.finepdfs.topic_llm import label_docs, read_labels, split_for_verify  # noqa: E402
 from vi_corpus.finepdfs.catalog import load_catalog_rows  # noqa: E402
 from vi_corpus.finepdfs.vllm_fleet import VllmFleet  # noqa: E402
 
@@ -25,6 +26,8 @@ def main() -> None:
     p.add_argument("--data-root", type=Path, required=True)
     p.add_argument("--endpoint", default="http://127.0.0.1:8300/v1")
     p.add_argument("--model", default="Qwen/Qwen3-8B")
+    p.add_argument("--verify-endpoint", default=None, help="Server của mô hình kiểm lại; có thì đo chuỗi hai tầng.")
+    p.add_argument("--verify-model", default="Qwen/Qwen3-30B-A3B")
     p.add_argument("--show-errors", action="store_true")
     p.add_argument("--sheet", default="hand_labels.csv", help="Tên phiếu trong processed/finepdfs_filter (vd hand_labels_heldout.csv)")
     a = p.parse_args()
@@ -37,6 +40,13 @@ def main() -> None:
     fleet = VllmFleet(a.model, [0], 1, 8300, "vllm", root / "logs" / "finepdfs_vllm", 8192, 0.9, endpoints=[a.endpoint])
     fleet.start()
     print("prompt", PROMPT_VERSION, prompt_hash(), label_docs(fleet, docs, out, a.model, 64))
+    if a.verify_endpoint:
+        final = out.with_name(f"{a.sheet[:-4]}_cascade_{prompt_hash()}.jsonl")
+        pending = split_for_verify(out, final)
+        vf = VllmFleet(a.verify_model, [0], 1, 8300, "vllm", root / "logs" / "finepdfs_vllm", 8192, 0.9, endpoints=[a.verify_endpoint])
+        vf.start()
+        print("kiểm lại", label_docs(vf, [d for d in docs if d["id"] in pending], final, a.verify_model, 64, think=True, fallback=pending))
+        out = final
     new = {r["id"]: r for r in read_labels(out)}
     n = len(rows)
     ok = sum(new[r["id"]]["label"] == r["hand_label"] for r in rows)

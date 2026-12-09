@@ -17,7 +17,7 @@ from vi_corpus.finepdfs.catalog import CATALOG_SCHEMA, KEYWORDS, catalog_dir, lo
 from vi_corpus.finepdfs.layout import EDU_KEY, FULL_KEY, SELECTED_REL, TOPICS_REL, parquet_files, row_group_units
 from vi_corpus.finepdfs.topic_embed import embeddings_dir
 from vi_corpus.finepdfs.topic_labels import LABELS, build_messages, parse_answer, prompt_hash
-from vi_corpus.finepdfs.topic_llm import label_docs, read_done, read_labels
+from vi_corpus.finepdfs.topic_llm import label_docs, read_done, read_labels, split_for_verify
 from vi_corpus.finepdfs.topic_model import GROUPS, pick_threshold, precision_recall, score_all, train
 from vi_corpus.finepdfs.topic_sample import SAMPLES_REL, make_samples, read_sample, signal_score, stable_split, write_sample
 from vi_corpus.finepdfs.topic_select import gray_ids, load_scores, measure, select, set_low_thresholds, wilson
@@ -229,3 +229,59 @@ def test_measure_refuses_gate_when_catalog_is_partial(tmp_path):
     pq.write_table(pa.table({"id": [f"i{k}" for k in range(5000)]}), raw)  # raw lớn hơn catalog (700 dòng)
     res = measure(tmp_path, labels)
     assert res["gate"]["go"] is None and "catalog chỉ có" in res["gate"]["reason"] and res["expected_full_rows"] == 5000
+
+
+def test_think_fallback_va_split_verify(tmp_path):
+    """Tầng kiểm lại: nhãn bỏ chép thẳng, nhãn giữ được phán lại; đáp án suy nghĩ hỏng thì giữ nhãn tầng đầu; nhãn của prompt cũ được gán lại."""
+    first = tmp_path / "eval.first.jsonl"
+    final = tmp_path / "eval.jsonl"
+    ph = prompt_hash()
+    rows = [{"id": i, "label": lab, "confidence": 0.9, "prompt_hash": ph} for i, lab in (("a", "giao_duc"), ("b", "khac"), ("c", "nghien_cuu"))]
+    first.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    final.write_text(json.dumps({"id": "a", "label": "khac", "prompt_hash": "cu"}) + "\n", encoding="utf-8")
+    pending = split_for_verify(first, final)
+    assert set(pending) == {"a", "c"}
+
+    class FakeFleet:
+        """Server giả: id `a` trả lời đúng định dạng, id `c` suy nghĩ bị cắt (chuỗi rỗng)."""
+
+        urls = ["x"]
+
+        def chat(self, messages, **kw):
+            """Trả lời theo tên miền trong prompt."""
+            assert kw["think"]
+            return '{"label": "khac", "confidence": 0.8, "reason": "r"}' if "host-a" in messages[1]["content"] else ""
+
+    docs = [{"id": i, "host": f"host-{i}", "token_count": 1, "head": "x", "mid": ""} for i in pending]
+    stats = label_docs(FakeFleet(), docs, final, "m", 2, think=True, fallback=pending)
+    got = {r["id"]: r for r in read_labels(final)}
+    assert stats["labeled"] == 2
+    assert got["a"]["label"] == "khac" and got["a"]["first_label"] == "giao_duc"
+    assert got["b"]["label"] == "khac"
+    assert got["c"]["label"] == "nghien_cuu" and got["c"]["verify_error"]
+    assert split_for_verify(first, final) == {}
+
+
+def test_big_ids():
+    """Chỉ văn bản `finepdfs_vi` ngoài Edu, bộ phân loại định giữ và đủ dài mới được gửi kiểm lại."""
+    import pandas as pd
+
+    from vi_corpus.finepdfs.layout import EDU_KEY, FULL_KEY
+    from vi_corpus.finepdfs.topic_model import GROUPS
+    from vi_corpus.finepdfs.topic_select import big_ids
+
+    rows = [("a", FULL_KEY, 0.9), ("b", FULL_KEY, 0.9), ("c", FULL_KEY, 0.1), ("d", FULL_KEY, 0.9), ("d", EDU_KEY, 0.9)]
+    scores = pd.DataFrame([{"id": i, "source": s, **{f"s_{g}": v for g in GROUPS}} for i, s, v in rows])
+    tokens = pd.Series({"a": 50000, "b": 10, "c": 50000, "d": 50000})
+    assert big_ids(scores, {g: 0.5 for g in GROUPS}, tokens, 30000) == ["a"]
+
+
+def test_excluded_domain():
+    """Tên miền bị loại khớp cả miền con, không khớp nhầm trường đại học có tên gần giống."""
+    from vi_corpus.finepdfs.topic_select import excluded_domain
+
+    assert excluded_domain("http://www.hoavouu.com/images/a.pdf")
+    assert excluded_domain("https://file.nhasachmienphi.com/x.pdf")
+    assert not excluded_domain("https://hoasen.edu.vn/x.pdf")
+    assert not excluded_domain("https://myquangduc.com/x.pdf")
+    assert not excluded_domain(None)

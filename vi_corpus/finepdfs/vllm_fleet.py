@@ -148,12 +148,15 @@ class VllmFleet:
         with self._lock:
             self._inflight[i] -= 1
 
-    def chat(self, messages: list[dict], max_tokens: int = 120, schema: dict | None = None, timeout: float = 600, attempts: int = 3) -> str:
+    def chat(self, messages: list[dict], max_tokens: int = 120, schema: dict | None = None, timeout: float = 600, attempts: int = 3,
+             think: bool = False) -> str:
         """
-        Gửi một hội thoại, trả về nội dung trả lời (temperature 0, tắt chế độ suy nghĩ của Qwen3).
+        Gửi một hội thoại, trả về nội dung trả lời (temperature 0).
 
         Args:
             schema: JSON schema của đáp án (response_format); None hoặc server không hỗ trợ thì trả lời tự do.
+            think:  Bật chế độ suy nghĩ của Qwen3 (tầng kiểm lại); chỉ trả phần sau `</think>`, không dùng schema. Suy nghĩ bị cắt vì hết
+                    max_tokens thì trả chuỗi rỗng (người gọi coi là đáp án hỏng).
             attempts: Số lần thử (mỗi lần ưu tiên server khác khi lỗi mạng / 5xx).
 
         Raises:
@@ -164,8 +167,8 @@ class VllmFleet:
         for _ in range(attempts):
             i = self._acquire(avoid)
             body = {"model": SERVED_NAME, "messages": messages, "max_tokens": max_tokens, "temperature": 0.0,
-                    "chat_template_kwargs": {"enable_thinking": False}}
-            if schema is not None and self._schema_ok:
+                    "chat_template_kwargs": {"enable_thinking": think}}
+            if schema is not None and self._schema_ok and not think:
                 body["response_format"] = {"type": "json_schema", "json_schema": {"name": "answer", "schema": schema, "strict": True}}
             try:
                 r = self._session().post(f"{self.urls[i]}/chat/completions", json=body, timeout=timeout)
@@ -177,7 +180,10 @@ class VllmFleet:
                 if r.status_code >= 500:
                     raise requests.RequestException(f"HTTP {r.status_code}: {r.text[:200]}")
                 r.raise_for_status()
-                return r.json()["choices"][0]["message"]["content"] or ""
+                content = r.json()["choices"][0]["message"]["content"] or ""
+                if think:
+                    return content.rsplit("</think>", 1)[1] if "</think>" in content else ""
+                return content
             except requests.RequestException as exc:
                 last = exc
                 avoid.add(i)
