@@ -5,11 +5,11 @@
 
 ## 1. Dữ liệu trên MinIO (đã xem 2026-11-05)
 
-Nguồn: `sti.vista.gov.vn` (Cục Thông tin KH&CN quốc gia, cơ sở dữ liệu bài báo khoa học Việt Nam). Bucket `datacrawl`, thư mục `sti.vista.gov.vn/`.
+Nguồn: `sti.vista.gov.vn` (Cục Thông tin KH&CN quốc gia, cơ sở dữ liệu bài báo khoa học Việt Nam). Bucket `datacrawl`, thư mục `raw/vista/`.
 Đường public `storage-ailab.icenter.ai` chạy được với rclone (`sign_accept_encoding=false`); MCP minio không trả kết quả hôm đó.
 
 ```
-sti.vista.gov.vn/
+raw/vista/
 ├── 1998/ ... 2026/<publication_id>.pdf      # tên file = publication_id (KHÁC VJOL: <article_id>_<galley_id>.pdf)
 ├── unknown/<sha256>.pdf                     # 19 file, tên = sha256 nội dung; không có trong log tải (bản thử cũ, Advances in Natural Sciences 2006, tiếng Anh)
 └── metadata/
@@ -88,7 +88,7 @@ test VJOL cũ + golden `tests/data/vjol_golden.jsonl` vẫn qua. Cách B (chép 
 
 | Bước | Việc | Máy | Ước lượng |
 |---|---|---|---|
-| **V0** | Chép `sti.vista.gov.vn/` về server thành `raw/vista/` (chữ thường như J-02): `rclone copy --fast-list --transfers 16`. Kiểm kê: đếm file theo năm so với log, so sha256 với log (bắt file chép dở), liệt kê PDF không có trong log / không có metadata | server, CPU | 234 GB, vài giờ tuỳ đường mạng |
+| **V0** | Chép MinIO `datacrawl/raw/vista/` về server thành `raw/vista/` (chữ thường như J-02): `rclone copy --fast-list --transfers 16`. Kiểm kê: đếm file theo năm so với log, so sha256 với log (bắt file chép dở), liệt kê PDF không có trong log / không có metadata | server, CPU | 234 GB, vài giờ tuỳ đường mạng |
 | **V1** | Code: tách phần dùng chung (cách A), `vista/layout.py` + `records.py` (nối `vista_detail.jsonl`, `publication_ids`, `whole_issue`), registry `vista` → `raw/vista`, `run_all.py` thêm phần `vista`, `PROFILES["vista"]` = như vjol, ingest, `SOURCE_PRIORITY` (VJOL trước VISTA). Test không mạng (PDF tổng hợp nhỏ + metadata giả) | local | 1 phiên |
 | **V2** | Đo trên CPU trước khi tốn GPU (mẫu 3.000 PDF chia đều theo năm): `check_garbled.py` cho VISTA, bảng producer × tỉ lệ trang bị gắn cờ, độ trùng tóm tắt ↔ trang đầu của lớp chữ hiện có, đếm PDF cả số tạp chí. Chủ dự án chọn có bật luật producer OCR cũ không | server, CPU | < 1 giờ |
 | **V3** | Trích mẫu 3.000 PDF trên 4 GPU (**sau khi lượt full VJOL xong**), đo trang/giây thật, tỉ lệ trang OCR, cờ guard. Chạy `font_canary` + `learn_tone_shift` cho VISTA. Pipeline `vista_10k` (10.000 đoạn), `audit_run.py`, đọc tay 30 bài, so độ trùng tóm tắt sau OCR | server, 4 GPU | vài giờ + pipeline ~15 phút |

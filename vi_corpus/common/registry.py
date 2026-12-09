@@ -54,7 +54,7 @@ SOURCES: dict[str, SourceSpec] = {
                    "sách chính trị - xã hội", text_col=""),
         SourceSpec("giao_trinh", "giao_trinh", "raw/giao_trinh", "nhiều tác giả / trường / NXB (tổng hợp từ Google Drive)",
                    "chưa rõ (có sách từ PDFDrive, z-lib)", "giáo trình đại học đa ngành", text_col=""),
-        # vista: raw/vista/<năm>/<publication_id>.pdf + raw/vista/unknown/<sha256>.pdf + raw/vista/metadata/*.jsonl (VS-01, VS-02), chép từ MinIO datacrawl/sti.vista.gov.vn/
+        # vista: raw/vista/<năm>/<publication_id>.pdf + raw/vista/unknown/<sha256>.pdf + raw/vista/metadata/*.jsonl (VS-01, VS-02), chép từ MinIO datacrawl/raw/vista/
         SourceSpec("vista", "vista", "raw/vista", "các tạp chí / tác giả (sti.vista.gov.vn)",
                    "chưa rõ (bản quyền thuộc tạp chí / tác giả)", "bài báo khoa học", text_col=""),
         # vjol: raw/vjol/<năm>/<article_id>_<galley_id>.pdf + raw/vjol/metadata/*.jsonl (J-01, J-02)

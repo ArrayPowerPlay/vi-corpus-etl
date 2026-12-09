@@ -1,10 +1,10 @@
 # Ứng viên nguồn dữ liệu mới (ưu tiên STEM, kiến thức dày)
 
-> Trạng thái (2026-11-19): **khảo sát xong và đã chốt** (NS-06..NS-22 trong `docs/project/DECISION_LOG.md`): các nguồn được chọn đã ghi vào `docs/sources/SOURCES.md`; mục 5 bên dưới ghi kết quả từng câu hỏi. Chưa nguồn nào trong file này được tải về hay có adapter ingest.
+> Trạng thái (2026-12-08): **khảo sát xong và đã chốt** (NS-06..NS-22 trong `docs/project/DECISION_LOG.md`): các nguồn được chọn đã ghi vào `docs/sources/SOURCES.md`; mục 5 bên dưới ghi kết quả từng câu hỏi. Từ file này, FinePDFs-Edu và FinePDFs đã tải, có adapter và đã chạy cả kho; FineWiki được chọn cho `finewiki_vi` (NS-75). Trạng thái hiện hành xem `SOURCES.md`; số trong các bảng bên dưới là số khảo sát lúc đó.
 > Khảo sát ngày 2026-11-10 bằng 6 agent song song (web corpus đã lọc, toán, SGK/OER, học thuật, dữ liệu dịch/tổng hợp, bách khoa/tra cứu).
 > Chỉ dùng request nhẹ (API Hugging Face, robots.txt, OAI-PMH Identify/đếm, vài trang). Không tải file dữ liệu.
 > Cột "Kiểm chứng": **đo** = đọc được số từ API/README; **một phần** = thấy nguồn tồn tại, số liệu từ tin tức/tìm kiếm; **chưa** = chưa kiểm chứng.
-> Không xét lại các nguồn đã có trong `docs/sources/SOURCES.md` và `docs/sources/LUAN_AN.md`.
+> Không xét lại các nguồn đã có trong `docs/sources/SOURCES.md` (kho luận văn ĐHQGHN, luận án Thư viện Quốc gia: mục 7).
 
 ## 1. Kết luận ngắn
 
@@ -23,7 +23,7 @@
 | `finepdfs_vi` | HF `HuggingFaceFW/finepdfs` (`vie_Latn`) | 1,23 triệu văn bản, 7,72 tỷ token | ODC-By | 4 | thấp | Tập cha của dòng trên; lấy cả hai thì dedup theo id | đo |
 | (nhãn lọc) | HF `epfml/FineWeb2-HQ` (`vie_Latn`) | 4,0 triệu văn bản, 63 GB | ODC-By | 3–4 | thấp | Là top 10% của FineWeb-2 (đã chọn) theo classifier "giàu kiến thức". Chỉ cần lấy danh sách id làm cờ chất lượng / trọng số, không cần text mới | đo |
 | `wikimedia_vi_misc` | dump Wikibooks (8,7 MB bz2), Wiktionary (63 MB), Wikivoyage (4,6 MB) tiếng Việt | nhỏ | CC BY-SA 4.0 | 2–3 | rất thấp, dùng chung parser với `wikisource_vi` | Wiktionary phần lớn là định nghĩa ngắn, nhiều từ tiếng Anh. Wikiquote, Wikinews không đáng | đo |
-| `hust_dspace` | dlib.hust.edu.vn (DSpace 7.4, như kho ĐHQGHN) | 33.202 mục, 31.335 có file (luận văn 13.435, đồ án 2.898, khóa luận 1.822, bài báo ~2.100) | chưa rõ → quarantine | 4–5 (kỹ thuật) | trung bình, dùng lại kế hoạch kho ĐHQGHN (`docs/sources/LUAN_AN.md` mục 2) | REST tìm kiếm + OAI-PMH ẩn danh; `core/items` trả 401, tỉ lệ file tải ẩn danh chưa đo. Có thể trùng luận án NLV | đo |
+| `hust_dspace` | dlib.hust.edu.vn (DSpace 7.4, như kho ĐHQGHN) | 33.202 mục, 31.335 có file (luận văn 13.435, đồ án 2.898, khóa luận 1.822, bài báo ~2.100) | chưa rõ → quarantine | 4–5 (kỹ thuật) | trung bình, dùng lại kế hoạch kho ĐHQGHN (`docs/sources/WIKI_FINEWEB_LUANVAN.md` mục 3) | REST tìm kiếm + OAI-PMH ẩn danh; `core/items` trả 401, tỉ lệ file tải ẩn danh chưa đo. Có thể trùng luận án NLV | đo |
 
 ### Nhóm B: dùng được nhưng có điều kiện
 
@@ -67,7 +67,7 @@ VMLU (`ZaloAI/VMLU`, 10.880 câu, 58 môn), ViExam, VNHSGE (THPT QG), `Intellige
 | Nguồn | Lý do |
 |---|---|
 | CulturaX vi (`uonlp/CulturaX`), MADLAD-400 vi, `VTSNLP/vietnamese_curated_dataset` | Gần như trùng hết SEA-PILE v1 (mC4) + FineWeb-2 |
-| FineWiki viwiki (`HuggingFaceFW/finewiki`) | Trùng Wikipedia vi đã chọn (chỉ đáng so cách parse) |
+| ~~FineWiki viwiki (`HuggingFaceFW/finewiki`)~~ | Đánh giá cũ "trùng Wikipedia vi đã chọn"; **đã đảo ngược 2026-12-08: `finewiki_vi` dùng FineWiki** (NS-75, `docs/sources/WIKI_SO_SANH.md`) |
 | HPLT 2.0 cleaned vi | Web đã làm sạch nhưng không lọc giáo dục; HPLT 3.0 tốt hơn |
 | Khan Academy tiếng Việt | CC BY-NC-SA, chủ yếu video, chặn bot |
 | `5CD-AI/Viet-Doc-VQA*`, `5CD-AI/...tiny-webtext...`, `5CD-AI/...kaist-CoT...unrefined` | Văn bản do Gemini/GPT sinh, nhiễu, ít STEM |
@@ -81,7 +81,7 @@ VMLU (`ZaloAI/VMLU`, 10.880 câu, 58 môn), ViExam, VNHSGE (THPT QG), `Intellige
 
 ## 5. Việc cần chủ dự án quyết (đã trả lời)
 
-1. **FinePDFs-Edu vi**: chốt lấy (NS-13). **FinePDFs vi đầy đủ**: chỉ lấy nhóm giáo dục + nghiên cứu, qua bước lọc chủ đề chạy trước pipeline (NS-18, NS-20, NS-21; chưa code). Khi trùng PDF tự trích (VJOL / VISTA / giáo trình / luận văn) giữ bản tự trích (NS-06).
+1. **FinePDFs-Edu vi**: chốt lấy (NS-13). **FinePDFs vi đầy đủ**: chỉ lấy nhóm giáo dục + nghiên cứu, qua bước lọc chủ đề chạy trước pipeline (NS-18, NS-20, NS-21; đã code và chạy cả kho, NS-59, NS-69, NS-70). Khi trùng PDF tự trích (VJOL / VISTA / giáo trình / luận văn) giữ bản tự trích (NS-06).
 2. **FineWeb2-HQ làm cờ chất lượng cho FineWeb-2**: không dùng (NS-17).
 3. **Nhận dữ liệu dịch máy / tổng hợp vào CPT**: nhận về nguyên tắc, chưa đặt trần tỉ lệ (NS-07), nhưng chưa còn nguồn nào được chọn: vi_pubmed (NS-14), MetaMathQA / Orca-Math (NS-15), Cosmopedia (NS-19) đều bỏ.
 4. **Gửi email xin phép VOER, Tia Sáng, NXB Giáo dục, Bách khoa toàn thư**: được phép, nhưng phải duyệt nội dung trước (NS-08); bản nháp ở `docs/sources/PERMISSION_EMAILS.md`, chưa gửi.
@@ -115,3 +115,18 @@ Trùng với nguồn tự trích: 0/600 URL mẫu của FinePDFs đến từ vjo
 - Wikibooks/Wiktionary/Wikivoyage: chưa đo (nhỏ, giấy phép rõ, chất lượng như Wikipedia).
 
 **Lỗ hổng của pipeline lộ ra:** stage quality chưa có mã cho spam cờ bạc / người lớn / văn bản xào. FineWeb-2 ngẫu nhiên có 3–10% bản ghi chứa từ khoá loại này (10/300 có "cá cược", 9/300 "nhà cái"; đếm thô bằng từ khoá, có báo nhầm, vd "sex" trong tài liệu y tế), SEA-PILE có lẽ cũng vậy (chưa đo). Nên thêm một mã chặn (cần chủ dự án đồng ý, chưa code).
+
+## 7. Luận án Thư viện Quốc gia và ghi chú crawl kho ĐHQGHN (khảo sát 2026-11-10)
+
+> Gộp từ `docs/sources/LUAN_AN.md` (đã xoá 2026-12-08). Phần ĐHQGHN của file cũ (tỉ lệ file mở, dung lượng, thời gian) đã bị thay bởi số đo mới ở `docs/sources/WIKI_FINEWEB_LUANVAN.md` mục 3. Đo bằng vài chục request nhẹ; chỗ ghi "ước tính" là chưa đo. Chưa có code crawl cho cả hai.
+
+### Luận án tiến sĩ, Thư viện Quốc gia Việt Nam (luanan.nlv.gov.vn): chưa chọn
+
+- Phần mềm Veridian. Trang chủ ghi 20.395 luận án, 312.817 trang; sitemap (8 file `sitemap1..8.xml`, ~6 MB mỗi file) liệt kê 20.496 luận án và 317.963 trang. Có luận án tiếng Pháp, Anh, Nga..., phải lọc theo trường `Ngôn ngữ`.
+- Metadata + tóm tắt: `luanan?a=d&d=<mã luận án>` (HTML ~23 KB, 0,07–0,45 s mỗi request). Toàn văn **chỉ có dạng ảnh** (`imageserver.pl`), HTML không chứa chữ OCR.
+- `robots.txt`: cấm `/luanan/cgi-bin/imageserver/imageserver.pl` và `/luanan?a=q`; `Crawl-delay: 1`. Chưa tải thử ảnh nào; trang điều khoản không mở được từ máy khảo sát. Bản quyền thuộc tác giả → `unknown`, quarantine.
+- Hai hướng: (A) chỉ metadata + tóm tắt, đúng robots.txt, ~5,7 giờ, chỉ vài triệu token (ước tính); (B) toàn văn qua ảnh, cần **xin phép bằng văn bản** (info@nlv.gov.vn), ~88 giờ tải ảnh (ước tính, 1 request/s) + ~14 giờ OCR trên 4 GPU (theo tốc độ trang stbook).
+
+### Kho ĐHQGHN (repository.vnu.edu.vn, DSpace 7.4): ghi chú về giới hạn
+
+`robots.txt` không có `Crawl-delay`, chỉ cấm `/search`, `/admin/*`, `/processes`, `/submit`, `/workspaceitems`, `/profile`, `/workflowitems` (REST API `/server/api` không bị cấm). Giao diện web trả `X-RateLimit-Limit: 500` (chưa đo cửa sổ thời gian); API không trả header này, thử 60 request liên tiếp không gặp `429`. Không vượt đăng nhập.

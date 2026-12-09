@@ -2,18 +2,21 @@
 
 ETL xây **corpus tiếng Việt cho LLM** từ nhiều nguồn, có truy vết nguồn gốc (provenance) cho từng bản ghi. Mục tiêu và quy mô: hàng tỷ token sạch (mức làm việc ≥10B, W7), ≥95% truy vết nguồn, dedup exact + fuzzy, knowledge unit cho CPT / SFT / Hybrid.
 
-| Nguồn | Nội dung | Trạng thái (2026-12-04) |
+**Số token (đo 2026-12-08, token tiếng Việt Qwen3):** raw **139,36 tỷ** (14 nguồn), sau lọc ngôn ngữ / chất lượng / dedup **97,74 tỷ** (12 nguồn, ngoài SEA 5,98 tỷ); chưa qua stage `content`, chưa tính ~1,41 triệu trang chờ OCR. Chi tiết và cảnh báo (SEA chiếm ~94%, chất lượng SEA-LION-Pile v1): [`project/BAO_CAO_TOKEN_2026-12-08.html`](project/BAO_CAO_TOKEN_2026-12-08.html), [`project/PROGRESS.md`](project/PROGRESS.md) mục 1a.
+
+| Nguồn | Nội dung | Trạng thái (2026-12-08) |
 |---|---|---|
-| SEA (3 bộ của AI Singapore) | Văn bản web + hội thoại instruct, phần tiếng Việt | **Tải** xong (Phần A); pipeline chung cả kho **đang chạy** theo 128 phần (`sea_instruct_2602` xong tới dedup, `sea_pile_v2` 45/128, `sea_lion_pile_v1` chưa bắt đầu; NS-62) |
-| stbook.vn | Sách NXB Chính trị quốc gia Sự thật (PDF dạng ảnh) | Đã tải; **OCR** toàn bộ bằng chuỗi VLM đã chạy xong (Phần B) |
-| Giáo trình (Google Drive) | Giáo trình đại học 16 ngành (PDF, pptx, ...), tải bằng rclone | **Trích text + OCR GPU xong** (49.223 trang, 2026-11-23); pipeline CPU cả kho xong: giữ 53.720 đoạn, 62,15 triệu token Qwen3 (`docs/project/PROGRESS.md` mục 1c; code và GT-xx ở nhánh `giao_trinh_pipeline-tu`) |
-| VJOL | Bài báo khoa học (PDF theo năm + metadata tạp chí), chỉ xử lý | **Trích text + làm sạch** (Phần G); lớp chữ + pipeline CPU cả kho xong (905.636 đoạn giữ), OCR GPU chờ |
+| SEA (3 bộ của AI Singapore) | Văn bản web + hội thoại instruct, phần tiếng Việt | **Tải** xong (Phần A); pipeline chung cả kho **xong** (127,8 triệu đoạn / 91,76 tỷ token); MinIO đủ, HF còn thiếu 64/128 file `sea_lion_pile_v1` |
+| stbook.vn | Sách NXB Chính trị quốc gia Sự thật (PDF dạng ảnh) | Đã tải; **OCR** chuỗi VLM xong 701/744 sách (Phần B); pipeline chung mới chạy mẫu; trước khi OCR lại đọc `docs/sources/STBOOK_OCR.md` |
+| Giáo trình (Google Drive) | Giáo trình đại học 16 ngành (PDF, pptx, ...), tải bằng rclone | **Đợt 1 xong**: OCR GPU + pipeline CPU, giữ 54.650 đoạn / 63,33 triệu token (`docs/project/PROGRESS.md` mục 1c; code và GT-xx ở nhánh `giao_trinh_pipeline-tu`, đã merge vào `main`). Đợt 2 đang làm |
+| VJOL | Bài báo khoa học (PDF theo năm + metadata tạp chí), chỉ xử lý | **Trích text + làm sạch** (Phần G); lớp chữ + pipeline CPU cả kho xong (905.636 đoạn / 1,02 tỷ token), OCR GPU chờ |
 | VISTA | Bài báo khoa học (PDF), chỉ xử lý, dùng chung bộ xử lý với VJOL | Code xong, pipeline CPU cả kho xong (194.432 đoạn / ~217M token, Phần H); OCR GPU chờ |
 | `phap_luat` + `vbpl` | Văn bản pháp luật: dataset HF + crawl vbpl.vn | **Xong bản CPU** (2026-11-28): 555.055 đoạn / 632M token; `phap_luat_legacy` 1,71 triệu đoạn / 2,22 tỉ token; đã đẩy HF + MinIO |
 | `anle` | Bản án, án lệ (anle.toaan.gov.vn) | **Xong bản CPU** (2026-12-04): 11.685 đoạn / 1.661 văn bản / 12,99M token; 137 văn bản chờ OCR GPU |
 | `tulieuvankien` | Văn kiện Đảng, pháp luật, sách, tin (tulieuvankien.dangcongsan.vn) | Crawl xong (2026-12-02); **xong bản CPU chưa OCR** (2026-12-04): 94.439 đoạn / 112,99M token; 130.805 trang scan chờ OCR GPU |
-| `finepdfs_edu_vi`, `finepdfs_vi` | FinePDFs tiếng Việt (HF) | Đã tải; code ingest + bộ lọc chủ đề 4 GPU xong (NS-59, `docs/design/FinePDFs.md` mục 13); **chưa chạy cả kho**, bộ lọc chủ đề chờ chủ dự án quyết (NS-61) |
-| Nguồn đã chọn, chưa có code | `wiki_vi`, `fineweb2_vi`, `luanvan_vnu` | Xem `docs/sources/SOURCES.md` (có bảng nguồn nào đã xong pipeline) |
+| `finepdfs_edu_vi`, `finepdfs_vi` | FinePDFs tiếng Việt (HF) | **Pipeline cả kho xong** (NS-59, NS-64..NS-70, `docs/design/FinePDFs.md` mục 13): 1,34 tỷ + 585 triệu token; đã đẩy MinIO, chưa lên HF |
+| `fineweb2_vi` | FineWeb-2 tiếng Việt (HF) | Có downloader + adapter; mới chạy thử 1/30 file (NS-72) |
+| Nguồn đã chọn, chưa có code | `finewiki_vi`, `luanvan_vnu` | Xem `docs/sources/SOURCES.md` (có bảng nguồn nào đã xong pipeline) |
 
 ## Mục lục tài liệu (`docs/`)
 
@@ -24,14 +27,17 @@ ETL xây **corpus tiếng Việt cho LLM** từ nhiều nguồn, có truy vết 
 | | [`PROGRESS.md`](project/PROGRESS.md) | tiến độ so với bảng Milestone W1–W8 |
 | | [`ROADMAP.md`](project/ROADMAP.md) | lộ trình theo tuần + thứ tự triển khai code |
 | | [`TASKS.md`](project/TASKS.md) | việc cần chốt (K), cần đo (E), cần code (L) cho pipeline CPT + SFT |
+| | [`BAO_CAO_TOKEN_2026-12-08.html`](project/BAO_CAO_TOKEN_2026-12-08.html) | token tiếng Việt theo nguồn, raw và sau xử lý (số chuẩn hiện hành; mở bằng trình duyệt) |
 | | [`SERVER_TASK.md`](project/SERVER_TASK.md) | việc phải chạy trên GPU server, lệnh + cách đọc kết quả (S-0 … S-29; S-31 của giáo trình, GT-15, nằm ở nhánh `giao_trinh_pipeline-tu`) |
 | `design/` | [`PROJECT_ARCHITECTURE.md`](design/PROJECT_ARCHITECTURE.md) | cây thư mục code, cấu trúc `data/`, luồng từng nguồn |
 | | [`PIPELINE.md`](design/PIPELINE.md) | thiết kế pipeline chung, sơ đồ, các đợt thay đổi |
-| | [`FinePDFs.md`](design/FinePDFs.md), [`VJOL.md`](design/VJOL.md), [`VISTA.md`](design/VISTA.md) | pipeline chi tiết từng nguồn PDF (có sơ đồ Mermaid): FinePDFs (thiết kế + code F0–F2, chưa chạy cả kho), VJOL, VISTA (đã chạy cả kho bằng CPU) |
+| | [`FinePDFs.md`](design/FinePDFs.md), [`VJOL.md`](design/VJOL.md), [`VISTA.md`](design/VISTA.md) | pipeline chi tiết từng nguồn PDF (có sơ đồ Mermaid): FinePDFs (thiết kế + code F0–F2, đã chạy cả kho), VJOL, VISTA (đã chạy cả kho bằng CPU) |
 | `sources/` | [`SOURCES.md`](sources/SOURCES.md) | danh mục nguồn đã chọn (owner, license, domain, trạng thái) |
 | | [`SOURCE_CANDIDATES.md`](sources/SOURCE_CANDIDATES.md) | khảo sát nguồn ứng viên + kiểm chất lượng trên mẫu |
-| | [`GIAO_TRINH.md`](sources/GIAO_TRINH.md), [`VISTA.md`](sources/VISTA.md), [`LUAN_AN.md`](sources/LUAN_AN.md), [`PHAP_LUAT.md`](sources/PHAP_LUAT.md), [`ANLE.md`](sources/ANLE.md), [`TULIEUVANKIEN_INSPECT.md`](sources/TULIEUVANKIEN_INSPECT.md) | chiến lược / kế hoạch / khảo sát xử lý từng nguồn |
-| | [`read_me/`](sources/read_me/) (`README_vbpl.md`, `README_anle.md`, `README_tulieuvankien.md`) | README từng nguồn đẩy kèm lên Hugging Face (sơ đồ pipeline + cách xử lý); `README_giao_trinh.md` và `README_vista_vjol.md` đã đẩy lên HF nhưng **chưa có bản trong repo** |
+| | [`WIKI_FINEWEB_LUANVAN.md`](sources/WIKI_FINEWEB_LUANVAN.md) | đề xuất cách lấy `finewiki_vi`, `fineweb2_vi`, `luanvan_vnu` (số đo 2026-12-08, chưa chốt) |
+| | [`WIKI_SO_SANH.md`](sources/WIKI_SO_SANH.md) | so sánh `wikimedia/wikipedia` với FineWiki cho `finewiki_vi` |
+| | [`GIAO_TRINH.md`](sources/GIAO_TRINH.md), [`VISTA.md`](sources/VISTA.md), [`PHAP_LUAT.md`](sources/PHAP_LUAT.md), [`ANLE.md`](sources/ANLE.md), [`TULIEUVANKIEN_INSPECT.md`](sources/TULIEUVANKIEN_INSPECT.md), [`STBOOK_OCR.md`](sources/STBOOK_OCR.md) | chiến lược / kế hoạch / khảo sát xử lý từng nguồn |
+| | [`read_me/`](sources/read_me/) (`README_vbpl.md`, `README_anle.md`, `README_tulieuvankien.md`, `README_sea.md`, `README_finepdfs.md`) | README từng nguồn đẩy kèm lên Hugging Face (sơ đồ pipeline + cách xử lý); `README_giao_trinh.md` có trên nhánh `main`, chưa có ở nhánh `pipeline`; `README_vista_vjol.md` đã đẩy lên HF nhưng **chưa có bản trong repo** |
 | | [`PERMISSION_EMAILS.md`](sources/PERMISSION_EMAILS.md) | thư xin phép dữ liệu (bản nháp, chờ duyệt) |
 | | [`VJOL_PIPELINE.html`](sources/html/VJOL_PIPELINE.html) | trang giải thích pipeline VJOL (mở bằng trình duyệt) |
 | | [`VBPL_CRAWL_REPORT.html`](sources/html/VBPL_CRAWL_REPORT.html) | báo cáo thí nghiệm chiến lược crawl vbpl.vn: so sánh cách lấy dữ liệu, rate limit, chống crawl, quy mô, thời gian (NS-23; mở bằng trình duyệt) |
@@ -705,10 +711,10 @@ vi_corpus/
 ├── common/            # dùng chung: registry (sổ đăng ký nguồn), schema, state (checkpoint/khoá/log), ocr, pdf_text, parsers/ (docx, doc/ppt, djvu, html, epub)
 ├── sea/               # tải SEA (datasets, hub, checkpoint, downloader, cli) + reader về schema chung
 ├── stbook/            # crawler stbook.vn + ocr_books (OCR Paddle + VietOCR, đọc kết quả về schema chung) + ocr_vlm (OCR bằng chuỗi VLM)
-├── giao_trinh/        # xử lý giáo trình (đang triển khai)
+├── giao_trinh/        # xử lý giáo trình: kiểm kê, trích text, bản ghi
 ├── pipeline/          # pipeline end-to-end: ingest…finalize, embed/reduce/viz, report, curator (chạy song song)
 ├── ocr_bakeoff/       # so sánh engine OCR (Phần F): chọn trang, engine, adapter văn bản, số đo, chấm điểm
-└── vista/, vjol/      # chỗ trống, chưa có code
+└── vjol/, vista/      # xử lý bài báo PDF (vjol là bộ dùng chung, vista chỉ phần riêng); các gói nguồn khác xem PROJECT_ARCHITECTURE.md
 scripts/
 ├── run_all.py         # chạy script của các phần theo thứ tự
 ├── run_pipeline.py    # pipeline end-to-end trên N mẫu (Phần D)
@@ -716,7 +722,7 @@ scripts/
 ├── make_judge_sample.py  # mẫu phân tầng cho LLM chấm điểm
 ├── sea/               # 4 script tải, count_rows.py
 ├── stbook/            # crawl.py, ocr.py, ocr_vlm.py, run_ocr_vlm.sh, ocr_vlm_bench.py, run_ocr_vlm_bench.sh
-├── giao_trinh/        # extract.py (đang viết), profile.py
+├── giao_trinh/        # extract.py, survey.py
 └── ocr_bakeoff/       # select_pages.py, build_syllables.py, run_engine.py, score.py, run_bakeoff.sh (Phần F)
 tests/                 # test (không cần mạng): uv run pytest
 pyproject.toml         # khai báo thư viện; uv.lock ghi phiên bản chính xác (commit cả hai)
@@ -758,7 +764,7 @@ uv run python scripts/run_pipeline.py --data-root /duong/dan/data --mix vjol=100
 
 # Phần H — VISTA và chạy cả kho VJOL + VISTA
 
-Dữ liệu VISTA: `<data-root>/raw/vista/<năm>/<publication_id>.pdf` (+ `unknown/<sha256>.pdf`) và `raw/vista/metadata/{vista_detail,vista_listing,pdf_download_log}.jsonl`; chép từ MinIO `datacrawl/sti.vista.gov.vn/` (VS-05). Dùng chung bộ xử lý bài báo PDF với VJOL (Phần G): cùng cờ, cùng cách trích 2 lượt, khác ở bố cục thư mục, nối metadata theo `publication_id` (một bản ghi / PDF, `meta.publication_ids`) và luật "PDF do phần mềm OCR đời cũ tạo thì OCR lại cả bài" (`OLD_OCR_PRODUCERS`). Kế hoạch và khảo sát: `docs/sources/VISTA.md`. Sơ đồ: `docs/diagrams/22_vjol_vista.svg`, `23_shard_run.svg`.
+Dữ liệu VISTA: `<data-root>/raw/vista/<năm>/<publication_id>.pdf` (+ `unknown/<sha256>.pdf`) và `raw/vista/metadata/{vista_detail,vista_listing,pdf_download_log}.jsonl`; chép từ MinIO `datacrawl/raw/vista/` (VS-05). Dùng chung bộ xử lý bài báo PDF với VJOL (Phần G): cùng cờ, cùng cách trích 2 lượt, khác ở bố cục thư mục, nối metadata theo `publication_id` (một bản ghi / PDF, `meta.publication_ids`) và luật "PDF do phần mềm OCR đời cũ tạo thì OCR lại cả bài" (`OLD_OCR_PRODUCERS`). Kế hoạch và khảo sát: `docs/sources/VISTA.md`. Sơ đồ: `docs/diagrams/22_vjol_vista.svg`, `23_shard_run.svg`.
 
 ```bash
 # trích text VISTA (cùng cờ với VJOL): thử không GPU, một GPU, 4 GPU

@@ -4,6 +4,7 @@
 > ngày 30/09/2026. Chạy: `uv run python scripts/giao_trinh/extract.py --data-root <root> [--no-ocr] [--device cuda|cpu] [--limit-files N] [--retry-skipped] [--status]`
 > (xuất `processed/giao_trinh/giao_trinh.parquet` tự động ở cuối mỗi lần chạy). Code: `vi_corpus/giao_trinh/` (`extract.py`, `records.py`),
 > `vi_corpus/common/pdf_text.py` (`extract_pdf`, `clean_pages`). Đã thử E2E với dữ liệu tổng hợp (kill -9 rồi chạy lại đúng lệnh cũ);
+> **Cập nhật 2026-12-08**: số hiện hành là run `giao_trinh_full_20261207` (sau khi OCR thêm 4.340 trang): 54.650 đoạn / 63,33M token Qwen3, đã đẩy HF (GT-16, GT-18); nhánh `giao_trinh_pipeline-tu` đã merge vào `main` (chưa vào `pipeline`). Số trong đoạn 2026-12-04 dưới đây là của run trước.
 > **Cập nhật 2026-12-04**: phần "OCR chưa chạy" và "chỉ xử lý thô" bên dưới là mô tả ban đầu (2026-09-30), nay đã cũ: OCR GPU bằng chuỗi VLM đã chạy xong (49.223 trang, 2026-11-23, GT-09) và pipeline chung (language, quality, dedup nội bộ) đã chạy cả kho (2026-11-25, GT-10: 53.720 đoạn / 62,15M token Qwen3); code và quyết định GT-xx nằm ở nhánh `giao_trinh_pipeline-tu` (xem `docs/project/PROGRESS.md` mục 1c, `docs/sources/SOURCES.md`).
 > Mô tả ban đầu: ~~OCR thật chưa chạy~~. Chưa làm lúc đó (theo yêu cầu "chỉ xử lý thô"): phân loại `doc_type`/`language`
 > (mục 5), quality, dedup ngoài sha256 file (mục 6). **2026-10-08 (D-05, R-14)**: đã thêm parser docx, doc / ppt (LibreOffice), djvu

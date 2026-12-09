@@ -5,7 +5,7 @@
 
 ## 1. Tóm tắt
 
-- **Đầu vào**: PDF của `sti.vista.gov.vn` (Cục Thông tin KH&CN quốc gia), chép từ MinIO `datacrawl/sti.vista.gov.vn/` về `raw/vista/`. Tải đã xong, **chỉ xử lý**.
+- **Đầu vào**: PDF của `sti.vista.gov.vn` (Cục Thông tin KH&CN quốc gia), chép từ MinIO `datacrawl/raw/vista/` về `raw/vista/`. Tải đã xong, **chỉ xử lý**.
 - **Khác VJOL ở bốn điểm**: (1) tên file là `publication_id`, một PDF có thể thuộc nhiều bài; (2) **rất nhiều trang phải OCR** (scan trước 2009, lớp chữ OCR đời cũ không dấu 2009–2019); (3) metadata có tóm tắt tiếng Việt / Anh (thước đo chất lượng OCR miễn phí); (4) trùng ~20% tiêu đề với VJOL, để dedup toàn cục xử lý.
 - **Trạng thái**: code xong (VS-04, VS-06); lớp chữ cả kho đã trích và pipeline CPU chia 128 phần đã chạy (PP-01, PP-03); **GPU OCR chưa chạy** (chờ sau VJOL, PP-04, VS-02); chưa có V2 (đo CPU producer cũ, độ trùng tóm tắt) và bảng font / lệch dấu riêng của VISTA.
 
@@ -79,7 +79,7 @@ Chưa code: `meta.whole_issue` (PDF cả số tạp chí: số trang PDF lớn h
 
 ```mermaid
 flowchart TD
-    MIN["MinIO datacrawl/sti.vista.gov.vn/\n(234 GB)"] -->|"V0: rclone copy (VS-05)"| RAW["raw/vista/<năm>/<publication_id>.pdf\n+ unknown/ + metadata/*.jsonl"]
+    MIN["MinIO datacrawl/raw/vista/\n(234 GB)"] -->|"V0: rclone copy (VS-05)"| RAW["raw/vista/<năm>/<publication_id>.pdf\n+ unknown/ + metadata/*.jsonl"]
     RAW --> CHK["check_raw.py\nso với pdf_download_log"]
     RAW --> SUR["producer_survey.py\nproducer còn thiếu trong luật OCR cả bài"]
     RAW --> A1["① Lần đọc 1 (CPU)\nscripts/vista/extract.py --no-ocr\nmake count-ocr SOURCES=vista\nluật OLD_OCR_PRODUCERS: cả bài → needs_ocr"]
@@ -104,7 +104,7 @@ Bản đồ VJOL / VISTA đã vẽ: `docs/diagrams/22_vjol_vista.svg` (từ PDF 
 
 | Bước | Việc | Trạng thái (2026-11-20) |
 |---|---|---|
-| V0 | Chép `sti.vista.gov.vn/` về `raw/vista/`, kiểm kê | ✅ (VS-05); `check_raw.py` |
+| V0 | Chép MinIO `datacrawl/raw/vista/` về `raw/vista/`, kiểm kê | ✅ (VS-05); `check_raw.py` |
 | V1 | Code dùng chung + `vi_corpus/vista/`, registry, ingest, `run_all.py` | ✅ (VS-04; 8 test trong `tests/test_vista.py`) |
 | V2 | Đo trên CPU trước khi tốn GPU: tỷ lệ trang bị gắn cờ theo producer, độ trùng tóm tắt ↔ trang đầu, đếm PDF cả số tạp chí | ⬜ chưa làm |
 | V3 | Trích mẫu 3.000 PDF trên 4 GPU **sau** lượt GPU của VJOL; đo trang/giây thật; `font_canary` + `learn_tone_shift` riêng; pipeline `vista_10k`; đọc tay 30 bài | ⬜ |

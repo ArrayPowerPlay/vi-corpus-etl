@@ -39,7 +39,7 @@
 | S-22 | VJOL: đo độ chính xác bộ chọn "ph-ơng / l-ơng" (J-57), chạy `vjol_10k_v10` và so với `v9` | J-57 | CHẠY SAU S-21 | đo vài phút GPU + pipeline ~15 phút | 1 |
 | S-23 | VJOL: trích text CẢ KHO (177.031 PDF) và theo dõi 1–2 giờ đầu | J-60 | CHẠY SAU S-22 | chưa ước được (đo trong chính lần chạy này) | 4 |
 | S-24 | VJOL: khởi động lại lượt trích full để lưu markdown OCR (`text_md`) | T-06 | CHẠY NGAY, thay lượt S-23 đang chạy | không mất việc đã làm (checkpoint theo file) | 4 |
-| S-25 | VISTA: chép `sti.vista.gov.vn/` về `raw/vista`, kiểm bản chép so với nhật ký tải, thử trích 20 bài không OCR (V0 + kiểm V1) | VS-02, VS-03 | A: CHẠY NGAY (không cần code mới); B, C: SAU KHI lượt full VJOL (S-23/S-24) xong | A vài giờ (234 GB); B vài phút CPU; C vài phút | không |
+| S-25 | VISTA: chép MinIO `datacrawl/raw/vista/` về `raw/vista`, kiểm bản chép so với nhật ký tải, thử trích 20 bài không OCR (V0 + kiểm V1) | VS-02, VS-03 | A: CHẠY NGAY (không cần code mới); B, C: SAU KHI lượt full VJOL (S-23/S-24) xong | A vài giờ (234 GB); B vài phút CPU; C vài phút | không |
 | S-26 | VISTA: chạy toàn bộ pipeline bằng `scripts/vista/run_vista.sh` (kiểm bản chép -> khảo sát producer -> mẫu 3.000 PDF -> pipeline mẫu -> trích cả kho -> pipeline cả kho chia phần -> dedup toàn cục -> tổng hợp) | VS-06 | CHẠY SAU KHI lượt full VJOL xong và S-25 A xong | mẫu ~30 phút GPU; cả kho ~2 ngày GPU (ước, đo ở mẫu) + pipeline vài giờ CPU | 4 (trích text) |
 | S-27 | VJOL + VISTA: đếm số file và số trang cần OCR bằng `make count-ocr` (CPU; đổi mã từ S-26 trùng) | yêu cầu 2026-11-06, 2026-11-13 | CHẠY NGAY khi không có lượt GPU nào của VJOL / VISTA đang chạy | trích `--no-ocr` vài giờ CPU, đếm vài phút | không |
 | S-28 | VJOL + VISTA: pipeline chung chỉ bằng CPU, chia 128 phần (`make pipeline-cpu`) và xem tiến độ (`make pipeline-progress`) | PP-01, PP-03 | CHẠY NGAY (cần checkpoint `--no-ocr` của S-27); là bản thử, sau OCR GPU phải chạy lại từ ingest | chưa đo (đo trong chính lần chạy này) | không |
@@ -222,10 +222,10 @@ Chỉ làm khi quyết định thêm FineWeb-2 (`vie_Latn`). Tải 1 shard, đo 
 
 **Mục đích**: trả lời "xử lý VJOL mất bao lâu" và "mỗi PDF phải parse mấy lần" (DECISION_LOG R-25). Claude chỉ xem được một phần qua MinIO MCP (container MCP mất kết nối giữa chừng).
 
-Dữ liệu ở MinIO: bucket `datacrawl`, thư mục `vjol.info.vn/`:
+Dữ liệu ở MinIO: bucket `datacrawl`, thư mục `raw/vjol/`:
 
 ```
-vjol.info.vn/
+raw/vjol/
 ├── 1970/ … 2026/          # PDF phẳng, tên <số>_<số>.pdf (đoán: <article_id>_<galley_id>, cần kiểm bằng metadata)
 │                          # 1970/ = 1.535 file: nhiều khả năng là bài không có ngày (mốc 0 của Unix), không phải năm 1970
 └── metadata/
@@ -239,8 +239,8 @@ vjol.info.vn/
 
    ```bash
    mc alias set ailab https://storage-ailab.icenter.ai <ACCESS_KEY> <SECRET_KEY>
-   mc du --depth 2 ailab/datacrawl/vjol.info.vn/          # dung lượng theo năm (ghi lại)
-   mc mirror ailab/datacrawl/vjol.info.vn/ $SEA_DATA_ROOT/raw/vjol/
+   mc du --depth 2 ailab/datacrawl/raw/vjol/          # dung lượng theo năm (ghi lại)
+   mc mirror ailab/datacrawl/raw/vjol/ $SEA_DATA_ROOT/raw/vjol/
    ```
 
    Chạy lại `mc mirror` là tiếp tục (bỏ qua file đã có). Ghi lại tổng dung lượng và thời gian chép.
@@ -904,7 +904,7 @@ uv run --no-sync python scripts/cpt_pack.py --segments data/processed/pipeline_r
 
 **Mục đích**: bước V0 của `docs/sources/VISTA.md` (VS-02: tải xong, chờ lượt full VJOL mới chạy GPU) và kiểm tra code V1 (VS-04). Chưa chạy GPU, chưa OCR.
 
-Dữ liệu ở MinIO `datacrawl/sti.vista.gov.vn/`: thư mục năm `1998/ … 2026/` chứa `<publication_id>.pdf`, `unknown/` (19 file tên băm), `metadata/` (`vista_detail.jsonl` 643 MB, `vista_listing.jsonl` 406 MB, `pdf_download_log.jsonl` 53 MB, `vista_partitions.json`). Ước ~234 GB.
+Dữ liệu ở MinIO `datacrawl/raw/vista/`: thư mục năm `1998/ … 2026/` chứa `<publication_id>.pdf`, `unknown/` (19 file tên băm), `metadata/` (`vista_detail.jsonl` 643 MB, `vista_listing.jsonl` 406 MB, `pdf_download_log.jsonl` 53 MB, `vista_partitions.json`). Ước ~234 GB.
 
 **A. Chép về `raw/vista` (làm ngay, không cần `git pull`; không đụng lượt full VJOL đang chạy)** — kiểm đĩa trống trước, chép trong `tmux`:
 
@@ -912,8 +912,8 @@ Dữ liệu ở MinIO `datacrawl/sti.vista.gov.vn/`: thư mục năm `1998/ … 
 df -h $SEA_DATA_ROOT | tail -1                       # cần > 260 GB trống
 tmux new -s vista_copy
 mc alias set ailab https://storage-ailab.icenter.ai <ACCESS_KEY> <SECRET_KEY>     # đã có từ S-10 thì bỏ dòng này
-mc du --depth 2 ailab/datacrawl/sti.vista.gov.vn/ | tee $SEA_DATA_ROOT/logs/vista_du.txt     # ghi lại dung lượng theo năm
-date; mc mirror ailab/datacrawl/sti.vista.gov.vn/ $SEA_DATA_ROOT/raw/vista/ 2>&1 | tee $SEA_DATA_ROOT/logs/vista_copy.log; date
+mc du --depth 2 ailab/datacrawl/raw/vista/ | tee $SEA_DATA_ROOT/logs/vista_du.txt     # ghi lại dung lượng theo năm
+date; mc mirror ailab/datacrawl/raw/vista/ $SEA_DATA_ROOT/raw/vista/ 2>&1 | tee $SEA_DATA_ROOT/logs/vista_copy.log; date
 ```
 Chạy lại `mc mirror` là tiếp tục (bỏ qua file đã có). Khi chép nhớ để CPU nhàn rỗi cho lượt VJOL (không tăng số luồng lên quá mặc định).
 

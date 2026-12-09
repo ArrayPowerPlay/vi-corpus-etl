@@ -1,5 +1,7 @@
 # Chiến lược xử lý dữ liệu (vi-corpus-etl)
 
+> **Cập nhật 2026-12-08** (thay các câu về trạng thái nguồn bên dưới): đã có adapter ingest và chạy cả kho thêm `phap_luat*`, `anle`, `tulieuvankien`, `finepdfs_*`; SEA cả kho xong; `fineweb2_vi` có adapter, mới chạy thử; chưa có adapter: `finewiki_vi`, `luanvan_vnu`. Từ 2026-12-04 không dựng knowledge unit / segment CPT (`--no-knowledge`). Trạng thái từng nguồn: `docs/sources/SOURCES.md`; số token: `docs/project/PROGRESS.md` mục 1a.
+>
 > Trạng thái (2026-11-19): **đã có code** ở `vi_corpus/pipeline/` (ingest, prepare [normalize, xoá dòng lặp, cắt đoạn theo token], language, quality, dedup 2 vòng, embed, reduce, finalize [knowledge unit, segment CPT, quét nhiễm, audit, report]) chạy bằng `scripts/run_pipeline.py`; `scripts/cpt_pack.py` đóng gói segment thành chuỗi 8.192 token. Nguồn đã có adapter ingest: SEA (3 bộ), stbook, giáo trình, VJOL, VISTA. Chạy được trên mẫu N bản ghi và, cho VJOL / VISTA, trên cả kho theo từng phần (`--take-all --shard I/N`, `make pipeline-cpu`). Ngưỡng chất lượng vẫn là điểm khởi đầu, cần chỉnh sau khi xem `report.html` trên dữ liệu thật. Chưa có: adapter ingest cho các nguồn mới chọn (`phap_luat`, `anle`, `fineweb2_vi`...), bộ chấm chất lượng bằng mô hình, semantic dedup, `cpt_mix`, benchmark để quét nhiễm, adapter Curator cho fuzzy dedup (danh sách việc: `docs/project/TASKS.md`). Tham khảo `paper-data-etl` và `ViLA`, đã rà soát và điều chỉnh (xem mục 5). Lộ trình theo tuần: `docs/project/ROADMAP.md`; tiến độ: `docs/project/PROGRESS.md`.
 
 ## 1. Nguyên tắc
@@ -35,7 +37,7 @@ Luồng con của từng module (cùng thư mục `docs/diagrams/`). **Các sơ 
 | [22_vjol_vista](../diagrams/22_vjol_vista.svg) | `vi_corpus/vjol/`, `vi_corpus/vista/` | VJOL / VISTA từ PDF tới bản ghi: lớp chữ, dò trang hỏng, OCR VLM, sinh bản ghi |
 | [23_shard_run](../diagrams/23_shard_run.svg) | `scripts/run_pipeline_cpu.sh`, `dedup_global.py`, `summarize_runs.py` | chạy cả kho VJOL / VISTA chia phần (shard) rồi dedup toàn cục |
 
-Luồng tổng quát bằng chữ (phần nét đứt là thiết kế chưa code). **Stage `content` (5b, NS-53 / NS-55) chen giữa `dedup` và `embed` / `finalize`**, xem mục 10:
+Luồng tổng quát bằng chữ (phần nét đứt là thiết kế chưa code). **Stage `content` (5b, NS-53 / NS-55, tầng 1 có code 2026-12-08) chen giữa `dedup` và `embed` / `finalize`**, xem mục 10:
 ```mermaid
 flowchart TD
     R["Source registry\n(owner, license, domain, path, format)"] --> X["Trích text theo nguồn\nSEA: đọc thẳng · stbook: OCR VLM · giáo trình: PyMuPDF / parser / OCR\nVJOL, VISTA: lớp chữ + OCR VLM (sơ đồ 22)"]
@@ -44,10 +46,11 @@ flowchart TD
     P --> L["3. language\nfastText lid.176 theo đoạn"]
     L --> Q["4. quality\nđiểm, band A/B/C/D, reason code"]
     Q --> D1["5. dedup vòng 1\nexact + MinHash cả văn bản + L1 bao hàm"]
-    D1 -.-> C["5b. content (kế hoạch, K-34 / K-35)\nlọc người lớn / cờ bạc / thù ghét → rejected:content"]:::todo
-    C -.-> E
-    C -.-> F
-    D1 --> E["6-7. embed + reduce (tuỳ chọn)"]
+    D1 --> C["5b. content (tầng 1: mật độ cụm từ cờ bạc / người lớn)\nkept → rejected:content, file nhỏ 05b_content.parquet"]
+    C --> E
+    C --> F
+    C -.-> CT["content tầng 2 (thù ghét) / tầng 3 (LLM judge)"]:::todo
+    E["6-7. embed + reduce (tuỳ chọn)"]
     D1 --> D2["dedup vòng 2 toàn cục\nscripts/dedup_global.py"]
     D2 --> F["8. finalize\nclean, knowledge unit, cpt_segments, audit, report"]
     E --> F
@@ -67,7 +70,7 @@ KPI "≥95% truy vết nguồn" = tỷ lệ bản ghi có đủ `source_key`, `s
 | Nguồn | Điểm cần nhớ |
 |---|---|
 | SEA | Đã là text nên bỏ bước parse. `conversations` của SEA-Instruct-2602 là chuỗi Python-repr → `ast.literal_eval`, không dùng `json.loads`. |
-| stbook | PDF toàn ảnh (mỗi trang 1 JPEG) nên bỏ triage, OCR thẳng: PaddleOCR detect + VietOCR nhận dạng (`vi_corpus/common/ocr.py`), kết quả ở `interim/stbook_ocr/`. Mỗi cuốn một bản ghi; text là OCR thô (còn số trang, chú thích) → normalize xử lý. |
+| stbook | PDF toàn ảnh (mỗi trang 1 JPEG) nên bỏ triage, OCR thẳng: PaddleOCR detect + VietOCR nhận dạng (`vi_corpus/common/ocr.py`), kết quả ở `interim/stbook_ocr/`. Mỗi cuốn một bản ghi; ingest làm sạch theo trang bằng `vi_corpus/stbook/clean.py` (bỏ trang không phải nội dung, số trang / tiêu đề chạy, nối câu vắt trang; SB-02 ... SB-06) và **bỏ chú thích cuối trang** cùng số đánh dấu (SB-10, SB-12): gạch ngăn chú thích dò trên ảnh trang (`vi_corpus/stbook/layout.py`, tính một lần bằng `scripts/stbook/build_layout.py`, lưu ở `interim/stbook_layout/`), điểm cắt chọn theo lượng chữ dưới gạch; trang không thấy gạch chỉ bỏ khi là trích dẫn rõ ràng. Mục cuối sách (SB-14): bỏ thư mục; giữ "Chú thích" và "Chỉ dẫn tên người", cắt số trang tra cứu. |
 | Giáo trình (Drive) | PDF/pptx, phần lớn có lớp chữ; trích bằng `vi_corpus/common/pdf_text.py`, làm sạch theo trang (header/footer, ghép dòng) trước khi ghép văn bản. Giữ sách tiếng Anh. Chi tiết: `docs/sources/GIAO_TRINH.md`. |
 | VISTA / VJOL | Chỉ **xử lý**, không crawl; dùng chung một bộ xử lý bài báo PDF (`vi_corpus/vjol/`, VISTA chỉ thêm bố cục / nối metadata riêng). Trích lớp chữ bằng PyMuPDF cho mọi trang, trang scan và trang lỗi font OCR bằng chuỗi VLM, làm sạch lúc sinh bản ghi (bỏ bìa, mục lục, tài liệu tham khảo, tiêu đề chạy; khôi phục chữ ư / ơ; che email, số điện thoại), checkpoint theo sha256 nội dung. Stage quality có các mã chữ hỏng riêng. Sơ đồ 22; chi tiết `docs/README.md` Phần G, `docs/sources/VISTA.md`. Quyền chưa rõ → `rights_quarantine` (chỉ gắn nhãn). |
 
@@ -135,16 +138,23 @@ Chi tiết quyết định ở `docs/project/DECISION_LOG.md` (mã J-xx, VS-xx, 
 | OCR | Lưu `text_md` (markdown gốc của OCR VLM) cạnh `text`; pipeline chưa đọc (`text_format` luôn "plain"). | T-06 |
 | ngoài pipeline | `vi_corpus/source_probe/` + `scripts/source_probe/probe_hf.py`: kiểm nhanh chất lượng nguồn ứng viên từ mẫu từ xa bằng stage language + quality. | NS-11 |
 
-**Giới hạn đã biết**: mọi stage vẫn giữ cả lần chạy trong RAM (chưa có shard / Arrow theo D-06 cho SEA); `make pipeline-cpu` đã chạy thật cả kho cho VJOL, VISTA, `phap_luat*`, `anle`, `tulieuvankien` (RAM mỗi phần vài trăm MB tới ~55 GB tuỳ nguồn); SEA đang chạy (NS-62); embedder mặc định vẫn là `multilingual-e5-base`, chưa chuyển sang Qwen3-Embedding (K-07).
+**Giới hạn đã biết**: mọi stage vẫn giữ cả lần chạy trong RAM (chưa có shard / Arrow theo D-06 cho SEA); `make pipeline-cpu` đã chạy thật cả kho cho VJOL, VISTA, `phap_luat*`, `anle`, `tulieuvankien` (RAM mỗi phần vài trăm MB tới ~55 GB tuỳ nguồn); SEA và FinePDFs cũng đã chạy xong cả kho (NS-62, NS-70); embedder mặc định vẫn là `multilingual-e5-base`, chưa chuyển sang Qwen3-Embedding (K-07).
 
-## 10. Stage `content`: lọc nội dung người lớn / cờ bạc / thù ghét / công kích (kế hoạch, NS-53, NS-55, K-34, K-35)
+## 10. Stage `content`: lọc nội dung người lớn / cờ bạc / thù ghét / công kích (NS-53, NS-55, K-34, K-35; tầng 1 có code 2026-12-08, FW-06)
 
-**Chưa có code.** Hiện pipeline chưa có cơ chế nào cho nhóm nội dung này (chỉ `audit.py` đếm email / số điện thoại). Đo trên mẫu SEA 4.000 bản ghi (NS-54) cho thấy đoạn khiêu dâm thô và spam "nhà cái, game bài" vẫn được giữ với `quality_score` 100.
+Trước stage này pipeline không có cơ chế nào cho nhóm nội dung này: đo trên mẫu SEA 4.000 bản ghi (NS-54), đoạn khiêu dâm thô và spam "nhà cái, game bài" vẫn được giữ với `quality_score` 100.
 
-- **Vị trí**: một stage riêng giữa `dedup` và `embed` / `finalize` trong `runner.STAGES` (đánh số 5b để không đổi tên file `06_embeddings`, `07_reduced`). Đọc `05_dedup.parquet`, đổi `status` từ `kept` sang `rejected:content` kèm reason code, rồi `finalize` tạo lại `clean`, knowledge unit, segment CPT từ các bản ghi còn `kept`.
-- **Vì sao sau dedup**: vân tay chỉ làm chạy lại các stage SAU nó, nên nguồn đã chạy full (vjol, vista, phap_luat, phap_luat_legacy, giáo trình) chỉ chạy stage này + `finalize`, không chạy lại ingest → dedup. Mô hình ở tầng 2 chỉ chạy trên phần đã qua dedup (VISTA bị loại khoảng một nửa số đoạn). `apply_verdict` (dedup vòng 2) chỉ đụng bản ghi `kept` nên không làm sống lại bản ghi `rejected:content`.
-- **3 tầng**: (1) từ khoá theo mật độ, CPU, cả kho, loại cứng nhóm người lớn / cờ bạc; (2) bộ phân loại nhỏ cho thù ghét / công kích (cờ mềm lúc đầu), huấn luyện từ nhãn của mô hình mạnh; (3) LLM judge trên mẫu (K-06) để đo độ chính xác và gán nhãn. Mô hình tiếng Việt dùng làm judge chưa chọn.
-- **Lưu ý**: họ trùng có đại diện bị lọc thì mất cả họ; `state/dedup_index/` vẫn chứa đoạn bị lọc; `phap_luat*` đã đẩy lên HF / MinIO trước khi có bộ lọc nên lọc xong phải export + upload lại; audit cần một dòng riêng cho `rejected:content`.
+- **Vị trí**: `runner.STAGES` = ingest, prepare, language, quality, dedup, **content**, embed, reduce, finalize (đánh số 5b, tên file `06_embeddings`, `07_reduced` giữ nguyên). Thêm / sửa stage này chỉ đổi vân tay của content, embed, reduce; ingest → dedup giữ nguyên, nên nguồn đã chạy full chỉ chạy content + finalize.
+- **File**: stage KHÔNG ghi lại bản ghi. Nó ghi file nhỏ `05b_content.parquet` (`doc_id`, `parent_doc_id`, `source_key`, `flags`, `scores` JSON) cho các đoạn có khớp từ khoá; mỗi lần runner đọc `05_dedup.parquet` thì áp file đó lên bản ghi (`kept` → `rejected:content`, thêm reason code `content_gambling` / `content_adult`). Không nhân đôi `05_dedup`, và `--drop-intermediate` không xoá `05_dedup` vì stage này. `apply_verdict` (dedup vòng 2) chỉ đụng bản ghi `kept` nên không làm sống lại `rejected:content` (test `tests/test_content.py`).
+- **Tầng 1 (code: `vi_corpus/pipeline/content.py`, cấu hình `configs/content/keywords.json`, có `version`; nội dung file được băm vào vân tay)**: danh sách cụm `strong` (trọng số 1: "nhà cái", "soi kèo", "nổ hũ", tên nhà cái, từ tục) và `medium` (0,5: "cá độ", "casino", "xổ số", "dương vật"...), khớp chữ thường theo ranh giới từ, cụm dài nhất thắng. Không có từ đơn mơ hồ ("lô", "đề", "kèo", "cược", "chơi"); đã bỏ các cụm khớp nhầm khi đọc ngữ cảnh: "đề về" ("vấn đề về"), "cầu lô" ("yêu cầu lô"), "mông" (Mông Cổ), "xuất tinh" ("sản xuất tinh gọn"), "làm tình" ("làm tình trạng"), "gái bao" ("con gái bao giờ"), "lộ hàng" ("hối lộ hàng").
+  - Một đơn vị (đoạn, hoặc cả văn bản = mọi đoạn cùng `parent_doc_id`) bị đánh dấu nhóm X khi đủ cả: điểm ≥ `min_score`; số cụm khác nhau ≥ `min_distinct` (2); số cụm strong khác nhau ≥ `min_strong` (1); mật độ = điểm × 1000 / max(số từ, `word_floor` 150) ≥ `density`; mật độ riêng cụm strong ≥ `strong_density` (3). Đoạn bị loại khi chính nó hoặc văn bản chứa nó bị đánh dấu.
+  - Ngưỡng hiện tại (*Claude chọn, chờ duyệt*, FW-C2): cờ bạc `density` 6, `min_score` 3; người lớn `density` 4,5, `min_score` 2.
+  - Cụm ngữ cảnh: có ≥ 2 lần khớp cụm ngữ cảnh của nhóm ("công an", "khởi tố", "xét xử"... cho cờ bạc; "bác sĩ", "điều trị", "bệnh"... cho người lớn) **và** mật độ cụm ngữ cảnh ≥ 2 / 1000 từ thì hai ngưỡng mật độ nhân 2. Tin triệt phá đường dây cá độ, bài sức khoẻ sinh sản được dễ hơn.
+  - `exempt_sources`: nguồn tuyển chọn không bị chấm (sea_instruct_2602: bài xác suất roulette, câu trả lời từ chối là dữ liệu có ích; anle, phap_luat, phap_luat_legacy, vjol, vista, giao_trinh, tulieuvankien, stbook, finepdfs_edu_vi, finepdfs_vi, finewiki_vi). Đo trên phần mẫu: bản án về tội đánh bạc (anle) dày "cá độ bóng đá", "tiền cược" không kém trang cá cược (42 / 11.685 đoạn bị đánh dấu); luật về xổ số, bài xã hội học về tệ nạn lô đề, bài về poker của von Neumann cũng bị đánh dấu nếu không miễn. Thực chất stage nhắm 3 nguồn web: `fineweb2_vi`, `sea_pile_v2`, `sea_lion_pile_v1`.
+- **Số đo tầng 1 (2026-12-08, quét trực tiếp `05_dedup` không qua `run_pipeline`)**: xem `docs/project/TASKS.md` mục L (FW-06) cho tỉ lệ loại theo nguồn và kết quả đọc tay.
+- **Chạy**: `make pipeline-cpu ... STEP=content` (`--until content`, từng phần, không cần verdict), hoặc để `finalize` tự chạy content. `scripts/hf/stream_deliver.py` gọi finalize nên cũng tự chạy content; với SEA (raw đã xoá) dùng `--keep-stale`, content chỉ đọc `05_dedup`. `--content-keywords <file>` đổi file danh sách.
+- **Tầng 2 / 3 (chưa code)**: (2) bộ phân loại nhỏ cho thù ghét / công kích (cờ mềm lúc đầu), huấn luyện từ nhãn của mô hình mạnh; (3) LLM judge trên mẫu (K-06) để đo độ chính xác, độ phủ và gán nhãn. Chỗ móc: `content.TIERS` (thêm hàm `(rows, cfg) -> (dòng file phụ, thống kê)`; `flags` của nhiều tầng được gộp). Mô hình tiếng Việt làm judge chưa chọn.
+- **Lưu ý**: họ trùng có đại diện bị lọc thì mất cả họ (bản sao của trang spam cũng là spam). `state/dedup_index/` vẫn chứa đoạn bị lọc. Verdict dedup vòng 2 áp SAU content trong finalize, nên đoạn vừa bị content loại vừa trùng toàn cục được đếm là `rejected:content`; tập `kept` cuối không đổi theo thứ tự này. Audit có mục `content` (số đoạn / từ / token bị loại theo nguồn và reason code); report thêm cột "Loại: nội dung" và mẫu đọc bằng mắt.
 
 ## Quy tắc chạy và đẩy dữ liệu (2026-12-04)
 

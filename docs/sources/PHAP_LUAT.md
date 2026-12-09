@@ -225,4 +225,4 @@ Những mục trên chưa có trong `DECISION_LOG.md`; ghi vào khi chủ dự �
 | segment CPT | 151.422 | chưa xuất (K-33) |
 | RAM đỉnh mỗi phần | 2,8 GB | 4,8 GB |
 
-Vòng 2 chạy trên toàn kho (931.449 văn bản nhóm cpt, họ lớn nhất 53). Điểm đáng chú ý: legacy bị đánh trùng nhiều (90.691 văn bản) vì 128.553 văn bản legacy đã có bản hiện hành (K-30); tỷ lệ band D thấp hơn dự kiến (4,8% / 2,9%) nhờ ngưỡng NS-44. Lỗi gặp khi chạy: `ZeroDivisionError` trong `language.detect_mix` (phần 39), đã sửa. Đã đẩy lên HF (`README_vbpl.md`) và MinIO (`datacrawl/vbpl/`). Chưa làm: OCR PDF, tiền tố hiệu lực (V-35), contamination (V-38), quyết định K-32 / K-33.
+Vòng 2 chạy trên toàn kho (931.449 văn bản nhóm cpt, họ lớn nhất 53). Điểm đáng chú ý: legacy bị đánh trùng nhiều (90.691 văn bản) vì 128.553 văn bản legacy đã có bản hiện hành (K-30); tỷ lệ band D thấp hơn dự kiến (4,8% / 2,9%) nhờ ngưỡng NS-44. Lỗi gặp khi chạy: `ZeroDivisionError` trong `language.detect_mix` (phần 39), đã sửa. Đã đẩy lên HF (`README_vbpl.md`) và MinIO (`datacrawl/processed/phap_luat/cpu/`). Chưa làm: OCR PDF, tiền tố hiệu lực (V-35), contamination (V-38), quyết định K-32 / K-33.

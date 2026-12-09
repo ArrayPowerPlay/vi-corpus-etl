@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Báo cáo tuần 27/11 – 04/12/2026: vi-corpus-etl</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{font-family:system-ui,Segoe UI,Roboto,sans-serif;max-width:960px;margin:0 auto;padding:24px;color:#222;line-height:1.55;background:#fafafa}
+h1{margin-bottom:4px} .sub{color:#666;margin-bottom:24px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:16px 0 28px}
+.kpi{background:#fff;border:1px solid #e3e3e3;border-radius:10px;padding:14px}
+.kpi b{font-size:26px;display:block} .kpi span{color:#666;font-size:13px}
+section{background:#fff;border:1px solid #e3e3e3;border-radius:10px;padding:16px 20px;margin:16px 0}
+h2{margin:0 0 6px;font-size:19px} ul{margin:6px 0 0;padding-left:20px}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;margin-left:8px;vertical-align:middle}
+.ok{background:#dff5ea;color:#12714f} .run{background:#fff0d6;color:#8a5200} .wait{background:#eee;color:#555}
+table{border-collapse:collapse;width:100%;background:#fff;font-size:14px} th,td{border:1px solid #e3e3e3;padding:7px 10px;text-align:left} th{background:#f1f3f6} td.n{text-align:right}
+.bar{height:10px;background:#e6e9ee;border-radius:5px;overflow:hidden;width:160px;display:inline-block;vertical-align:middle} .bar i{display:block;height:100%;background:#d9822b}
+</style></head><body>
+<h1>Báo cáo tuần: xây dựng kho dữ liệu tiếng Việt</h1>
+<div class="sub">Tuần 27/11 – 04/12/2026 · dự án vi-corpus-etl · số liệu lấy từ nhật ký tiến độ của dự án</div>
+
+<div class="kpis">
+<div class="kpi"><b>~3,26 tỉ</b><span>token sạch đã giữ lại ở các nguồn xử lý xong (mục tiêu sàn: 300 triệu)</span></div>
+<div class="kpi"><b>7 nguồn</b><span>đã chạy cả kho qua pipeline và đẩy lên Hugging Face</span></div>
+<div class="kpi"><b>100%</b><span>bản ghi truy vết được về nguồn gốc (mục tiêu ≥95%)</span></div>
+<div class="kpi"><b>26 GB</b><span>văn kiện Đảng thu thập mới trong tuần (tulieuvankien)</span></div>
+</div>
+
+<section><h2>Tóm tắt</h2>
+<ul>
+<li>Vượt mức sàn token sớm: ~3,26 tỉ token sạch, gấp ~10 lần mục tiêu 300 triệu của tuần 2.</li>
+<li>Thêm 3 nguồn mới hoàn chỉnh: <b>tulieuvankien</b>, <b>anle</b> (bản án, án lệ) và <b>pháp luật</b> (chạy cả kho).</li>
+<li>Bộ dữ liệu SEA (~240 GB) đang chạy, hoàn thành khoảng một phần ba.</li>
+<li>Chốt quy tắc giao dữ liệu: chỉ đẩy dữ liệu đã làm sạch + loại trùng, kèm tài liệu mô tả cách xử lý.</li>
+</ul></section>
+
+<section><h2>Token sạch theo nguồn (triệu token)</h2>
+<svg viewBox="0 0 760 270" width="100%" role="img" aria-label="Token sạch theo nguồn">
+<text x="130" y="30" text-anchor="end" font-size="14" fill="#333">phap_luat_legacy</text><rect x="140" y="10" width="520" height="28" rx="4" fill="#2a6fdb"/><text x="668" y="30" font-size="14" fill="#333">2,220.4M</text>
+<text x="130" y="72" text-anchor="end" font-size="14" fill="#333">phap_luat</text><rect x="140" y="52" width="148" height="28" rx="4" fill="#2a6fdb"/><text x="296" y="72" font-size="14" fill="#333">632.0M</text>
+<text x="130" y="114" text-anchor="end" font-size="14" fill="#333">VISTA</text><rect x="140" y="94" width="51" height="28" rx="4" fill="#1a9e75"/><text x="199" y="114" font-size="14" fill="#333">217.0M</text>
+<text x="130" y="156" text-anchor="end" font-size="14" fill="#333">tulieuvankien</text><rect x="140" y="136" width="26" height="28" rx="4" fill="#d9822b"/><text x="174" y="156" font-size="14" fill="#333">113.0M</text>
+<text x="130" y="198" text-anchor="end" font-size="14" fill="#333">giáo trình</text><rect x="140" y="178" width="15" height="28" rx="4" fill="#1a9e75"/><text x="163" y="198" font-size="14" fill="#333">62.1M</text>
+<text x="130" y="240" text-anchor="end" font-size="14" fill="#333">anle</text><rect x="140" y="220" width="3" height="28" rx="4" fill="#2a6fdb"/><text x="151" y="240" font-size="14" fill="#333">13.0M</text>
+</svg>
+<div class="sub" style="margin:4px 0 0">Chưa gồm VJOL (905.636 đoạn, chưa quy ra token), SEA (đang chạy), stbook và FinePDFs (chưa chạy cả kho).</div></section>
+
+<section><h2>1. Pháp luật (phap_luat + vbpl) <span class="tag ok">xong, đã đẩy</span></h2>
+<ul>
+<li>Chạy cả kho văn bản pháp luật: 2 bộ dữ liệu, tổng <b>2,85 tỉ token</b>.</li>
+<li>Loại trùng theo số hiệu, năm, ngày ban hành để không xoá nhầm văn bản khác nhau.</li>
+<li>Đã đẩy lên Hugging Face và MinIO kèm tài liệu mô tả.</li>
+<li>Còn lại: OCR các văn bản chỉ có bản PDF scan, quét nhiễm benchmark.</li>
+</ul>
+<table><tr><th>Bộ</th><th>Đoạn giữ lại</th><th>Token</th></tr>
+<tr><td>phap_luat</td><td class="n">555.055</td><td class="n">632,0 triệu</td></tr>
+<tr><td>phap_luat_legacy</td><td class="n">1.713.396</td><td class="n">2,22 tỉ</td></tr></table></section>
+
+<section><h2>2. tulieuvankien (văn kiện Đảng, pháp luật, sách, tin tức) <span class="tag ok">xong phần CPU</span></h2>
+<ul>
+<li>Thu thập toàn bộ website trong ~30 phút: <b>14.862 bản ghi, 8.315 tệp (26,1 GB), 3.790 trang HTML</b>, không bị chặn lần nào.</li>
+<li>Trích chữ từ PDF, sửa các sách dùng bảng mã cũ (TCVN3) sang Unicode.</li>
+<li>Kết quả: <b>3.888 văn bản, 94.439 đoạn, 113 triệu token</b>. Đã đẩy HF và MinIO.</li>
+<li>Còn lại: 130.805 trang scan chờ OCR bằng GPU, loại trùng với kho pháp luật, che email.</li>
+</ul></section>
+
+<section><h2>3. anle (bản án, án lệ) <span class="tag ok">xong phần CPU</span></h2>
+<ul>
+<li>Lấy chữ lại từ 1.844 PDF gốc thay vì dùng bản có sẵn (chất lượng tốt hơn).</li>
+<li>Làm sạch, che thông tin cá nhân (số điện thoại, ...), phát hiện văn bản lỗi chữ.</li>
+<li>Kết quả: <b>1.661 văn bản, 11.685 đoạn, 13 triệu token</b>. Đã đẩy HF và MinIO.</li>
+<li>137 văn bản lỗi lớp chữ chờ OCR GPU.</li>
+</ul></section>
+
+<section><h2>4. SEA (AI Singapore) <span class="tag run">đang chạy</span></h2>
+<ul>
+<li>Chuyển sang chạy cả kho theo 128 phần, có thể dừng và tiếp tục an toàn.</li>
+<li>Dữ liệu ~240 GB tiếng Việt, 3 bộ con.</li>
+</ul>
+<table><tr><th>Bộ</th><th>Tiến độ</th><th></th></tr>
+<tr><td>sea_instruct_2602</td><td>128/128</td><td><span class="bar"><i style="width:100%"></i></span></td></tr>
+<tr><td>sea_pile_v2</td><td>45/128</td><td><span class="bar"><i style="width:35%"></i></span></td></tr>
+<tr><td>sea_lion_pile_v1</td><td>chưa bắt đầu</td><td><span class="bar"><i style="width:0"></i></span></td></tr></table></section>
+
+<section><h2>5. VJOL và VISTA (bài báo khoa học) <span class="tag ok">xong phần CPU</span> <span class="tag wait">chờ OCR GPU</span></h2>
+<ul>
+<li>Áp lại kết quả loại trùng toàn cục sau khi thêm các nguồn pháp luật.</li>
+<li>VISTA: 194.432 đoạn, 217 triệu token. VJOL: 905.636 đoạn giữ lại.</li>
+<li>Còn lại: OCR GPU các trang scan để tăng độ phủ.</li>
+</ul></section>
+
+<section><h2>6. FinePDFs (giáo dục + nghiên cứu) <span class="tag wait">code xong, chờ quyết định</span></h2>
+<ul>
+<li>Viết xong toàn bộ code: đọc dữ liệu, tách trang, lọc chủ đề bằng 4 GPU. Thử trên mẫu thật.</li>
+<li>Nguồn gốc: 131.190 tài liệu (bản giáo dục) và 1,23 triệu tài liệu (bản đầy đủ).</li>
+<li>Ước tính thêm ~1,42 tỉ token. Bộ lọc chủ đề chưa đạt ngưỡng chất lượng (86% so với 90%), <b>cần anh/chị quyết định</b> có chạy cả kho hay không.</li>
+</ul></section>
+
+<section><h2>7. Giáo trình và stbook <span class="tag ok">ổn định</span></h2>
+<ul>
+<li>Giáo trình: 53.720 đoạn, 62 triệu token, đã có trên HF (bản chỉ lớp chữ đã xử lý OCR GPU 49.223 trang).</li>
+<li>stbook: OCR cả kho xong, chưa chạy qua pipeline chung.</li>
+</ul></section>
+
+<section><h2>8. Quy trình và chất lượng chung</h2>
+<ul>
+<li><b>Chốt quy tắc giao dữ liệu</b>: chỉ chạy tới hết loại trùng, chỉ đẩy dữ liệu sạch (parquet), bỏ phần đơn vị tri thức/CPT khỏi dữ liệu giao. MinIO chỉ chứa dữ liệu, Hugging Face luôn kèm tài liệu mô tả từng nguồn.</li>
+<li>Vẽ lại sơ đồ pipeline và rà đồng bộ toàn bộ tài liệu.</li>
+<li>882 bài kiểm thử tự động, bổ sung theo từng nguồn mới.</li>
+</ul></section>
+
+<section><h2>Việc tuần tới</h2>
+<ul>
+<li>Hoàn tất SEA, loại trùng toàn cục và có số token sạch thật.</li>
+<li>Chạy OCR GPU cho VJOL, VISTA, tulieuvankien, anle.</li>
+<li>Thêm bước lọc nội dung (người lớn, cờ bạc, thù ghét) và quét nhiễm benchmark.</li>
+<li>Quyết định về FinePDFs và vấn đề bản quyền các nguồn.</li>
+</ul></section>
+</body></html>

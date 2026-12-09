@@ -1,7 +1,7 @@
 """
 Bố cục dữ liệu VISTA (bài báo khoa học sti.vista.gov.vn, PDF) cho bộ xử lý bài báo dùng chung với VJOL (VS-02, VS-03).
 
-Dữ liệu chép từ MinIO `datacrawl/sti.vista.gov.vn/` về `<data-root>/raw/vista/` (chữ thường như `raw/vjol`):
+Dữ liệu chép từ MinIO `datacrawl/raw/vista/` về `<data-root>/raw/vista/` (chữ thường như `raw/vjol`):
     <năm>/<publication_id>.pdf      mã bài của VISTA; nhiều bài có thể cùng một nội dung PDF (checkpoint theo sha256 nên chỉ trích một lần,
                                     `paths` của checkpoint liệt kê mọi file nên mã bài suy ra được từ đó, xem vi_corpus.vista.records)
     unknown/<sha256>.pdf            19 file thử cũ không có trong metadata (VS-03: giữ, bản ghi thiếu metadata)
