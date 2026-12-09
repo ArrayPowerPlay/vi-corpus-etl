@@ -753,7 +753,7 @@ Giới hạn: chỉ CPU (GPU chưa có); không chạy cả kho, không commit, 
 - Soát ảnh: 50 trang ngẫu nhiên có phần bị bỏ, không trang nào mất thân bài; soát riêng hai luật mới thấy 2 trang bảng tiếng Khmer bị cắt một hàng, đã chặn (bản 15).
 - **Còn sót** (chờ OCR lại hoặc quyết định): đuôi chú thích nối trang không có dấu; chú thích mà VLM bỏ mất số hoặc đọc sai thứ tự; khung trích dẫn nổi chen giữa câu; chữ rác từ biểu mẫu viết tay / hình.
 - Mục cuối sách (SB-14, chủ dự án duyệt 2026-12-08): bỏ thư mục (4.400 trang cả kho + danh mục cuối bài ở 222 trang); giữ "Chú thích", "Chỉ dẫn tên người", đã cắt số trang tra cứu. Mẫu `stbook_st4` (seed 2026): dãy số trang 17 -> 3, số đánh dấu 31 -> 5, giữ 4.536 đoạn.
-- **Chờ chủ dự án**: duyệt SB-12, SB-13 và phần Claude tự chọn trong SB-14.
+- SB-12, SB-13, SB-14 đã được chủ dự án duyệt (2026-12-09). **Việc tiếp theo: chạy pipeline cả kho stbook** (xem M5).
 
 ### M3. Việc cần làm
 
@@ -783,3 +783,13 @@ Giới hạn: chỉ CPU (GPU chưa có); không chạy cả kho, không commit, 
 4. Sửa, tăng `CLEAN_VERSION`, thêm test, quay lại bước 1.
 
 **Điều kiện dừng** (đề xuất của Claude): hai vòng liên tiếp với seed khác nhau mà đọc tay không thấy thêm lỗi có tính hệ thống; không trang nào trong 50 trang soát bị mất thân bài; số của `suspects` không tăng so với mốc; test đạt. Báo cáo phải nói rõ lỗi nào còn sót và mới chạy trên mẫu.
+
+### M5. Chạy cả kho stbook (phiên sau; mọi quyết định SB-01..SB-14 đã chốt)
+
+1. Kiểm bố cục trang còn đủ: `uv run --no-sync python scripts/stbook/build_layout.py --data-root data --status` (701 cuốn, `LAYOUT_VERSION` 5). Thiếu thì chạy lại không có `--status` (khoảng 6 phút, chạy tiếp được).
+2. Chạy một lần, không chia phần (`--shard` chưa hỗ trợ stbook), CPU:
+   `source /home/jovyan/dinh/env.sh && export HF_HUB_OFFLINE=1; uv run --no-sync python scripts/run_pipeline.py --mix stbook=1 --take-all --run-name stbook_full_<ngày> --embedder none --no-knowledge`
+   Ước lượng: ingest khoảng 15 phút; mẫu 5.000 đoạn đã cần khoảng 47 GB RAM ở bước prepare (đọc cả 698 cuốn), cả kho có thể cần hơn: theo dõi RAM.
+3. Sau khi chạy: `scripts/stbook/review_run.py stats|suspects <run>` so với mẫu `stbook_st4` (footnote_cite ~0, note_mark rất ít); đọc tay vài chục đoạn.
+4. Dedup với các nguồn khác (`dedup_global.py`) và đẩy HF / MinIO **chỉ khi chủ dự án bảo** (README `docs/sources/read_me/README_stbook.md` cần viết khi đẩy HF).
+5. Chưa làm được trên CPU: 43 cuốn chưa OCR; các lỗi còn sót ở M2 chờ OCR lại (`docs/sources/STBOOK_OCR.md`).
