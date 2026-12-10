@@ -61,7 +61,7 @@ ol.steps,ul.plain{margin:6px 0;padding-left:22px}.two{display:grid;grid-template
 </ul></div>
 
 <h2 id="s0">0. Đề xuất của tôi: nguồn nên dùng, nên thêm, nên bỏ (tóm tắt một chỗ)</h2>
-<p class="sub">Tất cả là <b>đề xuất</b>, chủ dự án chưa duyệt; chưa ghi vào <code>SOURCES.md</code> hay <code>DECISION_LOG.md</code>. Số token là <span class="bd b-uoc">ước tính</span> phần <b>mới</b> so với kho ta (sau khi trừ phần đã có), không phải kích thước bộ. Chi tiết và bằng chứng nằm ở thẻ từng nguồn (mục 4) và mục 6.</p>
+<p class="sub"><b>Chủ dự án đã chốt 8 nguồn ở mục 0.2 (2026-12-10, NS-88)</b> và đã ghi vào <code>SOURCES.md</code>; các mục còn lại là đề xuất. Số token là <span class="bd b-uoc">ước tính</span> phần <b>mới</b> so với kho ta (sau khi trừ phần đã có), không phải kích thước bộ. Chi tiết và bằng chứng nằm ở thẻ từng nguồn (mục 4) và mục 6.</p>
 <div class="callout"><b>Tiêu chí chung tôi dùng để đề xuất</b> (áp cho mọi nguồn, kể cả nguồn nhỏ và nguồn lớn):
 <ol class="steps">
 <li><b>Phần mới thật sự</b> sau khi trừ mọi thứ ta đã có hoặc đã chốt (SEA, FineWeb-2, HPLT 2.0, BKAI, tmnam20, kho pháp luật...). Không tính bộ gốc to hay nhỏ.</li>
@@ -80,7 +80,7 @@ ol.steps,ul.plain{margin:6px 0;padding-left:22px}.two{display:grid;grid-template
 <tr><td><b>tmnam20/Vietnamese-News</b></td><td>đã tải (NS-84)</td><td>~37% (~0,4–0,6 tỷ token)</td><td>Chỉ lấy 8 thư mục báo (<code>all/</code> là bản chép 100%), bỏ trùng 34%, xếp dưới BKAI.</td></tr>
 </tbody></table>
 
-<h3>0.2 Đề xuất thêm vào <code>SOURCES.md</code> (7 nguồn, chờ chủ dự án duyệt)</h3>
+<h3>0.2 Đã chốt thêm vào <code>SOURCES.md</code> (8 nguồn, NS-88, 2026-12-10; chưa tải)</h3>
 <table class="sum"><thead><tr><th>#</th><th>Nguồn</th><th>Phần mới ước tính</th><th>Vì sao thêm</th><th>Điều kiện / rủi ro</th></tr></thead><tbody>
 <tr><td>1</td><td><b>Bản án <code>tmquan/cbba-toaan-gov-vn</code></b></td><td><b>~4,7 tỷ</b> (4,8 × 97% mới)</td><td>Văn bản tư pháp thật, 1,54 triệu văn bản, kho chưa có cùng quy mô; anle chỉ 1.844 văn bản.</td><td>Anle gần như là tập con của cbba (89% khớp, đã đo): <b>dedup với anle</b>, không cộng token hai bên. Cần che PII (chưa đo quy mô lớn), giới hạn nhóm quyết định rập khuôn (52% số văn bản), 72% cấp huyện, làm sạch lớp chữ PDF ("## Page N", chữ tách).</td></tr>
 <tr><td>2</td><td><b>CC-NEWS <code>stanford-oval/ccnews</code></b></td><td>~0,7–1,1 tỷ</td><td>Báo có URL, tên báo, ngày cho từng bài (BKAI không có); phủ 2023 → 06/2024.</td><td>Đo trùng với SEA trên mẫu 2.000 bài trước khi chạy cả kho; xếp trên BKAI trong SOURCE_PRIORITY để bản giữ lại có URL.</td></tr>
@@ -89,15 +89,15 @@ ol.steps,ul.plain{margin:6px 0;padding-left:22px}.two{display:grid;grid-template
 <tr><td>5</td><td><b>Hỏi đáp pháp luật <code>tmquan/thuvienphapluat-vn-hdpl</code></b></td><td>~0,1 tỷ (115 triệu)</td><td>Lời giải thích pháp luật cho người thường, tin mới đến 08/2026; cặp hỏi / đáp dùng được cho SFT sau.</td><td>36% câu là điều luật trích đã có: dedup bỏ phần đó. Nối dòng quanh tên văn bản, bỏ "(Hình từ Internet)". Không trùng phần TCVN của vbpl (0%).</td></tr>
 <tr><td>6</td><td><b>Sách TVE <code>Symato/KB_tve-selected-books</code></b></td><td>~0,07 tỷ</td><td>Sách thật, lọc tay, tải 115 MB, không trùng stbook (0%).</td><td>Nhỏ; đo trùng với 10.000 sách nếu cũng lấy bộ đó.</td></tr>
 <tr><td>7</td><td><b>Tin 2023–2025 <code>VLUS06/VietOnlineNews</code></b></td><td>~0,26 tỷ</td><td>Bộ tin báo năm 2025 duy nhất tìm được; sạch; tải 2,5 GB.</td><td>Ưu tiên thấp. Ghép <code>news_metadata.csv</code> lấy URL; sửa chữ dính; dedup chéo với BKAI, tmnam20, CC-NEWS; xếp dưới BKAI.</td></tr>
+<tr><td>8</td><td><b>10.000 sách <code>thailevann</code></b></td><td>~0,17 tỷ</td><td>Văn sách liền mạch, thể loại kho thiếu; tải 1,73 GB. <b>Ưu tiên thấp, làm sau TVE.</b></td><td>55% câu đã có trên web; bỏ chân trang vnthuquan, giải mã HTML, sửa ký tự lỗi; dedup với TVE trước; xếp trên web trong SOURCE_PRIORITY; đọc thử vài chục cuốn (từ khoá người lớn 4%).</td></tr>
 </tbody></table>
-<p class="mut"><b>Tổng phần mới của 7 nguồn ≈ 6,2–6,6 tỷ token</b> <span class="bd b-uoc">ước tính</span>, trong đó cbba chiếm ~4,7 tỷ; không kể cbba thì ≈ 1,5–1,9 tỷ. Ba bộ tmquan (cbba, vbpl-TCVN, hdpl) cùng tác giả ViLA nhưng là ba nguồn khác nhau, không trùng nhau (đã đo); anle (đã có) là tập con của cbba.</p>
+<p class="mut"><b>Tổng phần mới của 8 nguồn ≈ 6,3–6,8 tỷ token</b> <span class="bd b-uoc">ước tính</span>, trong đó cbba chiếm ~4,7 tỷ; không kể cbba thì ≈ 1,6–2,1 tỷ. Ba bộ tmquan (cbba, vbpl-TCVN, hdpl) cùng tác giả ViLA nhưng là ba nguồn khác nhau, không trùng nhau (đã đo); anle (đã có) là tập con của cbba.</p>
 
 <h3>0.3 Xem xét (chưa đề xuất thêm; cần chủ dự án quyết)</h3>
 <table class="sum"><thead><tr><th>Nguồn</th><th>Phần mới ước tính</th><th>Ý kiến của tôi</th></tr></thead><tbody>
 <tr><td><b>OSCAR 23.01 (vi)</b></td><td>~1–6 tỷ, dùng được ~0,2–1,2 tỷ</td><td>Nhóm OSCAR đang tạm ngừng cấp quyền nên chưa làm được gì; không đi đường vòng qua bản chép (Symato, vietgpt).</td></tr>
 <tr><td><b>mC4 (vi) bản gốc</b></td><td>~5–17 tỷ mới qua pipeline</td><td>Xem xét, thấp: làm sau HPLT 3.0 khi có bộ lọc SEO / bán hàng và LLM judge.</td></tr>
 <tr><td><b>CulturaX (vi)</b></td><td>~1,5–6 tỷ mới, dùng được ~0,7–3 tỷ</td><td>Không ưu tiên lúc này (giải thích ở khung trên); xem lại nếu cần thêm token web.</td></tr>
-<tr><td><b>10.000 sách <code>thailevann</code></b></td><td>~0,17 tỷ</td><td>Xem xét, thấp: văn sách liền mạch; nếu nhận nguồn sách thì thêm cùng TVE, đo trùng với TVE trước.</td></tr>
 <tr><td><b>Truyện mạng <code>AnhTong/truyenfull</code></b></td><td>tối đa ~0,9 tỷ</td><td>Xem xét, thấp: chỉ nếu muốn văn kể chuyện / hội thoại (văn convert).</td></tr>
 <tr><td><b>Phụ đề OpenSubtitles (OPUS)</b></td><td>~0,3–0,4 tỷ</td><td>Xem xét, thấp: khẩu ngữ duy nhất cỡ này; chưa đo trùng; dùng bản XML theo phim.</td></tr>
 <tr><td><b>EconVNNews, vietnamnet-news</b></td><td>chưa đo / ≤ 0,11 tỷ</td><td>Xem xét, thấp: chỉ sau khi có CC-NEWS và VietOnlineNews và đo trùng.</td></tr>

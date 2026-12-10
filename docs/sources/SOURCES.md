@@ -74,6 +74,23 @@ Chủ dự án chốt dùng. **Đã tải 2026-12-08 (NS-84)** bằng `scripts/w
 | BKAINewsCorpus (`bkai-foundation-models/BKAINewsCorpus`) | ~13 tỷ | bỏ bài quá ngắn; `link` không có tên miền |
 | tmnam20/Vietnamese-News | ~1,6 tỷ sau bỏ trùng nguyên văn (34% bài trùng trong bộ) | bỏ trùng nguyên văn, chuẩn NFC, nối dòng ngắt cứng; dedup với BKAI; chỉ 26% bài có URL |
 
+## Nguồn bổ sung chủ dự án chốt dùng, chưa tải (2026-12-10, NS-88)
+
+Chủ dự án chốt thêm 8 nguồn sau (cùng 4 nguồn web đã chốt ở NS-81: HPLT 2.0, HPLT 3.0, BKAI, tmnam20). **Chưa tải, chưa có trong `registry.py`, chưa có adapter.** Bản quyền chỉ ghi nhận (NS-74). Phần mới là số **ước tính** từ đo mẫu, đã trừ phần có sẵn trong kho; bằng chứng và cách đo trong [`CC_C4_KHAO_SAT.html`](html/CC_C4_KHAO_SAT.html) mục 0 và mục 4.7.
+
+| Nguồn | Quy mô / phần mới (token Qwen3, ước) | Việc cần khi làm |
+|---|---|---|
+| `tmquan/cbba-toaan-gov-vn` (bản án, quyết định, congbobanan.toaan.gov.vn) | 1,54 triệu văn bản; ~4,8 tỷ, phần mới ~4,7 tỷ | adapter theo khuôn `anle` (markdown + `web_url`); **dedup với `anle`** (89% văn bản anle nằm trong cbba, không cộng token hai bên); che PII (chưa đo quy mô lớn); bỏ dòng `## Page N`, nối dòng cứng, sửa chữ tách; giới hạn nhóm quyết định rập khuôn (52% số văn bản, QĐST-HNGĐ 30,8%); 72% cấp huyện |
+| `stanford-oval/ccnews` (CC-NEWS tiếng Việt, 2016 → 06/2024) | 4,46 triệu bài; ~4,1 tỷ, phần mới ~0,7–1,1 tỷ | đo trùng với SEA trên mẫu 2.000 bài trước khi chạy cả kho; xếp **trên** BKAI trong `SOURCE_PRIORITY` để bản giữ lại có URL, tên báo, ngày; phần đáng nhất là 2023 → 06/2024 |
+| TCVN / QCVN của `tmquan/thuvienphapluat-vn-vbpl` (**chỉ phần này**) | 18.944 văn bản; ~212 triệu, phần mới ~0,15–0,2 tỷ sau lọc | chỉ lấy dòng `section` TCVN / QCVN; **lọc OCR hỏng** (15% dòng "...", 22% văn bản có chữ rời kiểu "c ầ n"); **không** lấy phần văn bản luật còn lại (71–75% câu đã có trong `phap_luat*`); bản quyền TCVN chưa xác minh được |
+| `quannguyen204/vietnamese_medical_corpus_dataset` (bài y tế) | 0,45 GB; ~0,25 tỷ, phần mới ~0,2 tỷ | chỉ lấy bộ này, không lấy `vietnamese-medical-article-corpus` (nằm trọn trong bộ này); không có thẻ dữ liệu, truy vết theo mã bản ghi |
+| `tmquan/thuvienphapluat-vn-hdpl` (hỏi đáp pháp luật) | 109.543 bài; ~0,17 tỷ, phần mới ~0,1 tỷ | nối dòng quanh tên văn bản, bỏ "(Hình từ Internet)" và dòng tiêu đề lặp câu hỏi; dedup với `phap_luat*` bỏ phần điều luật trích (36% câu); dùng bản có sẵn, **không crawl** thuvienphapluat.vn |
+| `Symato/KB_tve-selected-books` (sách TVE) | 1.165 cuốn, 115 MB; ~0,12 tỷ, phần mới ~0,07 tỷ | bỏ dấu markdown và mục lục (luật như `vi_corpus/stbook/clean.py`); dedup theo câu với FineWeb-2 / HPLT |
+| `thailevann/10000_Vietnamese_Books` (10.000 sách) | 10.415 cuốn, 1,73 GB; ~0,38 tỷ, phần mới ~0,17 tỷ; **ưu tiên thấp, làm sau TVE** | bỏ chân trang vnthuquan lặp sau mỗi chương, giải mã `&quot;`, tách mục lục dính, sửa ký tự lỗi bảng mã cũ; dedup với TVE trước; xếp trên web trong `SOURCE_PRIORITY`; đọc thử vài chục cuốn vì stage `content` miễn cho nguồn chọn lọc |
+| `VLUS06/VietOnlineNews` (tin 01/2023 → 12/2025) | 2,5 GB; ~0,26 tỷ | **ưu tiên thấp**; ghép `news_metadata.csv` lấy URL; chèn dấu cách chỗ chữ dính; xoá đuôi tít liên quan; chạy `content`; dedup chéo với BKAI, tmnam20, CC-NEWS; xếp dưới BKAI. |
+
+Tổng phần mới của 8 nguồn ~6,3–6,8 tỷ token (cbba ~4,7 tỷ; không kể cbba ~1,6–2,1 tỷ). Không dùng (đã xét, `CC_C4_KHAO_SAT.html`): CulturaX, CC-100, MADLAD, Viettel curated, CulturaY, các bản chép Symato / vietgpt, `thuvienphapluat-vn-vbpl` ngoài phần TCVN. OSCAR 23.01 vẫn ở mục xem xét.
+
 ## Mục xem xét (chưa quyết)
 
 | Nguồn | Lý do còn để ngỏ |
