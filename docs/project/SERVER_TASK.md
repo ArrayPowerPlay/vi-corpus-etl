@@ -44,6 +44,9 @@
 | S-27 | VJOL + VISTA: đếm số file và số trang cần OCR bằng `make count-ocr` (CPU; đổi mã từ S-26 trùng) | yêu cầu 2026-11-06, 2026-11-13 | CHẠY NGAY khi không có lượt GPU nào của VJOL / VISTA đang chạy | trích `--no-ocr` vài giờ CPU, đếm vài phút | không |
 | S-28 | VJOL + VISTA: pipeline chung chỉ bằng CPU, chia 128 phần (`make pipeline-cpu`) và xem tiến độ (`make pipeline-progress`) | PP-01, PP-03 | CHẠY NGAY (cần checkpoint `--no-ocr` của S-27); là bản thử, sau OCR GPU phải chạy lại từ ingest | chưa đo (đo trong chính lần chạy này) | không |
 | S-29 | Chạy thử OCR nội bộ VNPT trên 30 PDF VJOL + 30 PDF VISTA và dựng trang duyệt tay | OI-01 | CẦN khoá API trong `.env` | vài giờ (tuỳ hạn mức API) | không |
+| S-30 | Giáo trình: OCR GPU ~49.200 trang (scan + lỗi font + scan bị lọt, GT-07 / GT-08) bằng chuỗi VLM (`run_extract_vlm.sh`), xuất lại Parquet | GT-01 | **XONG 2026-11-23 (GT-09)** | ~16,4 giờ trên 4 GPU (~0,85 trang/giây cả 4 GPU) | 4 |
+| S-31 | Giáo trình: OCR GPU thêm ~4.340 trang có từ ngoài từ điển / ký tự lạ (GT-15, `EXTRACT_VERSION` g4), rồi chạy lại pipeline CPU | GT-15 | **XONG 2026-12-07 (GT-16)**; **không chạy `--no-ocr`** sau bản g4 | ~1,4 giờ trên 4 GPU (đếm CPU 2026-11-26) + trích lại mọi file từ cache + pipeline ~18 phút | 4 |
+| S-32 | Giáo trình: OCR mẫu 562 trang sách scan mang lớp chữ OCR đời cũ (GT-13, mẫu chọn lại GT-17) rồi chấm bằng CPU | GT-13 | CHỜ GPU | ~11 phút trên 4 GPU + dựng server ~12 phút | 4 |
 
 Thứ tự khuyến nghị: S-10 (VJOL ưu tiên cao nhất, R-15) → S-0 → S-1 → S-2 → S-3 (có đủ số để tính giờ OCR) → S-4 → S-5. S-6 đến S-9 và S-11 làm sau phiên code (S-11 cần script `scripts/dedup_pairs_sample.py`, viết ở gói G-05 bước 2).
 
@@ -1021,6 +1024,61 @@ uv run python scripts/ocr_internal/review_report.py --data-root $SEA_DATA_ROOT  
 ```
 Kết quả ở `processed/ocr_internal_trial/<run>/`: `report.md` (kết luận OK / KHÔNG ĐẠT, danh sách file lỗi kèm session_id để gửi bên cung cấp), `report.csv`, `results/<sha256>.json`. Code đã kiểm bằng máy chủ giả, **chưa chạy thật** (OI-01).
 
+## S-30. Giáo trình: OCR GPU các trang scan  [XONG 2026-11-23, kết quả ở GT-09 và bảng cuối file]
+
+**Mục đích**: GT-01. 35.663 trang `needs_ocr` của giáo trình (ước lượng 2026-11-20) hiện bị bỏ khỏi bản ghi; chạy chuỗi VLM (O-20) cho các trang đó. Chuỗi: `qwen3vl_8b_mt4k` -> trang bị bộ kiểm báo thì `rp110` -> vẫn bị báo thì Paddle + VietOCR -> vẫn bị báo thì bỏ trang (giữ `rejected_text`). Server vLLM chỉ được dựng khi gặp trang scan đầu tiên.
+
+```bash
+cd /home/jovyan/dinh/vi-corpus-etl && git pull && source /home/jovyan/dinh/env.sh
+# 1. thử 5 file trước (code OCR giáo trình mới chỉ được thử bằng server giả)
+DATA_ROOT=$SEA_DATA_ROOT VLLM_BIN=$(which vllm) LIMIT_FILES=5 ./scripts/giao_trinh/run_extract_vlm.sh
+uv run --no-sync python scripts/giao_trinh/extract.py --data-root $SEA_DATA_ROOT --status
+# 2. chạy đủ trong tmux (chạy lại đúng lệnh này nếu bị ngắt: checkpoint theo file + cache theo trang)
+tmux new -s gt_ocr
+DATA_ROOT=$SEA_DATA_ROOT VLLM_BIN=$(which vllm) ./scripts/giao_trinh/run_extract_vlm.sh
+```
+Biến tuỳ chọn: `GPUS` (mặc định `0 1 2 3`), `CONCURRENCY` (32), `LIMIT_FILES`, `TIERS`, `GPU_MEM`, `SYLLABLES`, `RETRY_SKIPPED=1`. Cần `uv sync --group ocr` (engine baseline; script tự chạy). Xong script xuất Parquet một lần (`--export-only` nếu cần xuất lại). Mã thoát khác 0 nghĩa là có file lỗi hoặc chuỗi OCR hỏng (`ServerDown` / `EngineUnavailable` dừng cả lượt, không bỏ trang âm thầm). Lưu ý: nếu một worker bị kill (OOM) mà không ghi file trạng thái, script vẫn có thể báo xong; luôn xem lại `--status` (số trang `needs_ocr` còn lại phải về 0 hoặc gần 0).
+
+**Báo lại cho Claude**: số giờ, trang/giây mỗi GPU, `--status` (trang `ocr_vlm` theo trạng thái và engine, tỷ lệ flagged, số trang `needs_ocr` còn lại), số bản ghi trong Parquet trước / sau, vài trang đọc tay ở cuốn scan dài.
+
+## S-31. Giáo trình: OCR GPU thêm các trang có từ ngoài từ điển / ký tự lạ  [CHỜ GPU, GT-15]
+
+**Mục đích**: GT-15. Bộ dò chữ hỏng của giáo trình có thêm tín hiệu `oov` (từ có dấu ngoài tập âm tiết, ngưỡng 0,03) và `oddchar` (>= 5 ký tự vùng riêng / rác font toán / chưa gán mã / U+FFFD), `EXTRACT_VERSION` g4. Đếm trước bằng CPU (`scripts/giao_trinh/plan_extra_ocr.py`, 2026-11-26): **4.340 trang / 314 tài liệu** OCR thêm (~1,4 giờ trên 4 GPU). Bản g4 làm lại mọi checkpoint; 49.223 trang đã OCR ở S-30 được lấy lại từ cache OCR theo trang (`interim/giao_trinh_ocr_cache/`), chỉ trang mới gọi GPU.
+
+**Không chạy `extract.py --no-ocr` sau khi pull bản g4**: lượt không OCR không đọc được cache (chữ ký bộ OCR rỗng) nên mọi trang đã OCR thành `needs_ocr` và Parquet mất chữ tới khi chạy có OCR.
+
+```bash
+cd /home/jovyan/dinh/vi-corpus-etl-tu && source /home/jovyan/dinh/env.sh
+# 0. (CPU, đã chạy 2026-11-26) đếm lại nếu checkpoint đổi
+uv run --no-sync python scripts/giao_trinh/plan_extra_ocr.py --data-root $SEA_DATA_ROOT --jobs 32
+# 1. OCR trong tmux (cùng tham số S-30 để chữ ký cache khớp: TIERS / xoay trang mặc định)
+tmux new -s gt_ocr2
+DATA_ROOT=$SEA_DATA_ROOT VLLM_BIN=$(which vllm) ./scripts/giao_trinh/run_extract_vlm.sh
+uv run --no-sync python scripts/giao_trinh/extract.py --data-root $SEA_DATA_ROOT --status   # needs_ocr phải về 0; ocr_vlm ≈ 49.223 + 4.340
+# 2. pipeline CPU lại từ ingest
+uv run --no-sync python scripts/run_pipeline.py --data-root $SEA_DATA_ROOT --mix giao_trinh=1 --take-all --embedder none --no-knowledge --run-name giao_trinh_full_<ngày>
+```
+`gpu0` thoát mã 1 vì PDF cắt cụt đã biết (GT-04) là bình thường.
+
+**Báo lại cho Claude**: số giờ; `--status` (trang `ocr_vlm` theo lý do / trạng thái / engine, `needs_ocr` còn lại); số trang thật sự gọi GPU (để biết cache có trúng hết không); số đoạn / token giữ của run mới so với `giao_trinh_full_20261125b`.
+
+## S-32. Giáo trình: OCR mẫu sách scan mang lớp chữ OCR đời cũ  [CHỜ GPU, GT-13 / GT-17]
+
+**Mục đích**: đo lớp chữ có sẵn của sách scan (ABBYY, Quartz, slide, TeX, scan khác) sai bao nhiêu so với OCR VLM, mốc so là tầng đối chứng `ctrl_born` (file sinh số). Kết quả quyết có OCR lại cả nhóm (~18.433 trang, ~6 giờ trên 4 GPU) hay không. Mẫu: `processed/giao_trinh_scan_audit/sample.jsonl` (562 trang), danh sách sách: `docs_by_stratum.csv`.
+
+```bash
+cd /home/jovyan/dinh/vi-corpus-etl-tu && source /home/jovyan/dinh/env.sh
+tmux new -s gt_audit
+A=$SEA_DATA_ROOT/processed/giao_trinh_scan_audit
+for g in 0 1 2 3; do
+  uv run --no-sync python scripts/giao_trinh/audit_pages.py --data-root $SEA_DATA_ROOT --sample-file $A/sample.jsonl --out-dir $A \
+    --shard $g/4 --gpu $g --port $((8100 + g)) --serve --vllm-bin $(which vllm) > $SEA_DATA_ROOT/logs/gt_scan_audit_gpu$g.out 2>&1 &
+done; wait
+wc -l $A/pages_*of4.jsonl        # tổng phải là 562; chạy lại đúng lệnh thì làm tiếp phần thiếu
+uv run --no-sync python scripts/giao_trinh/scan_layer_audit.py score --data-root $SEA_DATA_ROOT   # CPU, chấm độ trùng từ theo tầng / tài liệu
+```
+Không chạy `extract.py` trong lúc này (không cần, và không bao giờ chạy `--no-ocr` sau g4). **Báo lại cho Claude**: bảng in ra của `score` (theo tầng và tài liệu tệ nhất).
+
 ## Bảng ghi kết quả
 
 (Điền sau khi chạy. Ghi ngày, người chạy, lệnh đã chạy nếu khác hướng dẫn.)
@@ -1049,3 +1107,5 @@ Kết quả ở `processed/ocr_internal_trial/<run>/`: `report.md` (kết luận
 | S-26 | | mẫu: giờ trích 3.000 PDF, trang OCR %, RAM đỉnh pipeline mẫu; cả kho: giờ trích, `summary` (đoạn / token giữ / RAM từng phần): | |
 | S-28 | | giờ từng bước; RAM đỉnh mỗi phần; `summary` (đoạn / token giữ); phần lỗi: | |
 | S-29 | | số file OK / lỗi; kết luận `report.md`; kết luận duyệt tay (Tốt / Tạm được / Kém): | |
+| S-30 | 2026-11-23 | thử `LIMIT_FILES` 01:10 → 02:41 (3.512 trang, flagged 0,03%); lượt đủ 02:47 → 19:13, ~16,4 giờ, ~0,85 trang/giây cả 4 GPU (~0,21 trang/giây mỗi GPU); `ocr_vlm` 49.223 trang: ok 49.047 / blank 173 / flagged 3 (0,01%); engine `mt4k` 47.585, `rp110` 1.075, baseline 563; `needs_ocr` còn 0; xoay thử 948 trang, 437 đọc được; Parquet 1.497 → 1.662 bản ghi | `gpu0` thoát mã 1 chỉ vì PDF cắt cụt đã biết (GT-04), không phải lỗi OCR; chưa đọc tay trang của cuốn scan dài; pipeline CPU sau OCR ở GT-10 |
+| S-31 | 2026-12-04 / 2026-12-07 | OCR 01:44 → 04:48 (~3 giờ gồm dựng server ~24 phút và trích lại cả 1.663 file); `ocr_vlm` 53.563 (= 49.223 + 4.340, cache trúng hết trang cũ): ok 53.387 / blank 173 / flagged 3; engine `mt4k` 51.826, `rp110` 1.130, baseline 607; lý do: `garbled_text_layer` 8.507, `hidden_scan` 7.145, `garbled_doc` 1.769, `forced_doc` 479; `needs_ocr` 0. Pipeline `giao_trinh_full_20261207`: giữ 54.650 đoạn / 63,33 triệu token (trước 53.720 / 62,15 triệu) | 1 lỗi = PDF cắt cụt GT-04; 4.066 / 4.340 trang OCR thêm hết tín hiệu (GT-16) |

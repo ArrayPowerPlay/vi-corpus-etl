@@ -1,7 +1,7 @@
 # Chiến lược xử lý giáo trình (Google Drive "Tổng hợp giáo trình Đại học")
 
 > Trạng thái: **xử lý thô đã viết** (mục 2-4: kiểm kê, trích text, làm sạch trang, `iter_records`, xuất Parquet), dựa trên khảo sát
-> ngày 30/09/2026. Chạy: `uv run python scripts/giao_trinh/extract.py --data-root <root> [--no-ocr] [--device cuda|cpu] [--limit-files N] [--retry-skipped] [--status]`
+> ngày 30/09/2026. Chạy: `uv run --no-sync python scripts/giao_trinh/extract.py --data-root <root> [--no-ocr] [--gpu G --serve --vllm-bin <vllm>] [--limit-files N] [--retry-skipped] [--multi-process] [--export-only] [--status]`; 4 GPU: `DATA_ROOT=<root> VLLM_BIN=<vllm> ./scripts/giao_trinh/run_extract_vlm.sh`
 > (xuất `processed/giao_trinh/giao_trinh.parquet` tự động ở cuối mỗi lần chạy). Code: `vi_corpus/giao_trinh/` (`extract.py`, `records.py`),
 > `vi_corpus/common/pdf_text.py` (`extract_pdf`, `clean_pages`). Đã thử E2E với dữ liệu tổng hợp (kill -9 rồi chạy lại đúng lệnh cũ);
 > **Cập nhật 2026-12-08**: số hiện hành là run `giao_trinh_full_20261207` (sau khi OCR thêm 4.340 trang): 54.650 đoạn / 63,33M token Qwen3, đã đẩy HF (GT-16, GT-18); nhánh `giao_trinh_pipeline-tu` đã merge vào `main` (chưa vào `pipeline`). Số trong đoạn 2026-12-04 dưới đây là của run trước.
@@ -111,4 +111,4 @@ Không dùng `get_text(sort=True)`: một số PDF là 2 trang sách trên 1 tra
 3. (Xong) Viết `vi_corpus/giao_trinh/` (inventory + extract có checkpoint + `iter_records`) và `scripts/giao_trinh/extract.py`;
    bước clean trang đặt trong `vi_corpus/common/pdf_text.py` để VISTA/VJOL dùng lại.
 4. (Xong) Thêm `giao_trinh` vào `vi_corpus/common/registry.py`.
-5. (Xong, D-05) ppt/docx qua LibreOffice, djvu, html, epub. Để sau: OCR giáo trình bằng chuỗi VLM (hiện dùng bộ OCR cũ); công thức toán (Nougat/Marker trên GPU) cho nhóm Toán nếu cần chất lượng cao.
+5. (Xong, D-05) ppt/docx qua LibreOffice, djvu, html, epub. OCR giáo trình bằng chuỗi VLM: đã code (GT-01), **đã chạy GPU xong 2026-11-23** (GT-09: 49.223 trang, không còn trang `needs_ocr`); thêm 4.340 trang hỏng phông 2026-12-04 (GT-15, GT-16); pipeline chung trên cả kho đã chạy bằng CPU (run `giao_trinh_full_20261207`: giữ 54.650 đoạn, 63,33 triệu token Qwen3). Việc còn lại: `docs/project/PROGRESS.md` mục 1c. Để sau: công thức toán (Nougat/Marker trên GPU) cho nhóm Toán nếu cần chất lượng cao.
