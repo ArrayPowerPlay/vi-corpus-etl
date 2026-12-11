@@ -57,6 +57,7 @@ from vi_corpus.pipeline import (
     reduce,
     spans,
 )
+from vi_corpus.bkai_news.clean import CLEAN_VERSION as CLEAN_VERSION_BKAI
 from vi_corpus.fineweb2.clean import CLEAN_VERSION as CLEAN_VERSION_FINEWEB2
 from vi_corpus.pipeline.config import RunConfig
 from vi_corpus.pipeline.ingest import INGEST_VERSION, ingest, input_files
@@ -104,7 +105,7 @@ OPTIONAL_PROFILE_FIELDS = {"rep_soft": 0.3, "rep_hard": 0.5, "rep_raw_hard": 0.8
 
 
 # Chỉ còn dùng để dựng lại vân tay theo cách băm cũ (_OldScheme): các nguồn này khi đó chỉ được băm khi có trong --mix.
-ON_DEMAND_PROFILES = frozenset({"anle", "finepdfs_edu_vi", "finepdfs_vi", "fineweb2_vi", "finewiki_vi"})
+ON_DEMAND_PROFILES = frozenset({"anle", "finepdfs_edu_vi", "finepdfs_vi", "fineweb2_vi", "finewiki_vi", "bkai_news"})
 
 
 @dataclass(frozen=True)
@@ -221,6 +222,7 @@ def stage_params(name: str, cfg: RunConfig, old: _OldScheme | None = None) -> di
                            **({"stbook_clean": _stbook_clean_version()} if "stbook" in cfg.mix else {}),  # đổi vi_corpus/stbook/clean.py thì ingest chạy lại
                            **({"anle_clean": _anle_clean_version()} if "anle" in cfg.mix else {}),  # AL-04..06: đổi clean.py / pii.py thì ingest chạy lại
                            **({"finewiki": _finewiki_version()} if "finewiki_vi" in cfg.mix else {}),  # WK-02: đổi vi_corpus/finewiki/clean.py / truncation.py thì ingest chạy lại
+                           **({"bkai_clean": CLEAN_VERSION_BKAI} if "bkai_news" in cfg.mix else {}),  # đổi vi_corpus/bkai_news/clean.py thì ingest chạy lại
                            **({"fineweb2_clean": CLEAN_VERSION_FINEWEB2} if "fineweb2_vi" in cfg.mix else {}),  # đổi vi_corpus/fineweb2/clean.py thì ingest chạy lại
                            **({"ids_file": hashlib.sha256(Path(cfg.ids_file).read_bytes()).hexdigest()} if cfg.ids_file else {})},  # chỉ khi đặt, để vân tay các lần chạy cũ không đổi (VS-06)
         "prepare": lambda: {"normalizer": normalize.NORMALIZER_VERSION, "lines": lines.LINES_VERSION,

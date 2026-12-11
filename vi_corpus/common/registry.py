@@ -89,6 +89,10 @@ SOURCES: dict[str, SourceSpec] = {
         # "finewiki" = adapter vi_corpus/finewiki/records.py (một dòng mỗi page_id, làm sạch, dò bài cụt; chia phần theo row group). Giấy phép theo card: CC BY-SA 4.0 + GFDL.
         SourceSpec("finewiki_vi", "finewiki", "raw/finewiki_vi/data/viwiki", "cộng đồng biên tập viên Wikipedia tiếng Việt (bản dựng: Hugging Face FineWiki)",
                    "CC BY-SA 4.0 + GFDL (ghi công, chia sẻ tương tự)", "bách khoa toàn thư", rights_status="open"),
+        # bkai_news: parquet của HF (bkai-foundation-models/BKAINewsCorpus, 29 file, revision ghim trong scripts/web_news/download.py), tin báo crawl trực tiếp (không từ CommonCrawl).
+        # Cột id / link / publish / text; link là đường dẫn tương đối kiểu Baomoi, không có tên báo (CC_C4_KHAO_SAT). Adapter: vi_corpus/bkai_news/clean.py. Bản quyền thuộc toà soạn, chỉ ghi nhận (NS-74).
+        SourceSpec("bkai_news", "parquet_rg", "raw/bkai_news/data", "BKAI (Đại học Bách khoa Hà Nội); bài báo thuộc các toà soạn",
+                   "không ghi giấy phép (bản quyền bài báo thuộc toà soạn; tác giả binhvq đã ngừng phân phối)", "tin tức"),
         SourceSpec("anle", "anle", "raw/anle", "Toà án nhân dân tối cao (anle.toaan.gov.vn); nhãn: ViLA (HF tmquan/anle-toaan-gov-vn)",
                    "bản án, quyết định, án lệ (NS-01: Điều 15 Luật SHTT); điều khoản của cổng chưa xem (K-41)", "pháp luật, bản án", text_col="",
                    rights_status="open"),

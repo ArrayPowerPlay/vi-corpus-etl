@@ -136,6 +136,10 @@ PROFILES["finepdfs_vi"] = PROFILES["finepdfs_edu_vi"]
 # hay từ thật trùng chữ trần ("cua" = con cua, "CO2"); đoạn mất dấu thật ở từ 0,05 trở lên.
 PROFILES["fineweb2_vi"] = SourceProfile(web_checks=True, cross_line_clean=False, take_all=True, nodiac_hard=0.05)
 
+# bkai_news (BKAI-01): tin báo đã sạch chữ (đọc tay 30/30), chỉ bỏ khối chân bài ở adapter (vi_corpus/bkai_news/clean.py). Hồ sơ như SEA-PILE (web_checks, lấy hết)
+# nhưng min_words=60 (~300 ký tự; 11% bài chỉ có tiêu đề + sapô, chủ dự án duyệt 2026-12-11) và nodiac_hard 0,05 như fineweb2_vi.
+PROFILES["bkai_news"] = SourceProfile(web_checks=True, cross_line_clean=False, take_all=True, min_words=60, nodiac_hard=0.05)
+
 # finewiki_vi (WK-02, FineWiki): bài bách khoa đã làm sạch ở adapter (vi_corpus/finewiki/clean.py), không cắt theo trang (bài dài hơn chunk_max_tokens vẫn được cắt, split_long).
 # min_words=5: GIỮ bài sơ khai ngắn ("X là một loài bọ cánh cứng trong họ Y.", ~58% số bài dưới 50 token) cho tới khi chủ dự án chốt WK-Q3; ngưỡng mặc định 50 sẽ loại
 # phần lớn số bài. Không web_checks (danh sách / bảng là nội dung bách khoa, không phải menu web), không xoá dòng lặp liên văn bản. keep_table_cells: bảng markdown
@@ -164,7 +168,8 @@ SOURCE_PRIORITY: dict[str, int] = {"vjol": 0, "sea_pile_v2": 1, "sea_lion_pile_v
                                    "stbook": 2, "phap_luat": 3, "phap_luat_legacy": 4, "tulieuvankien": 5,  # legacy sau bản hiện tại khi trùng (NS-38)
                                    "finepdfs_edu_vi": 6, "finepdfs_vi": 6,
                                    "finewiki_vi": 0,  # WK-02 (chờ duyệt): bản gốc của các bản Wikipedia chép lại trong web crawl (SEA, FineWeb-2), quyền mở, có page_id truy nguồn
-                                   "fineweb2_vi": 7}  # NS-06: thấp nhất, trùng bản tự trích thì giữ bản tự trích (thiết kế ghi 4 nhưng 4, 5 đã dùng cho legacy / tulieuvankien)
+                                   "fineweb2_vi": 7,
+                                   "bkai_news": 9}  # BKAI-01 (chủ dự án duyệt 2026-12-11): dưới mọi nguồn đã giao, chừa 8 cho CC-NEWS; trùng thì giữ bản nguồn khác  # NS-06: thấp nhất, trùng bản tự trích thì giữ bản tự trích (thiết kế ghi 4 nhưng 4, 5 đã dùng cho legacy / tulieuvankien)
 DEFAULT_PRIORITY = 3
 
 DEFAULT_TOKENIZER = "hf:Qwen/Qwen3-0.6B"  # tokenizer chính thức để đếm KPI và cắt đoạn (D-01, R-35)
