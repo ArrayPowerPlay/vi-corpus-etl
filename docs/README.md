@@ -31,6 +31,7 @@ ETL xây **corpus tiếng Việt cho LLM** từ nhiều nguồn, có truy vết 
 | | [`SERVER_TASK.md`](project/SERVER_TASK.md) | việc phải chạy trên GPU server, lệnh + cách đọc kết quả (S-0 … S-29; S-31 của giáo trình, GT-15, nằm ở nhánh `giao_trinh_pipeline-tu`) |
 | `design/` | [`PROJECT_ARCHITECTURE.md`](design/PROJECT_ARCHITECTURE.md) | cây thư mục code, cấu trúc `data/`, luồng từng nguồn |
 | | [`PIPELINE.md`](design/PIPELINE.md) | thiết kế pipeline chung, sơ đồ, các đợt thay đổi |
+| | [`QUY_TRINH_XU_LY_NGUON.md`](design/QUY_TRINH_XU_LY_NGUON.md) | **quy trình chuẩn xử lý một nguồn**: vòng lặp chạy mẫu - đọc kiểm - sửa, chạy cả kho, hỏi chủ dự án, đẩy raw + processed lên MinIO |
 | | [`FinePDFs.md`](design/FinePDFs.md), [`VJOL.md`](design/VJOL.md), [`VISTA.md`](design/VISTA.md) | pipeline chi tiết từng nguồn PDF (có sơ đồ Mermaid): FinePDFs (thiết kế + code F0–F2, đã chạy cả kho), VJOL, VISTA (đã chạy cả kho bằng CPU) |
 | `sources/` | [`SOURCES.md`](sources/SOURCES.md) | danh mục nguồn đã chọn (owner, license, domain, trạng thái) |
 | | [`SOURCE_CANDIDATES.md`](sources/SOURCE_CANDIDATES.md) | khảo sát nguồn ứng viên + kiểm chất lượng trên mẫu |
