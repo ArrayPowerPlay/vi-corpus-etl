@@ -131,3 +131,22 @@ def test_trang_tcvn3():
     assert fix_tcvn3("ði«u lành và làm ðßþc ði«u lành s¨ ðßa lÕ i kªt quä t¯t ngß¶i " * 3) is None
     s = "Căn bậc hai của một số không âm."
     assert fix_tcvn3(s) == s
+
+
+def test_clean_doc_drops_image_placeholder_lines():
+    """Dòng chỉ chứa `![..](image)` bị bỏ; ảnh nằm trong ô bảng và câu văn thường giữ nguyên."""
+    text = "Đoạn một có chữ.\n\n![Hình 4-10](image)\n\nĐoạn hai có chữ.\n\n| ![Map](image7.png) | b |\n"
+    out, _ = clean_doc(text, None)
+    assert "![Hình 4-10]" not in out
+    assert "Đoạn một có chữ.\n\nĐoạn hai có chữ." in out
+    assert "![Map](image7.png)" in out
+
+
+def test_clean_doc_drops_image_placeholder_variants():
+    """Các biến thể chỗ giữ ảnh: không có đích, đích `Image` / `image-url` / URL, nhiều ảnh một dòng, ngoặc vuông lồng."""
+    for ph in ["![Hình vẽ]", "![Hình 1.6 [30]](image)", "![x](Image)", "![x](image-url)", "![a](image1.png) ![b](image2.png)",
+               "![Hình 3](http://example.org/a)"]:
+        out, _ = clean_doc(f"Trước đó có chữ.\n\n{ph}\n\nSau đó có chữ.\n", None)
+        assert out == "Trước đó có chữ.\n\nSau đó có chữ.", ph
+    out, _ = clean_doc("Có chữ ![ảnh](image) giữa dòng.\n", None)
+    assert "![ảnh](image)" in out

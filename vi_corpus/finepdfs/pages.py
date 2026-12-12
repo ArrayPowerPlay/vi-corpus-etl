@@ -54,6 +54,9 @@ _DIGITS = re.compile(r"\d+")
 _STRUCTURAL = re.compile(r"^(câu|bài|điều|chương|mục|phần|phụ lục|khoản|question|problem|part|chapter|section|exercise|ex|figure|table|hình|bảng)\s*#"
                          r"|^#\s*[.):\-]|^#\s*$", re.I)
 _BLANKS = re.compile(r"\n{3,}")
+# Dòng chỉ chứa chỗ giữ ảnh của docling (`![Hình 4-10](image)`, `![Hình vẽ]`, `![a](image1.png) ![b](image2.png)`): không có nội dung, chỉ là nhiễu (~4% đoạn mẫu 2026-12-10).
+_IMAGE_ITEM = r"!\[[^\n]*?\](?:\([^)\n]*\))?"
+_IMAGE_LINE = re.compile(rf"^[ \t]*{_IMAGE_ITEM}(?:[ \t]*{_IMAGE_ITEM})*[ \t]*$\n?", re.M)
 
 
 @dataclass
@@ -274,5 +277,5 @@ def clean_doc(text: str, page_ends: list[int] | None, page_langs: list[str] | No
             out.append("\n\n")
         out.append(piece)
         prev_idx = i
-    joined, stats.fused_fixed = fix_fused(_BLANKS.sub("\n\n", "".join(out)).strip())
+    joined, stats.fused_fixed = fix_fused(_BLANKS.sub("\n\n", _IMAGE_LINE.sub("", "".join(out))).strip())
     return joined, stats
