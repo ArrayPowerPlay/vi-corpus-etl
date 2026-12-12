@@ -37,6 +37,8 @@ ETL xây **corpus tiếng Việt cho LLM** từ nhiều nguồn, có truy vết 
 | | [`SOURCE_CANDIDATES.md`](sources/SOURCE_CANDIDATES.md) | khảo sát nguồn ứng viên + kiểm chất lượng trên mẫu |
 | | [`WIKI_FINEWEB_LUANVAN.md`](sources/WIKI_FINEWEB_LUANVAN.md) | đề xuất cách lấy `finewiki_vi`, `fineweb2_vi`, `luanvan_vnu` (số đo 2026-12-08, chưa chốt) |
 | | [`WIKI_SO_SANH.md`](sources/WIKI_SO_SANH.md) | so sánh `wikimedia/wikipedia` với FineWiki cho `finewiki_vi` |
+| | [`BKAI_NEWS.md`](sources/BKAI_NEWS.md) | `bkai_news`: dữ liệu, cách làm, 4 vòng làm sạch, kế hoạch cả kho |
+| | [`TMNAM20_NEWS.md`](sources/TMNAM20_NEWS.md) | `tmnam20_news`: dữ liệu, luật làm sạch 8 báo, nhật ký 4 vòng, đối chiếu tiêu chí dừng, còn lại |
 | | [`GIAO_TRINH.md`](sources/GIAO_TRINH.md), [`VISTA.md`](sources/VISTA.md), [`PHAP_LUAT.md`](sources/PHAP_LUAT.md), [`ANLE.md`](sources/ANLE.md), [`TULIEUVANKIEN_INSPECT.md`](sources/TULIEUVANKIEN_INSPECT.md), [`STBOOK_OCR.md`](sources/STBOOK_OCR.md) | chiến lược / kế hoạch / khảo sát xử lý từng nguồn |
 | | [`read_me/`](sources/read_me/) (`README_vbpl.md`, `README_anle.md`, `README_tulieuvankien.md`, `README_sea.md`, `README_finepdfs.md`) | README từng nguồn đẩy kèm lên Hugging Face (sơ đồ pipeline + cách xử lý); `README_giao_trinh.md` có trên nhánh `main`, chưa có ở nhánh `pipeline`; `README_vista_vjol.md` đã đẩy lên HF nhưng **chưa có bản trong repo** |
 | | [`PERMISSION_EMAILS.md`](sources/PERMISSION_EMAILS.md) | thư xin phép dữ liệu (bản nháp, chờ duyệt) |

@@ -65,14 +65,14 @@ Ghi chú: cấu trúc thư mục dữ liệu xem `PROJECT_ARCHITECTURE.md`. `SEA
 
 ## Nguồn web đã chốt thêm, chưa tải (2026-12-08, NS-81)
 
-Chủ dự án chốt dùng. **Đã tải 2026-12-08 (NS-84)** bằng `scripts/web_news/download.py`: BKAINewsCorpus -> `data/raw/bkai_news/` (31 file, 28,65 GB), tmnam20/Vietnamese-News -> `data/raw/tmnam20_news/` (101 file, 21,96 GB; `all/` có vẻ là hợp của 8 thư mục theo trang, adapter chỉ đọc một bên), HPLT 2.0 `vie_Latn_1..5` -> `data/raw/hplt2_vi/` (1.136 file, 269,7 GB). HPLT 3.0 chưa tải. Chưa có trong `registry.py`, chưa có adapter. Bản quyền chỉ ghi nhận, không phải tiêu chí chọn (NS-74). Khảo sát: [`CC_C4_KHAO_SAT.html`](html/CC_C4_KHAO_SAT.html).
+Chủ dự án chốt dùng. **Đã tải 2026-12-08 (NS-84)** bằng `scripts/web_news/download.py`: BKAINewsCorpus -> `data/raw/bkai_news/` (31 file, 28,65 GB), tmnam20/Vietnamese-News -> `data/raw/tmnam20_news/` (101 file, 21,96 GB; `all/` có vẻ là hợp của 8 thư mục theo trang, adapter chỉ đọc một bên), HPLT 2.0 `vie_Latn_1..5` -> `data/raw/hplt2_vi/` (1.136 file, 269,7 GB). HPLT 3.0 chưa tải. **`bkai_news` và `tmnam20_news` đã có adapter, làm sạch, test và chạy mẫu (2026-12-11 / 2026-12-12; `BKAI_NEWS.md`, `TMNAM20_NEWS.md`), chưa chạy cả kho**; HPLT chưa có trong `registry.py`, chưa có adapter. Bản quyền chỉ ghi nhận, không phải tiêu chí chọn (NS-74). Khảo sát: [`CC_C4_KHAO_SAT.html`](html/CC_C4_KHAO_SAT.html).
 
 | Nguồn | Cỡ phần tiếng Việt (token Qwen3, ước) | Việc cần khi làm |
 |---|---|---|
 | HPLT 2.0 cleaned, `vie_Latn` | ~120 tỷ | đảo NS-16; đo trùng với SEA, FineWeb-2 và HPLT 3.0 trước khi tải cả bộ; stage `content` (mẫu NS-11: nhiều trang cờ bạc); đĩa |
 | HPLT 3.0, `vie_Latn` | ~150 tỷ | như trên; hai bản HPLT dùng chung phần lớn nền crawl (chưa đo mức trùng) |
 | BKAINewsCorpus (`bkai-foundation-models/BKAINewsCorpus`) | ~13 tỷ | bỏ bài quá ngắn; `link` không có tên miền |
-| tmnam20/Vietnamese-News | ~1,6 tỷ sau bỏ trùng nguyên văn (34% bài trùng trong bộ) | bỏ trùng nguyên văn, chuẩn NFC, nối dòng ngắt cứng; dedup với BKAI; chỉ 26% bài có URL |
+| tmnam20/Vietnamese-News | ~1,6 tỷ sau bỏ trùng nguyên văn (34% bài trùng trong bộ) | bỏ trùng nguyên văn, chuẩn NFC, nối dòng ngắt cứng; dedup với BKAI; chỉ 26% bài có URL. **Đã làm (`TMNAM20_NEWS.md`)**: chuẩn NFC (raw 98–99,9% không NFC), luật làm sạch riêng 8 báo, `fuzzy_min_words` 200, ưu tiên 10; **chưa làm**: nối dòng ngắt cứng ở thân bài (lý do trong tài liệu) |
 
 ## Nguồn bổ sung chủ dự án chốt dùng, chưa tải (2026-12-10, NS-88)
 

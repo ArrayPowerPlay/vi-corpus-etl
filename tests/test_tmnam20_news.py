@@ -200,8 +200,8 @@ def test_rac_word_conditional_cua_vietnamnet():
 
 
 def test_fuzzy_min_words_bao_ve_ban_tin_khuon():
-    """Bản tin khuôn ngắn (giá Bitcoin hằng ngày, 150 từ) không dự dedup mờ; hồ sơ đặt fuzzy_min_words 200."""
-    assert PROFILES["tmnam20_news"].fuzzy_min_words == 200
+    """Bản tin khuôn ngắn (giá Bitcoin hằng ngày 150 từ, đưa công dân về nước 237–316 từ) không dự dedup mờ; hồ sơ đặt fuzzy_min_words 320."""
+    assert PROFILES["tmnam20_news"].fuzzy_min_words == 320
 
 
 def test_ban_4_khoi_ie_css_word_va_bien_the():
@@ -225,6 +225,61 @@ def test_ban_4_khoi_ie_css_word_va_bien_the():
     assert clean_tmnam20(glued) == BODY + "\nTin, ảnh: PHẠM KIÊN"
     split3 = BODY + "\nTHANH HẢI\n*Mời bạn đọc vào chuyên mục\nQuốc tế\nxem các tin, bài liên quan."  # biến thể thật của qdnd: câu bị ngắt thành 3 dòng
     assert clean_tmnam20(split3) == BODY + "\nTHANH HẢI"
+
+
+def test_ban_6_noi_dong_ngat_cung():
+    """Dòng bị ngắt cứng giữa câu được nối lại; đoạn mới / chú thích ảnh / liệt kê / tên riêng viết thường không bị dính."""
+    wrapped = ("Tiêu đề bài viết cũ\nSapô của bài viết cũ có độ dài vừa phải để làm dòng đầu.\n"
+               "Nghị định này quy định chi tiết nhiều nội dung quan trọng liên quan tới doanh nghiệp khoa học và\n"
+               "công nghệ, trong đó có chính sách ưu đãi thuế áp dụng cho các tổ chức nghiên cứu và phát triển\n"
+               "trong nước.\nĐoạn mới bắt đầu bằng chữ hoa và không bị nối vào đoạn trước đó.")
+    out = clean_tmnam20(wrapped).split("\n")
+    assert out[2] == ("Nghị định này quy định chi tiết nhiều nội dung quan trọng liên quan tới doanh nghiệp khoa học và công nghệ, trong đó có chính sách ưu đãi thuế "
+                      "áp dụng cho các tổ chức nghiên cứu và phát triển trong nước.")
+    assert out[3] == "Đoạn mới bắt đầu bằng chữ hoa và không bị nối vào đoạn trước đó." and len(out) == 4
+    # chữ hoa có dấu (Đ, Ạ, Ế) là đoạn mới, không nối (lỗi của regex [a-zà-ỹ])
+    para = "Tiêu đề\nSapô của bài viết.\nĐoạn một dài đủ ba mươi ký tự và không có dấu câu kết thúc\nĐoàn Việt Nam chuẩn bị tham dự phiên khai mạc."
+    assert clean_tmnam20(para) == para
+    # liệt kê chữ thường và tên riêng mở bằng chữ thường
+    lst = "Tiêu đề\nSapô của bài viết.\nSự cần thiết phải biết sống và cống hiến cho xã hội\nb. Giải thích vấn đề\nCác mẫu iPhone mới ra mắt tuần này tại thị trường Việt Nam\niPhone 12 Pro Max là phiên bản màn hình lớn nhất."
+    assert clean_tmnam20(lst) == lst
+    # dòng trước ngắn (dưới 30 ký tự): không nối
+    short = "Tiêu đề\nSapô của bài viết.\nMục lục\nphần một của bài viết nói về chuyện hôm nay và các diễn biến."
+    assert clean_tmnam20(short) == short
+
+
+def test_ban_6_podcast_va_loi_moi_zing():
+    """Widget "Podcast Team / Podcast TLDR" của zingnews bị cắt tới hết bài; lời mời đọc tiếp của Tủ sách bị bỏ."""
+    body = "Tiêu đề trang podcast\nMột câu sapô riêng của trang này."
+    text = body + "\nPodcast Team\nPodcast TLDR\nMa thuật của Messi biến Boateng thành 'gã hề'\n11:47\n13/07/2023\nBayern thua Barca 0-3 ở Champions League 2014/15."
+    assert clean_tmnam20(text) == body
+    book = "Tiêu đề\nSapô của bài viết.\nNội dung bài nói về cổ phiếu Meta tăng mạnh trong năm qua.\nMời độc giả đón đọc gợi ý về các cuốn sách kinh tế thế giới tại Tủ sách kinh tế của Znews."
+    assert clean_tmnam20(book) == "Tiêu đề\nSapô của bài viết.\nNội dung bài nói về cổ phiếu Meta tăng mạnh trong năm qua."
+
+
+def test_ban_7_khoang_trang_la_va_cau_moi_qdnd_bien_the():
+    """Raw có hai dấu cách và NBSP trong câu mời của qdnd, và biến thể có tên chuyên mục ở dòng sau: tất cả bị bỏ; mọi luật chịu được khoảng trắng lạ."""
+    for inv in ["*Mời  bạn đọc vào chuyên mục Quốc phòng an ninh xem các tin, bài liên quan.",
+                "Mời  bạn đọc vào chuyên mục Quốc phòng an ninh xem các tin, bài liên quan.",
+                "*Mời\xa0 bạn đọc vào chuyên mục\xa0\xa0xem các tin, bài liên quan.\nQuốc phòng an ninh",
+                "Mời bạn đọc vào chuyên mục\xa0\xa0xem các tin, bài liên quan.\nKinh tế"]:
+        assert clean_tmnam20(BODY + "\nTin, ảnh: DUY KHÁNH\n" + inv) == BODY + "\nTin, ảnh: DUY KHÁNH", inv
+    # tên chuyên mục ở dòng sau chỉ bị bỏ khi câu không có tên; có tên thì dòng kế (đoạn khác) được giữ
+    keep = BODY + "\n*Mời bạn đọc vào chuyên mục Thể thao xem các tin, bài liên quan.\nTổng hợp"
+    assert clean_tmnam20(keep) == BODY + "\nTổng hợp"
+    # khoảng trắng lạ ở luật khác: "Mời độc giả gửi bài" và dòng "Play" có NBSP
+    assert clean_tmnam20(BODY + "\nMời\xa0độc giả gửi bài, câu hỏi tại đây hoặc về dulich@vnexpress.net\nPlay\xa0") == BODY
+
+
+def test_ban_8_danh_sach_ung_ho_va_dong_mui_ten_dai():
+    """Bảng "Danh sách ủng hộ tuần …" của dantri chỉ giữ tiêu đề + câu giới thiệu; dòng >> dài nhiều tiêu đề, "Bài liên quan: >>", "Xem thêm tại: site" bị bỏ."""
+    table = ("Danh sách ủng hộ tuần 04 tháng 03 năm 2021\nTuần qua, Báo điện tử Dân trí tiếp tục nhận được sự quan tâm của bạn đọc. Tổng số tiền bạn đọc gửi về Báo trong tuần là: 1,644,910,190 đồng.\n"
+             "Ngày, tháng, năm Nội Dung Số tiền\n01/03/2021 Nguyễn Văn A ủng hộ 200.000\n01/03/2021 Trần Thị B ủng hộ 500.000")
+    assert clean_tmnam20(table).split("\n") == table.split("\n")[:2]
+    other = "Danh sách các trường đạt chuẩn quốc gia năm nay\nSapô của bài.\nMột đoạn thân bài nói về các trường."
+    assert clean_tmnam20(other) == other
+    long_arrows = ">> Galaxy Tab 10.1 bị cấm bán ở Mỹ >> Samsung Galaxy Nexus bị cấm bán tại Mỹ >> " + "Google, Samsung và Apple cùng ra tòa ở nhiều nước trên thế giới " * 12
+    assert clean_tmnam20(BODY + "\n" + long_arrows + "\nBài liên quan: >> GS.VS Đặng Hữu \"Tiếc là các lãnh đạo chưa thực sự nhập cuộc\" >> GS.TS Chu Hảo\nXem thêm tại: www.tinhocngoisao.com") == BODY
 
 
 def _write(path, rows):

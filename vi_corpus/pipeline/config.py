@@ -141,9 +141,10 @@ PROFILES["fineweb2_vi"] = SourceProfile(web_checks=True, cross_line_clean=False,
 PROFILES["bkai_news"] = SourceProfile(web_checks=True, cross_line_clean=False, take_all=True, min_words=60, nodiac_hard=0.05)
 
 # tmnam20_news (TM-01): tin của 8 báo, chữ sạch; rác của trang xử lý ở adapter (vi_corpus/tmnam20_news/clean.py). Hồ sơ như bkai_news: min_words=60 (đo 2026-12-12: ~3,8% bài dưới 60 từ,
-# vnexpress 9,8%; phần lớn chỉ có tiêu đề + sapô) và nodiac_hard 0,05 như fineweb2_vi (chủ dự án duyệt min_words 60 ngày 2026-12-12). fuzzy_min_words=200: vòng 2 có 6/17 cặp
-# gộp nhầm là bản tin Bitcoin hằng ngày của laodong (149–155 từ, chỉ khác ngày và giá); văn bản dưới 200 từ chỉ bị loại khi trùng y hệt (NS-80).
-PROFILES["tmnam20_news"] = SourceProfile(web_checks=True, cross_line_clean=False, take_all=True, min_words=60, nodiac_hard=0.05, fuzzy_min_words=200)
+# vnexpress 9,8%; phần lớn chỉ có tiêu đề + sapô) và nodiac_hard 0,05 như fineweb2_vi (chủ dự án duyệt min_words 60 ngày 2026-12-12). fuzzy_min_words=320: gộp mờ nhầm các bản tin dựng theo khuôn,
+# chỉ khác ngày / số / chuyến bay: vòng 2 có 6/17 cặp là bản tin Bitcoin của laodong (149–155 từ); vòng 3–6 có ~5/51 cặp là bản tin "Đưa N công dân Việt Nam từ X về nước" của baochinhphu (237–316 từ).
+# Văn bản dưới 320 từ chỉ bị loại khi trùng y hệt (NS-80); cái giá: vài cặp gần trùng thật ngắn (vd 285 từ) không bị gộp.
+PROFILES["tmnam20_news"] = SourceProfile(web_checks=True, cross_line_clean=False, take_all=True, min_words=60, nodiac_hard=0.05, fuzzy_min_words=320)
 
 # finewiki_vi (WK-02, FineWiki): bài bách khoa đã làm sạch ở adapter (vi_corpus/finewiki/clean.py), không cắt theo trang (bài dài hơn chunk_max_tokens vẫn được cắt, split_long).
 # min_words=5: GIỮ bài sơ khai ngắn ("X là một loài bọ cánh cứng trong họ Y.", ~58% số bài dưới 50 token) cho tới khi chủ dự án chốt WK-Q3; ngưỡng mặc định 50 sẽ loại

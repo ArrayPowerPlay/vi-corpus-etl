@@ -62,7 +62,7 @@ Lệnh: `run_pipeline.py --data-root /var/tmp/bkai_trial --mix bkai_news=1 --tak
 Số ở mục 5 đo với bản làm sạch đầu tiên; số mới ở mục 7.
 
 
-Code ở nhánh `bkai_news` (worktree `/home/jovyan/dinh/vi-corpus-etl-bkai`), chưa commit, chưa gộp vào `pipeline`. Gộp sau khi `fineweb2_vi` giao xong, rồi làm các bước 3–7 của mục 3.
+Code ở nhánh `bkai_news` (commit `fecb3bd`), đã gộp vào `pipeline` cùng `tmnam20_news` ngày 2026-12-12 theo lệnh của chủ dự án (NS-99; kiểm vân tay `phap_luat`, `phap_luat_legacy`, `finepdfs_edu_vi` giống hệt trước / sau khi gộp). Còn các bước 3–7 của mục 3 (chạy cả kho, cần chủ dự án đồng ý). `tmnam20_news` dùng lại `clean_news` của file này: đổi luật ở `vi_corpus/bkai_news/clean.py` thì vân tay ingest của **cả hai** nguồn đổi (khoá `tmnam20_clean` chứa `CLEAN_VERSION` của bkai_news).
 
 ## 7. Soát tay và sửa luật làm sạch (2026-12-11)
 
