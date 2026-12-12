@@ -93,6 +93,11 @@ SOURCES: dict[str, SourceSpec] = {
         # Cột id / link / publish / text; link là đường dẫn tương đối kiểu Baomoi, không có tên báo (CC_C4_KHAO_SAT). Adapter: vi_corpus/bkai_news/clean.py. Bản quyền thuộc toà soạn, chỉ ghi nhận (NS-74).
         SourceSpec("bkai_news", "parquet_rg", "raw/bkai_news/data", "BKAI (Đại học Bách khoa Hà Nội); bài báo thuộc các toà soạn",
                    "không ghi giấy phép (bản quyền bài báo thuộc toà soạn; tác giả binhvq đã ngừng phân phối)", "tin tức"),
+        # tmnam20_news: parquet của HF (tmnam20/Vietnamese-News, revision ghim trong scripts/web_news/download.py), tin của 8 báo (mỗi báo một thư mục: baochinhphu, dantri, laodong,
+        # qdnd, vietnamnet, vnexpress, vtc, zingnews). Cột text = tiêu đề + sapô + thân bài; không có cột ngày. Thư mục `all/` là bản chép đủ của 8 thư mục kia nên KHÔNG đọc
+        # (vi_corpus.sea.reader.EXCLUDE_DIRS). Adapter: vi_corpus/tmnam20_news/clean.py. Bản quyền thuộc toà soạn, chỉ ghi nhận (NS-74).
+        SourceSpec("tmnam20_news", "parquet_rg", "raw/tmnam20_news", "8 toà soạn báo Việt Nam (bản dựng: Hugging Face tmnam20/Vietnamese-News)",
+                   "không ghi giấy phép (bản quyền bài báo thuộc toà soạn)", "tin tức"),
         SourceSpec("anle", "anle", "raw/anle", "Toà án nhân dân tối cao (anle.toaan.gov.vn); nhãn: ViLA (HF tmquan/anle-toaan-gov-vn)",
                    "bản án, quyết định, án lệ (NS-01: Điều 15 Luật SHTT); điều khoản của cổng chưa xem (K-41)", "pháp luật, bản án", text_col="",
                    rights_status="open"),

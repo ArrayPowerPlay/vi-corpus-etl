@@ -39,7 +39,7 @@ from vi_corpus.pipeline.runner import STAGES, run_pipeline  # noqa: E402
 EXECUTORS = ("xenna", "ray_actor_pool", "ray_data")
 
 
-SHARDABLE = {"vjol", "vista", "phap_luat", "phap_luat_legacy", "sea_pile_v2", "sea_lion_pile_v1", "sea_instruct_2602", "finepdfs_edu_vi", "finepdfs_vi", "fineweb2_vi", "finewiki_vi", "bkai_news", "stbook"}  # nguồn chia được thành phần: vjol / vista theo sha256 PDF, stbook theo cuốn, phap_luat* theo băm id (V-28), SEA theo chỉ số file (H-01)
+SHARDABLE = {"vjol", "vista", "phap_luat", "phap_luat_legacy", "sea_pile_v2", "sea_lion_pile_v1", "sea_instruct_2602", "finepdfs_edu_vi", "finepdfs_vi", "fineweb2_vi", "finewiki_vi", "bkai_news", "tmnam20_news", "stbook"}  # nguồn chia được thành phần: vjol / vista theo sha256 PDF, stbook theo cuốn, phap_luat* theo băm id (V-28), SEA theo chỉ số file (H-01)
 
 
 def parse_mix(text: str | None) -> dict[str, int]:
@@ -75,9 +75,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--total", type=int, default=10_000, help="Tổng số mẫu (nguồn sách tính theo số đoạn).")
     p.add_argument("--mix", default=None, help=f"Trọng số nguồn, vd sea_pile_v2=30,stbook=25 (mặc định {DEFAULT_MIX}).")
     p.add_argument("--take-all", action="store_true",
-                   help="Lấy HẾT (không lấy mẫu): mọi nguồn trong --mix phải là nguồn sách (stbook, giao_trinh, vjol, vista) phap_luat / phap_luat_legacy SEA (sea_pile_v2, sea_lion_pile_v1, sea_instruct_2602), finepdfs_edu_vi / finepdfs_vi, fineweb2_vi, finewiki_vi hoặc bkai_news; bỏ qua --total.")
+                   help="Lấy HẾT (không lấy mẫu): mọi nguồn trong --mix phải là nguồn sách (stbook, giao_trinh, vjol, vista) phap_luat / phap_luat_legacy SEA (sea_pile_v2, sea_lion_pile_v1, sea_instruct_2602), finepdfs_edu_vi / finepdfs_vi, fineweb2_vi, finewiki_vi, bkai_news hoặc tmnam20_news; bỏ qua --total.")
     p.add_argument("--shard", default=None, metavar="I/N",
-                   help="Chỉ đọc phần I trong N phần (băm sha256 PDF của vjol / vista; băm id của phap_luat / phap_luat_legacy; file thứ k thuộc phần k %% N với SEA; row group thứ k thuộc phần k %% N với finepdfs_edu_vi / finepdfs_vi / fineweb2_vi / finewiki_vi / bkai_news) để chạy cả kho thành N lần nhỏ vừa RAM, vd 0/8; dedup_global.py gộp các phần.")
+                   help="Chỉ đọc phần I trong N phần (băm sha256 PDF của vjol / vista; băm id của phap_luat / phap_luat_legacy; file thứ k thuộc phần k %% N với SEA; row group thứ k thuộc phần k %% N với finepdfs_edu_vi / finepdfs_vi / fineweb2_vi / finewiki_vi / bkai_news / tmnam20_news) để chạy cả kho thành N lần nhỏ vừa RAM, vd 0/8; dedup_global.py gộp các phần.")
     p.add_argument("--ids-file", type=Path, default=None, metavar="FILE",
                    help="Lấy ĐÚNG các văn bản phap_luat / phap_luat_legacy trong file (mỗi dòng `<nguồn>:<id>`) thay cho lấy mẫu ngẫu nhiên (V-33); các nguồn khác không đổi.")
     p.add_argument("--seed", type=int, default=42)

@@ -97,11 +97,16 @@ def row_to_record(spec: SourceSpec, rel: str, row_index: int, row: dict, with_me
     return rec
 
 
+# Thư mục con của một nguồn KHÔNG đọc: tmnam20_news/all là bản chép đủ của 8 thư mục báo (đo 2026-12-12: 2.421.826 dòng = tổng 8 thư mục), đọc thì mọi bài trùng đúng một lần.
+EXCLUDE_DIRS: dict[str, frozenset[str]] = {"tmnam20_news": frozenset({"all"})}
+
+
 def source_files(spec: SourceSpec, data_root: Path) -> list[Path]:
-    """Danh sách file dữ liệu (parquet / jsonl.gz) của một nguồn text, đã sắp xếp, bỏ thư mục .cache của HF."""
+    """Danh sách file dữ liệu (parquet / jsonl.gz) của một nguồn text, đã sắp xếp, bỏ thư mục .cache của HF và các thư mục trong EXCLUDE_DIRS."""
     base = Path(spec.path) if Path(spec.path).is_absolute() else data_root / spec.path
     suffix = ".parquet" if spec.fmt in ("parquet", "parquet_rg", "phap_luat", "phap_luat_legacy", "finepdfs") else ".jsonl.gz"
-    return sorted(p for p in base.rglob(f"*{suffix}") if ".cache" not in p.parts)
+    skip = EXCLUDE_DIRS.get(spec.key, frozenset())
+    return sorted(p for p in base.rglob(f"*{suffix}") if ".cache" not in p.parts and not skip & set(p.relative_to(base).parts[:-1]))
 
 
 def iter_records(spec: SourceSpec, data_root: Path, limit_files: int | None = None,

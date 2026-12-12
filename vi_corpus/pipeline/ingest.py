@@ -20,6 +20,7 @@ import pyarrow.parquet as pq
 
 from vi_corpus.common.registry import SourceSpec
 from vi_corpus.bkai_news.clean import clean_news
+from vi_corpus.tmnam20_news.clean import clean_tmnam20
 from vi_corpus.fineweb2.clean import restore_lookalikes
 from vi_corpus.pipeline.config import TAKE_ALL, RunConfig
 from vi_corpus.sea.reader import _iter_rows, row_to_record, source_files
@@ -104,15 +105,17 @@ def iter_text_source(spec: SourceSpec, data_root: Path, cfg: RunConfig) -> Itera
 
 
 def _clean_source_text(spec: SourceSpec, rec: dict) -> None:
-    """Làm sạch ký tự riêng theo nguồn (sửa tại chỗ): fineweb2_vi đổi chữ giả về chữ Latinh (vi_corpus.fineweb2.clean), bkai_news bỏ khối chân bài (vi_corpus.bkai_news.clean); source_sha256 vẫn là của chữ gốc."""
+    """Làm sạch ký tự riêng theo nguồn (sửa tại chỗ): fineweb2_vi đổi chữ giả về chữ Latinh (vi_corpus.fineweb2.clean), bkai_news bỏ khối chân bài (vi_corpus.bkai_news.clean), tmnam20_news bỏ rác của 8 báo (vi_corpus.tmnam20_news.clean); source_sha256 vẫn là của chữ gốc."""
     if spec.key == "fineweb2_vi":
         rec["text"], _ = restore_lookalikes(rec["text"] or "")
     elif spec.key == "bkai_news":
         rec["text"] = clean_news(rec["text"] or "")
+    elif spec.key == "tmnam20_news":
+        rec["text"] = clean_tmnam20(rec["text"] or "")
 
 
 # Cột đi vào `meta` của nguồn parquet_rg; nguồn không có ở đây dùng url / date / dump (fineweb2_vi). bkai_news: id bản ghi, link tương đối, ngày đăng.
-META_COLUMNS = {"bkai_news": ("id", "link", "publish")}
+META_COLUMNS = {"bkai_news": ("id", "link", "publish"), "tmnam20_news": ("url",)}  # tmnam20_news: url (rỗng ở 4 / 8 báo) + site (tên thư mục báo, thêm ở iter_row_group_source)
 
 
 def _row_meta(spec: SourceSpec, row: dict, cols: list[str]) -> dict:
@@ -143,7 +146,10 @@ def iter_row_group_source(spec: SourceSpec, data_root: Path, cfg: RunConfig) -> 
                 for i, row in enumerate(pf.read_row_group(group, columns=cols).to_pylist()):
                     rec = row_to_record(spec, rel, offset + i, row)
                     _clean_source_text(spec, rec)
-                    rec["meta"] = json.dumps(_row_meta(spec, row, cols), ensure_ascii=False)
+                    meta = _row_meta(spec, row, cols)
+                    if spec.key == "tmnam20_news":
+                        meta["site"] = path.parent.name  # url trống ở baochinhphu / qdnd / vietnamnet / zingnews: tên thư mục là cách duy nhất biết bài của báo nào
+                    rec["meta"] = json.dumps(meta, ensure_ascii=False)
                     yield rec
             offset += rows
             k += 1
