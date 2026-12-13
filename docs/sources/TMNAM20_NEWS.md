@@ -118,7 +118,7 @@ Lấy ngẫu nhiên cặp "bài bị loại -> bài được giữ" (`dup_kind=f
 | bkai / tmnam20 -> fineweb2_vi | 2,66 triệu | 50 | 0 | 0 |
 | bkai / tmnam20 -> sea_pile_v2, sea_lion_pile_v1 | 2,47 triệu | 70 | 0 | 0 |
 
-Kết luận: nhầm tập trung ở bản tin khuôn dài ≥ 320 từ **trong cùng một nguồn**; cặp với nguồn khác (phần lớn khối lượng) là cùng một bài chép. Ước tính tổng khoảng vài trăm bài mất oan trên ~5 triệu cặp (0/160 cặp khác nguồn chỉ cho cận trên ~2%, nên chưa loại trừ được vài chục nghìn). Không sửa thêm: hạ ngưỡng không chặn được lỗi này, vì các bài nhầm dài hàng nghìn từ; muốn chặn cần luật riêng cho bản tin có ngày trong tiêu đề.
+Kết luận: nhầm tập trung ở bản tin khuôn dài ≥ 320 từ **trong cùng một nguồn**; cặp với nguồn khác (phần lớn khối lượng) là cùng một bài chép. Ước tính tổng khoảng vài trăm bài mất oan trên ~5 triệu cặp (0/160 cặp khác nguồn chỉ cho cận trên ~2%, nên chưa loại trừ được vài chục nghìn). Chủ dự án đã chốt chấp nhận mức này (2026-12-13, NS-102). Không sửa thêm: hạ ngưỡng không chặn được lỗi này, vì các bài nhầm dài hàng nghìn từ; muốn chặn cần luật riêng cho bản tin có ngày trong tiêu đề.
 
 ## 8. Còn lại, cố ý không sửa (số đo trên mẫu)
 
