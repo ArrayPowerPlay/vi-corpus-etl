@@ -108,6 +108,7 @@ Bảng đầy đủ (code, đã chạy cả kho, kết quả, đã đẩy HF / M
 
 - **Đã chạy cả kho tới hết dedup**: 3 SEA, `phap_luat`, `phap_luat_legacy`, `anle`, `tulieuvankien`, `vjol`, `vista`, `giao_trinh` (đợt 1), `finepdfs_edu_vi`, `finepdfs_vi`.
 - **Đẩy HF chưa đủ**: `sea_lion_pile_v1` mới 64/128 file; 2 bộ FinePDFs mới có trên MinIO (kho HF private hết dung lượng, NS-70).
+- **Đã chạy cả kho + giao MinIO (2026-12-13)**: `bkai_news` (7,45 tỷ token Qwen3 sau dedup toàn cục) và `tmnam20_news` (0,67 tỷ), xem `docs/sources/BKAI_NEWS.md` mục 8, `TMNAM20_NEWS.md` mục 7.
 - **Chưa chạy cả kho**: `stbook` (OCR 701/744 sách, pipeline mới chạy mẫu), giáo trình đợt 2, `fineweb2_vi` (thử 1/30 file, NS-72).
 - **Chưa có code**: `finewiki_vi` (FineWiki, NS-75), `luanvan_vnu` (làm sau, NS-71).
 - Chưa nguồn nào qua stage `content` (chưa code) hay quét contamination.

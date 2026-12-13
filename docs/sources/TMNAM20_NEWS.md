@@ -1,6 +1,6 @@
 # tmnam20/Vietnamese-News (`tmnam20_news`): dữ liệu, cách xử lý, nhật ký vòng
 
-> Trạng thái 2026-12-12: code + test xong, đã soát tay và sửa luật làm sạch qua 6 vòng mẫu (`CLEAN_VERSION` 8); chạy cả kho theo lệnh của chủ dự án ngày 2026-12-12 (xem mục 9). Chủ dự án duyệt `SOURCE_PRIORITY` 10, `min_words=60`, chấp nhận đánh đổi của stage `content` (NS-99).
+> Trạng thái 2026-12-12: code + test xong, đã soát tay và sửa luật làm sạch qua 6 vòng mẫu (`CLEAN_VERSION` 8); **đã chạy cả kho và đẩy MinIO** (raw + processed, 2026-12-13; mục 7). Chủ dự án duyệt `SOURCE_PRIORITY` 10, `min_words=60`, chấp nhận đánh đổi của stage `content` (NS-99).
 > Quy trình: [`../design/QUY_TRINH_XU_LY_NGUON.md`](../design/QUY_TRINH_XU_LY_NGUON.md). Số đo "cả kho" ở mục 1 là đo thật (đọc metadata / cột `text` toàn bộ); số ở mục 5 là **đo trên mẫu**, không phải cả kho.
 
 ## 1. Dữ liệu
@@ -96,12 +96,15 @@ Hai lỗi do chính tôi gây ra, bắt được nhờ đọc mẫu trước khi
 
 Tầng 1 loại 11–25 đoạn mỗi vòng (0,04–0,08%). **Đọc tay: gần như toàn bộ là tin báo về cờ bạc / xét xử, loại nhầm.** Vòng 3: 0/12 đoạn là rác thật. Vòng 2: ~2 đoạn soi kèo là rác thật, ~4 đoạn người lớn / tiểu sử diễn viên ở ranh giới, ~19 đoạn là tin triệt phá đường dây cá độ, phản ánh quảng cáo web cờ bạc, đề xuất tăng thuế xổ số. Chủ dự án chấp nhận đánh đổi này (NS-99) vì khối lượng rất nhỏ; khi có bộ lọc mô hình (tầng 2/3, `docs/design/CONTENT_FILTER.md`) thì chạy hậu lọc. Phần chưa lọc được: bài PR / quảng cáo thật (ví dụ bài phòng gym kèm hotline).
 
-## 7. Ước tài nguyên cả kho (suy ra từ mẫu 30.000 bài, chưa đo)
+## 7. Kết quả chạy cả kho (2026-12-12 / 13, đo thật)
 
-- Thời gian: ~890 giây một tiến trình cho 30.000 bài (máy đang tải nặng) -> khoảng 70.000 giây ≈ **20 giờ CPU** cho 2,42 triệu bài; chia 128 phần chạy song song thì còn vài chục phút tới vài giờ, tuỳ `JOBS`. RAM đỉnh 1,8 GB cho 30.000 bài (phần 128 chia ~19.000 bài).
-- Đĩa: run mẫu 6 stage 394 MB cho 30.000 bài -> ~32 GB cho cả 6 stage, `05_dedup` riêng ~5 GB; chỉ mục dedup `state/dedup_index/` ~0,3–0,4 × `05_dedup`.
-- Nên chạy shards của `tmnam20_news` cùng lúc với `bkai_news` rồi dedup toàn cục một lần (dedup vòng 2 trên ~237 triệu văn bản + 2,4 triệu).
-- Token: chưa có số đo. Báo cáo `CC_C4_KHAO_SAT.html` ước ~1,5 tỷ token trước xử lý; sau bỏ trùng với BKAI và các nguồn đã giao, phần mới dự kiến ~0,4–0,6 tỷ. Lưu ý mẫu có nhiều bài trùng cục bộ nên tỷ lệ trùng trong mẫu (2–9% đoạn) không dùng để suy ra cả kho.
+- **Phần 1: 128 phần** (`make pipeline-cpu SOURCES=tmnam20_news SHARDS=128 JOBS=48 STEP=shards`): 48 phút (11:47 → 12:35), không phần nào lỗi, vân tay 128/128 khớp. RAM đỉnh một phần ~3 GB.
+- **Dedup toàn cục** (chung với `bkai_news` và mọi nguồn đã giao, 240,8 triệu dòng kho, 228 triệu văn bản sống): `scripts/dedup_global_scale_seq.py --interleave --no-thp`, xong 2026-12-12 19:02 (xem mục 10). Verdict ở `data/processed/dedup_global_scale_news_seq/`. Bị loại ở bước này: **`tmnam20_news` 1.429.305 / 2.421.826 văn bản (59%)**, `bkai_news` 4.681.175 / 16.762.024 (28%).
+- **Đổi verdict của nguồn đã giao** (`compare_verdicts.py`, so với lần dedup 2026-12-10): `fineweb2_vi` 66.323 / 51,37 triệu bài giữ (0,13%), `sea_pile_v2` 19.563 / 23,48 triệu (0,08%), `phap_luat_legacy` 43, `sea_lion_pile_v1` 548, còn lại ≤ 29; **không có thay đổi nào do bản giữ lại thuộc `bkai_news` / `tmnam20_news`** (bản giữ lại luôn là nguồn cũ), nên không cần giao lại nguồn nào.
+- **Finalize** (2026-12-13 05:35, giữ stage): 128/128 `clean.parquet`.
+- **Kết quả**: 864.853 đoạn, **670,97 triệu token Qwen3**, 0,82 GB parquet (đo cả đoạn tiếng Việt lẫn khác, chưa tách riêng tiếng Việt). So báo cáo `CC_C4_KHAO_SAT.html` (~1,5 tỷ token trước xử lý; phần mới dự kiến 0,4–0,6 tỷ): đo thật 0,67 tỷ sau xử lý, **cao hơn khoảng dự kiến** (đề nghị cập nhật `DU_KIEN_TOKEN_2026-12-11.html`).
+- **MinIO**: `raw/tmnam20_news/` 101 file / 21.961.960.997 byte (cả `all/`, theo "toàn bộ raw"), khớp từng file; `processed/tmnam20_news/cpu/train-00000…00127-of-00128.parquet` 128 file / 815.693.760 byte, `rclone check` 0 khác biệt. Không đẩy HF (hết dung lượng, NS-70).
+- **Chưa xoá gì ở local** (raw, stage `05_dedup`, `clean.parquet`, `/var/tmp/export`).
 
 ## 8. Còn lại, cố ý không sửa (số đo trên mẫu)
 
@@ -113,7 +116,12 @@ Tầng 1 loại 11–25 đoạn mỗi vòng (0,04–0,08%). **Đọc tay: gần 
 - Trùng mờ: có thể còn gộp nhầm bản tin dựng theo khuôn dài ≥ 320 từ (chưa gặp trong mẫu); bài ngắn gần trùng giữa các nguồn không bị gộp.
 - 74% bài không có link gốc; `rights_status=unknown`.
 
-## 9. Việc tiếp theo (mỗi việc cần chủ dự án đồng ý)
+## 9. Việc tiếp theo
 
-1. Xin chạy cả kho: `make pipeline-cpu ROOT=data SOURCES="tmnam20_news" SHARDS=128 JOBS=<J>` (cùng đợt với `bkai_news`), rồi `dedup_global_scale.py --out data/processed/dedup_global_scale_news`, so verdict với lần trước (`compare_verdicts.py`).
-2. Kiểm kết quả cả kho, hỏi "ok hết chưa", rồi đẩy `raw/tmnam20_news/` (chỉ 8 thư mục báo? hay cả `all/`: **cần chủ dự án chốt**, quy trình NS-96 nói toàn bộ raw) và `processed/tmnam20_news/cpu/` lên MinIO.
+1. Đọc cặp gộp mờ của lần chạy cả kho để đo lại tiêu chí (iv) sau khi đặt `fuzzy_min_words=320` (mẫu chỉ có ~17 cặp mỗi vòng).
+2. Xoá local khi chủ dự án bảo (đã kiểm MinIO khớp từng file); cập nhật `DU_KIEN_TOKEN_2026-12-11.html` bằng số đo thật.
+3. Khi có bộ lọc mô hình cho stage `content` (tầng 2/3): chạy hậu lọc trên parquet đã đẩy.
+
+## 10. Sự cố dedup toàn cục (giải thích đơn giản)
+
+Dedup toàn cục so mọi văn bản của mọi nguồn với nhau để bỏ bài trùng. Nó phải nạp 228 triệu văn bản vào RAM cùng lúc (~300 GB) trong một tiến trình. Bốn lần chạy đầu (của phiên khác 6 giờ 45 phút, rồi ba lần của tôi) **đứng yên**: CPU người dùng không tăng, gần như toàn bộ thời gian nằm trong nhân hệ điều hành, không đọc / ghi, không ghi file nào; tiến trình đó còn làm chậm cả các tiến trình khác trên máy (tắt nó thì tiến trình khác nhanh trở lại ngay). Lần thứ tư chạy bằng `dedup_global_scale_seq.py --interleave --no-thp` (bộ nhớ xen kẽ giữa 8 nút NUMA, tắt trang lớn trong suốt, LSH chạy tuần tự) thì xong sau ~3 giờ. **Nguyên nhân gốc chưa xác định**: giả thuyết "THP" của tôi đã kiểm và sai; ba biện pháp (xen kẽ NUMA, tắt THP, bỏ `fork`) được đổi cùng lúc nên chưa biết biện pháp nào có tác dụng. Lần sau gặp kẹt: chạy bản `_seq` với hai cờ trên, đừng chờ quá 1 giờ kể từ dòng "đã xếp ưu tiên" nếu thời gian CPU người dùng của tiến trình không tăng (`ps`, `/proc/<pid>/stat`).

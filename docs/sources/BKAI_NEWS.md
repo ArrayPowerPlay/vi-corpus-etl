@@ -80,3 +80,13 @@ Trên 87.000 bài, bản 3 đổi 7,4% số bài và bỏ 0,47% ký tự (bản 
 Chạy kiểm bản 4 trên phần `911/1678` (10.000 bài): 10.286 đoạn, giữ 8.726 sau quality + dedup vòng 1, 6,34 / 6,46 triệu token (98,2%); stage content loại thêm 10 đoạn. Các mẫu rác đã sửa (">>", "Xem thêm:", "Tin liên quan", "Mời độc giả xem video", thẻ HTML, JavaScript, NaN, `{{`): 0 đoạn.
 
 Còn lại, cố ý không sửa: chú thích ảnh, "Clip: ..." (thường là tiêu đề), tên tác giả, thông tin tài khoản trong bài kêu gọi từ thiện; vài khối tiêu đề video không có dòng dẫn; stage content loại nhầm tin pháp luật về đánh bạc (~0,05% đoạn, luật chung của mọi nguồn web).
+
+## 8. Kết quả chạy cả kho (2026-12-11 → 2026-12-13, đo thật)
+
+- 128 phần chạy tới hết dedup vòng 1 ngày 2026-12-11 / 12 (phiên khác, mã ở nhánh `bkai_news`). Dedup toàn cục chung với `tmnam20_news` xong 2026-12-12 19:02 (`dedup_global_scale_seq.py`, xem `TMNAM20_NEWS.md` mục 10; các lần `dedup_global_scale.py` trước đó đứng yên trong nhân). Verdict: `data/processed/dedup_global_scale_news_seq/`. **Bị loại ở dedup toàn cục: 4.681.175 / 16.762.024 văn bản (28%).**
+- Finalize: 96 phần (0–47, 80–127) bởi `make pipeline-cpu STEP=finalize KEEP_STAGES=1` (2026-12-13 05:35); 32 phần (48–79) bởi `stream_deliver.py` của phiên khác chạy cùng lúc (cùng verdict, `--drop-intermediate`, đã xoá `05_dedup` / `clean` của 32 phần đó sau khi đẩy). Hai tiến trình tranh khoá của từng phần nên `make` báo 32 phần lỗi; **không mất dữ liệu**: MinIO có đủ 128 file.
+- **Kết quả: 10.733.366 đoạn, 7,451 tỷ token Qwen3**, 9,87 GB parquet. (Dự kiến trước: ~11,7 tỷ token sau dedup vòng 1, phần mới ~2–4 tỷ theo đo trùng câu; đo thật sau dedup toàn cục 7,45 tỷ, vì dedup ở mức văn bản giữ lại nhiều hơn dedup ở mức câu.)
+- **MinIO**: `raw/bkai_news/` 31 file / 28.652.194.822 byte, khớp từng file; `processed/bkai_news/cpu/train-00000…00127-of-00128.parquet` 128 file / 9.872.142.757 byte. Không đẩy HF (NS-70).
+- Verdict của nguồn đã giao đổi ≤ 0,13% và không do `bkai_news` (xem `TMNAM20_NEWS.md` mục 7): không cần giao lại.
+- Chưa xoá gì ở local ngoài 32 phần phiên khác đã xoá stage (chỉ tính lại được bằng chạy lại phần đó từ raw).
+- Một lần chạy tay phần 48 của tôi (2026-12-13 05:41) đã tính lại phần đó từ đầu và xoá `state/dedup_index/bkai_news/bkai_news_full_s48of128.parquet`; đã khôi phục bằng `run_pipeline.py --shard 48/128 --until dedup` (06:42, cùng số liệu: giữ 123.486, loại chất lượng 12.860, trùng 1). Bài học: khi một phần báo "đang có tiến trình khác", **không chạy tay phần đó**; kiểm `ps` và `data/logs/*deliver*.out` trước.
