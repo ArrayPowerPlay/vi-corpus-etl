@@ -87,7 +87,7 @@ Hai lỗi do chính tôi gây ra, bắt được nhờ đọc mẫu trước khi
 | (i) ≤ 2% đoạn tốt bị loại | đạt: đoạn tốt bị loại do detector chung ≈ 0,3% (vtc `repeated_ngrams` ~0,3% vì chú thích ảnh lặp cụm; dantri `math_font_junk` 0,1% vì trích bình luận tiếng Thái; baochinhphu `lost_letters` ~0,1% vì số hiệu văn bản bị dời chỗ). `too_short` (~2%) là chính sách `min_words=60` đã duyệt |
 | (ii) ≥ 90% đoạn bị loại là rác / trùng / ngoài phạm vi | đạt (không tính `content`) |
 | (iii) ≥ 95% đoạn giữ đọc được, rác đã biết ~0 | đạt: mỗi lớp còn ≤ 0,05% đoạn |
-| (iv) ≤ 5% gộp nhầm / 100 cặp | **chưa chứng minh sau sửa**: vòng 3 + 4 + 6 là ~5/51 cặp (~10%) khi `fuzzy_min_words=200`, gần hết là bản tin khuôn của baochinhphu (hai chuyến bay khác đợt) và zingnews hai trang podcast chung widget (đã cắt widget). Sửa bằng `fuzzy_min_words=320`; **chưa đo lại** vì mẫu chỉ ra ~17 cặp mỗi vòng, cần đọc cặp của lần chạy cả kho |
+| (iv) ≤ 5% gộp nhầm / 100 cặp | **đo lại trên lần chạy cả kho (2026-12-13, mục 7b)**: cặp trong cùng nguồn tin tức 4/120 nhầm rõ (3,3%; thêm 4 cặp lưng chừng → tối đa 6,7%), cặp với nguồn khác 0/160. Trước sửa (`fuzzy_min_words=200`, mẫu chạy thử) ~10%. Đạt về tổng thể; riêng tmnam20 với tmnam20 là 3/60 (5%), mẫu nhỏ |
 | (v) `content`: ≥ 95% đoạn bị loại là rác | **không đạt** (mục 6) |
 | (vi) so ảnh trang gốc | không áp dụng (không OCR) |
 | (vii) test, vân tay | 31 test của nguồn đạt, cả bộ test 1.076/1.076 (một test vista lỗi do môi trường worktree, đạt khi trỏ đúng môi trường); vân tay `phap_luat`, `phap_luat_legacy`, `finepdfs_edu_vi` giống hệt giữa `pipeline` và nhánh này (các nguồn khác không so được: không chia phần được hoặc mất raw) |
@@ -106,6 +106,20 @@ Tầng 1 loại 11–25 đoạn mỗi vòng (0,04–0,08%). **Đọc tay: gần 
 - **MinIO**: `raw/tmnam20_news/` 101 file / 21.961.960.997 byte (cả `all/`, theo "toàn bộ raw"), khớp từng file; `processed/tmnam20_news/cpu/train-00000…00127-of-00128.parquet` 128 file / 815.693.760 byte, `rclone check` 0 khác biệt. Không đẩy HF (hết dung lượng, NS-70).
 - **Chưa xoá gì ở local** (raw, stage `05_dedup`, `clean.parquet`, `/var/tmp/export`).
 
+## 7b. Đo lại tỉ lệ gộp nhầm (fuzzy) trên lần chạy cả kho (2026-12-13)
+
+Lấy ngẫu nhiên cặp "bài bị loại -> bài được giữ" (`dup_kind=fuzzy`) trong verdict `dedup_global_scale_news_seq`, tải đúng các file raw cần từ MinIO, đọc tay hai văn bản đã làm sạch cạnh nhau. Mẫu chỉ lấy từ một số file ngẫu nhiên (28 file tin tức; 2 file fineweb2_vi; 3 file sea_pile_v2; 4 file sea_lion_pile_v1), nên không phải ngẫu nhiên hoàn toàn trên cả kho. Tiêu chí nhầm: hai bài nói về hai sự việc / hai ngày / hai địa phương khác nhau.
+
+| loại cặp | số cặp thật | mẫu | nhầm rõ | lưng chừng |
+|---|---|---|---|---|
+| tmnam20 -> tmnam20 | 2.513 | 60 | 3 (COVID hằng ngày ×2, điểm thi tỉnh khác) | 3 (danh sách "cập nhật" ghép dần) |
+| bkai -> bkai | 1.356 | 60 | 1 (ảnh làm việc với hai Ủy ban khác nhau) | 1 (lịch xét xử và cáo trạng cùng vụ án) |
+| tmnam20 -> bkai | 204.174 | 40 | 0 | 0 |
+| bkai / tmnam20 -> fineweb2_vi | 2,66 triệu | 50 | 0 | 0 |
+| bkai / tmnam20 -> sea_pile_v2, sea_lion_pile_v1 | 2,47 triệu | 70 | 0 | 0 |
+
+Kết luận: nhầm tập trung ở bản tin khuôn dài ≥ 320 từ **trong cùng một nguồn**; cặp với nguồn khác (phần lớn khối lượng) là cùng một bài chép. Ước tính tổng khoảng vài trăm bài mất oan trên ~5 triệu cặp (0/160 cặp khác nguồn chỉ cho cận trên ~2%, nên chưa loại trừ được vài chục nghìn). Không sửa thêm: hạ ngưỡng không chặn được lỗi này, vì các bài nhầm dài hàng nghìn từ; muốn chặn cần luật riêng cho bản tin có ngày trong tiêu đề.
+
 ## 8. Còn lại, cố ý không sửa (số đo trên mẫu)
 
 - **Content tầng 1 loại nhầm tin về cờ bạc** (mục 6).
@@ -113,12 +127,12 @@ Tầng 1 loại 11–25 đoạn mỗi vòng (0,04–0,08%). **Đọc tay: gần 
 - Bản tin thời tiết / chú thích ảnh lặp cụm bị detector `repeated_ngrams` loại (vtc ~0,3–0,5%), bài dantri trích bình luận tiếng Thái bị `math_font_junk` (0,1%), bài baochinhphu có số hiệu văn bản dời chỗ bị `lost_letters` (~0,1%): luật chung, không sửa.
 - Tiêu đề mục dính liền câu đầu đoạn kế (`Kẹt cứng vì lục bìnhLà tuyến sông…` của laodong, ~mọi bài): không tách được an toàn (nhầm với từ ghép viết hoa như `iPhone`); không ảnh hưởng nội dung.
 - Widget podcast zingnews (1/3.094 đoạn), bài PR / quảng cáo, `>>` giữa dòng (vietnamnet, ~0,02%), khối từ thiện còn lại, dòng URL đứng riêng (giữ có chủ đích).
-- Trùng mờ: có thể còn gộp nhầm bản tin dựng theo khuôn dài ≥ 320 từ (chưa gặp trong mẫu); bài ngắn gần trùng giữa các nguồn không bị gộp.
+- Trùng mờ: còn gộp nhầm bản tin dựng theo khuôn dài ≥ 320 từ (đã gặp, mục 7b: bản tin COVID hằng ngày, điểm thi theo tỉnh, ảnh làm việc với hai ủy ban khác nhau); bài ngắn gần trùng giữa các nguồn không bị gộp.
 - 74% bài không có link gốc; `rights_status=unknown`.
 
 ## 9. Việc tiếp theo
 
-1. Đọc cặp gộp mờ của lần chạy cả kho để đo lại tiêu chí (iv) sau khi đặt `fuzzy_min_words=320` (mẫu chỉ có ~17 cặp mỗi vòng).
+1. (Xong 2026-12-13, mục 7b) đo lại tiêu chí (iv) trên cặp gộp mờ của lần chạy cả kho.
 2. Xoá local khi chủ dự án bảo (đã kiểm MinIO khớp từng file); cập nhật `DU_KIEN_TOKEN_2026-12-11.html` bằng số đo thật.
 3. Khi có bộ lọc mô hình cho stage `content` (tầng 2/3): chạy hậu lọc trên parquet đã đẩy.
 
