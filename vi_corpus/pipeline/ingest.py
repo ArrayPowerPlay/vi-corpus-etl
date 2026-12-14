@@ -22,6 +22,7 @@ from vi_corpus.common.registry import SourceSpec
 from vi_corpus.bkai_news.clean import clean_news
 from vi_corpus.tmnam20_news.clean import clean_tmnam20
 from vi_corpus.fineweb2.clean import restore_lookalikes
+from vi_corpus.hplt2.clean import clean_hplt2
 from vi_corpus.pipeline.config import TAKE_ALL, RunConfig
 from vi_corpus.sea.reader import _iter_rows, row_to_record, source_files
 
@@ -112,10 +113,12 @@ def _clean_source_text(spec: SourceSpec, rec: dict) -> None:
         rec["text"] = clean_news(rec["text"] or "")
     elif spec.key == "tmnam20_news":
         rec["text"] = clean_tmnam20(rec["text"] or "")
+    elif spec.key == "hplt2_vi":
+        rec["text"] = clean_hplt2(rec["text"] or "")
 
 
 # Cột đi vào `meta` của nguồn parquet_rg; nguồn không có ở đây dùng url / date / dump (fineweb2_vi). bkai_news: id bản ghi, link tương đối, ngày đăng.
-META_COLUMNS = {"bkai_news": ("id", "link", "publish"), "tmnam20_news": ("url",)}  # tmnam20_news: url (rỗng ở 4 / 8 báo) + site (tên thư mục báo, thêm ở iter_row_group_source)
+META_COLUMNS = {"bkai_news": ("id", "link", "publish"), "tmnam20_news": ("url",), "hplt2_vi": ("u", "ts", "collection", "id", "doc_scores")}  # tmnam20_news: url (rỗng ở 4 / 8 báo) + site (tên thư mục báo, thêm ở iter_row_group_source)
 
 
 def _row_meta(spec: SourceSpec, row: dict, cols: list[str]) -> dict:
@@ -124,6 +127,10 @@ def _row_meta(spec: SourceSpec, row: dict, cols: list[str]) -> dict:
     if spec.key == "bkai_news" and "publish" in meta:
         published = meta.pop("publish")
         meta["date"] = published.get("$date") if isinstance(published, dict) else published
+    if spec.key == "hplt2_vi":  # cùng tên khoá url / date / dump với các nguồn web khác; wds = điểm tổng của web-docs-scorer
+        ts, scores = meta.pop("ts", None), meta.pop("doc_scores", None)
+        meta = {"url": meta.get("u"), "date": ts.isoformat() if ts else None, "dump": meta.get("collection"), "id": meta.get("id"),
+                "wds": round(scores[0], 1) if scores else None}
     return meta
 
 

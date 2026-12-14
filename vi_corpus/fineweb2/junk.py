@@ -1,5 +1,5 @@
 """
-Lọc rác web riêng cho fineweb2_vi ở stage content (chạy sau dedup, cùng file phụ 05b_content.parquet với lọc từ khoá người lớn / cờ bạc).
+Lọc rác web cho fineweb2_vi và hplt2_vi ở stage content (chạy sau dedup, cùng file phụ 05b_content.parquet với lọc từ khoá người lớn / cờ bạc).
 
 Bốn loại, đều tìm được bằng đọc tay mẫu (2026-12-08), cấu hình ở `configs/content/web_junk_fineweb2.json`:
 - `spun` (reason `content_spun`): bài bị máy thay từ đồng nghĩa ("đơn giản và giản dị", "bạn dạng thân", "trường đoản cú", "bên trên iPhone"...), đọc không
@@ -22,9 +22,10 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from vi_corpus.fineweb2.clean import obfuscated_words
+from vi_corpus.hplt2.doorway import is_doorway
 
 JUNK_VERSION = "1"  # đổi luật trong code thì nâng số này
-SOURCES = frozenset({"fineweb2_vi"})
+SOURCES = frozenset({"fineweb2_vi", "hplt2_vi"})  # hplt2_vi: đo trên mẫu vòng 1, các đoạn bị gắn đều đúng là rác
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CONFIG = REPO_ROOT / "configs" / "content" / "web_junk_fineweb2.json"
 _PAREN_SPAM = re.compile(r"（\s*(?:www\.|https?://)[^）\n]{3,60}）")
@@ -147,7 +148,8 @@ def scan(rows: list[dict], jr: JunkRules, lex) -> list[dict]:
         text = r["text"] or ""
         words = r.get("word_count") or len(text.split())
         key = r.get("parent_doc_id") or r["doc_id"]
-        d = docs.setdefault(key, {"words": 0, "spin": Counter(), "glyph": 0, "paren": 0, "hits": {}, "ctx": Counter(), "url": _url_of(r), "template": False})
+        d = docs.setdefault(key, {"words": 0, "spin": Counter(), "glyph": 0, "paren": 0, "hits": {}, "ctx": Counter(), "url": _url_of(r), "template": False,
+                                  "source": r["source_key"]})
         spin, glyph, paren = jr.spin_hits(text), obfuscated_words(text), len(_PAREN_SPAM.findall(text))
         hits = lex.hits(text)
         d["words"] += words
@@ -175,6 +177,8 @@ def scan(rows: list[dict], jr: JunkRules, lex) -> list[dict]:
             flags.add("homoglyph")
         if d["paren"] >= jr.paren_min or d["template"] or jr.doorway_spam_path.search(_path_of(d["url"])):
             flags.add("spam")
+        if d["source"] == "hplt2_vi" and is_doorway(d["url"]):  # luật riêng của hplt2_vi (vi_corpus/hplt2/doorway.py)
+            flags.add("doorway")
         doc_flags[key] = flags
     out = []
     for r in mine:

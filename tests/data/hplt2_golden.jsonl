@@ -1,0 +1,39 @@
+{"kind": "doorway", "url": "https://u-haliny.pl/2021-01-28219.html", "expect": true, "note": "spam máy nghiền trên tên miền hết hạn"}
+{"kind": "doorway", "url": "https://kddb.pl/21622/02/2018.html", "expect": true, "note": "số thứ tự / tháng / năm"}
+{"kind": "doorway", "url": "https://www.salonduchocolat-compiegne.fr/Dec-2021_25020.html", "expect": true, "note": "tên tháng + số thứ tự"}
+{"kind": "doorway", "url": "https://zoomartstudio.pl/2009-1080.html", "expect": true, "note": "năm + số thứ tự"}
+{"kind": "doorway", "url": "https://anotterdesign.nl/1624528663/25710.html", "expect": true, "note": "mốc thời gian unix + số"}
+{"kind": "doorway", "url": "http://vietsciences.free.fr/timhieu/hocthucvatrithuc02.htm", "expect": false, "note": "trang trí thức người Việt ở Pháp"}
+{"kind": "doorway", "url": "https://thoibao.de/blog/2019/05/12345", "expect": false, "note": "báo người Việt ở Đức, đường dẫn có chữ"}
+{"kind": "doorway", "url": "https://www.rfi.fr/vi/quoc-te/20150618-imf-hy-lap", "expect": false, "note": "báo quốc tế"}
+{"kind": "doorway", "url": "http://nguoilotgach.blogspot.fr/2012/03/12345.html", "expect": false, "note": "blogspot được bỏ qua"}
+{"kind": "doorway", "url": "http://sacmau.de/tin-buon-6197.html", "expect": false, "note": "tên file có chữ"}
+{"kind": "doorway", "url": "https://vnexpress.net/2021-01-28219.html", "expect": false, "note": "không phải tên miền nước ngoài"}
+{"kind": "doorway", "url": "https://theeve.pl/?p=34462", "expect": true, "note": "trang gốc ?p=N trên .pl"}
+{"kind": "doorway", "url": "https://example.de/2015/05/", "expect": false, "note": "trang lưu trữ theo tháng"}
+{"kind": "clean", "raw": "Bài viết về cá tra.\n- \nNuôi trong ao đất.", "expect": "Bài viết về cá tra.\nNuôi trong ao đất.", "note": "gạch đầu dòng rỗng"}
+{"kind": "clean", "raw": "Nội dung bài.\n- Bạn không thể gửi trả lời\n- Quyền viết bài", "expect": "Nội dung bài.", "note": "khối quyền của diễn đàn"}
+{"kind": "clean", "raw": "Có thể bạn muốn download\nPhần mềm này dùng để nén tệp.", "expect": "Phần mềm này dùng để nén tệp.", "note": "ô gợi ý tải"}
+{"kind": "clean", "raw": "Bạn không thể gửi trả lời cho đến khi xác minh xong địa chỉ thư, vì hệ thống cần chống thư rác và bảo vệ thành viên khỏi bị quấy rối.", "expect": "Bạn không thể gửi trả lời cho đến khi xác minh xong địa chỉ thư, vì hệ thống cần chống thư rác và bảo vệ thành viên khỏi bị quấy rối.", "note": "câu văn dài không bị xoá"}
+{"kind": "doorway", "url": "https://viola.agro.pl/2009-847.html", "expect": true, "note": "đường dẫn số ngắn, đuôi html"}
+{"kind": "doorway", "url": "https://escapethecoven.be/121/08/2004.html", "expect": true, "note": "thư mục số, đuôi html"}
+{"kind": "doorway", "url": "https://www.roeben-baksteen.nl/nitrile-gloves/vn3/19753.html", "expect": true, "note": "dạng vnN"}
+{"kind": "doorway", "url": "https://example.de/?p=123", "expect": false, "note": "?p= trên .de: trang WordPress của người Việt"}
+{"kind": "doorway", "url": "https://nguoiviet.de/tin-tuc/bai-36922.html", "expect": false, "note": "tên file có chữ"}
+{"kind": "doorway", "url": "https://theeve.pl/?p=12&lang=vi", "expect": false, "note": "query khác dạng trang gốc ?p=N"}
+{"kind": "clean", "raw": "Nội dung.\n- Bạn không thể đăng chủ đề mới\nBạn không thể gửi đính kèm\nYou may not post replies", "expect": "Nội dung.", "note": "thêm dòng quyền diễn đàn"}
+{"kind": "clean", "raw": "Thân bài kết thúc.\nTin liên quan:\n- Giá vàng hôm nay tăng mạnh\n- Ai sẽ thắng?\n- Chuyện ấy...", "expect": "Thân bài kết thúc.", "note": "khối liên quan ở cuối bài"}
+{"kind": "clean", "raw": "Đoạn một.\nCó thể bạn quan tâm:\nĐôi nét về búp bê có khớp\nCái tên búp bê này rất nổi tiếng trên thị trường đồ chơi.\nĐoạn ba.", "expect": "Đoạn một.\nCái tên búp bê này rất nổi tiếng trên thị trường đồ chơi.\nĐoạn ba.", "note": "khối giữa bài: dừng ở câu văn"}
+{"kind": "clean", "raw": "Mô tả công việc.\nXem Thêm\nMục 0\nMục 1\nMục 2\nMục 3\nMục 4\nMục 5\nMục 6\nMục 7\nMục 8\nMục 9\nMục 10\nMục 11", "expect": "Mô tả công việc.\nMục 0\nMục 1\nMục 2\nMục 3\nMục 4\nMục 5\nMục 6\nMục 7\nMục 8\nMục 9\nMục 10\nMục 11", "note": "nút xem thêm giữa trang: chỉ bỏ dòng nút"}
+{"kind": "clean", "raw": "Thân bài.\nXem thêm:\nMột bài khác", "expect": "Thân bài.", "note": "xem thêm ở cuối"}
+{"kind": "clean", "raw": "Thân bài.\nXem thêm: Bộ đề thi lớp 1\nHết.", "expect": "Thân bài.\nHết.", "note": "dòng dẫn xem thêm"}
+{"kind": "clean", "raw": "Các tin liên quan đến vụ án đang được công an làm rõ.", "expect": "Các tin liên quan đến vụ án đang được công an làm rõ.", "note": "câu thường nhắc cụm từ"}
+{"kind": "clean", "raw": "Liên hệ chị Hân: 0366.254.696, email han@example.com.", "expect": "Liên hệ chị Hân: [SỐ ĐIỆN THOẠI], email [EMAIL].", "note": "che số điện thoại và email"}
+{"kind": "clean", "raw": "Bài đăng 03-03-2009 14:20 của thành viên.", "expect": "Bài đăng 03-03-2009 14:20 của thành viên.", "note": "ngày giờ không phải số điện thoại"}
+{"kind": "clean", "raw": "Điện thoại: (08) 3775 3628 - Fax: 04 36340975", "expect": "Điện thoại: [SỐ ĐIỆN THOẠI] - Fax: [SỐ ĐIỆN THOẠI]", "note": "số bàn kèm mã vùng"}
+{"kind": "clean", "raw": "Giá 1.012.833.333 đồng, tổng đài 1900 558896.", "expect": "Giá 1.012.833.333 đồng, tổng đài 1900 558896.", "note": "số tiền và tổng đài giữ nguyên"}
+{"kind": "clean", "raw": "ĐT: 043. 5410.214; 0944. 128. 338; (84-4) 835 70 46", "expect": "ĐT: [SỐ ĐIỆN THOẠI]; [SỐ ĐIỆN THOẠI]; [SỐ ĐIỆN THOẠI]", "note": "số viết nhiều kiểu"}
+{"kind": "clean", "raw": "Sai số 0.000123456 và 0,123456789 mét.", "expect": "Sai số 0.000123456 và 0,123456789 mét.", "note": "số thập phân giữ nguyên"}
+{"kind": "clean", "raw": "Đoạn một.\n>> Khi sao quên son phấn\n>>> Xem thêm: Mua quà Tết\n> trích lời bạn A\nHết.", "expect": "Đoạn một.\n> trích lời bạn A\nHết.", "note": "dòng dẫn >>"}
+{"kind": "clean", "raw": "Xe màu trắng -0976545486 còn mới.", "expect": "Xe màu trắng -[SỐ ĐIỆN THOẠI] còn mới.", "note": "di động sau gạch nối"}
+{"kind": "clean", "raw": "Thân bài.\nCác tin cùng chuyên mục rao vặt\n- Hà Nội\n- Hải Phòng", "expect": "Thân bài.", "note": "tiêu đề khối có đuôi"}

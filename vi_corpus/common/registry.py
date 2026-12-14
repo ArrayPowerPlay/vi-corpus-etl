@@ -98,6 +98,10 @@ SOURCES: dict[str, SourceSpec] = {
         # (vi_corpus.sea.reader.EXCLUDE_DIRS). Adapter: vi_corpus/tmnam20_news/clean.py. Bản quyền thuộc toà soạn, chỉ ghi nhận (NS-74).
         SourceSpec("tmnam20_news", "parquet_rg", "raw/tmnam20_news", "8 toà soạn báo Việt Nam (bản dựng: Hugging Face tmnam20/Vietnamese-News)",
                    "không ghi giấy phép (bản quyền bài báo thuộc toà soạn)", "tin tức"),
+        # hplt2_vi: parquet của HF (HPLT/HPLT2.0_cleaned, vie_Latn_1..5), đã tải về raw/hplt2_vi (NS-84). Web từ Common Crawl và Internet Archive 2012-2023.
+        # Cột u / ts / collection / id / doc_scores (điểm web-docs-scorer). "parquet_rg" = chia phần theo row group. Adapter: vi_corpus/hplt2/clean.py.
+        SourceSpec("hplt2_vi", "parquet_rg", "raw/hplt2_vi", "HPLT project (từ Common Crawl + Internet Archive)",
+                   "CC0 cho phần đóng gói (chữ gốc thuộc bên thứ ba)", "web"),
         SourceSpec("anle", "anle", "raw/anle", "Toà án nhân dân tối cao (anle.toaan.gov.vn); nhãn: ViLA (HF tmquan/anle-toaan-gov-vn)",
                    "bản án, quyết định, án lệ (NS-01: Điều 15 Luật SHTT); điều khoản của cổng chưa xem (K-41)", "pháp luật, bản án", text_col="",
                    rights_status="open"),
