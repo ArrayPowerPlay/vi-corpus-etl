@@ -31,6 +31,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from vi_corpus.common.state import acquire_run_lock, setup_logging  # noqa: E402
+from vi_corpus.common.tracking import mlflow_run, numbers  # noqa: E402
 from vi_corpus.finepdfs.catalog import build_catalog, catalog_dir, load_catalog, load_catalog_rows  # noqa: E402
 from vi_corpus.finepdfs.gpu_pool import parse_gpus, run_on_gpus  # noqa: E402
 from vi_corpus.finepdfs.layout import FILTER_DIR, FULL_KEY, SOURCE_KEYS  # noqa: E402
@@ -158,17 +159,23 @@ def step_train(args) -> None:
     import joblib
 
     root = args.data_root
-    model, report = train(root, train_labels(root))
-    cat, emb = load_features(root)
-    edu = {r["id"]: r["label"] for r in read_labels(root / LABELS_DIR / "edu_check.jsonl") if not r.get("parse_error")}
-    report["edu_check"] = agreement(model, cat, emb, edu)
-    report["hand_agreement"] = hand_agreement(root)
-    d = root / CLASSIFIER_DIR
-    d.mkdir(parents=True, exist_ok=True)
-    joblib.dump(model, d / "model.joblib")
-    (d / "thresholds.json").write_text(json.dumps({"hi": model.hi, "lo": model.lo}, indent=2), encoding="utf-8")
-    (root / FILTER_DIR / "eval_report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(json.dumps({k: report[k] for k in ("splits", "C", "groups", "keep_union_test", "edu_check")}, ensure_ascii=False, indent=2))
+    with mlflow_run("finepdfs-topic-logreg", "finepdfs-topic-classifier") as ml:
+        labels = train_labels(root)
+        model, report = train(root, labels)
+        if ml:
+            ml.log_params({"model": "logistic_regression", "embed_model": args.embed_model, "n_labels": len(labels), "C": report["C"], "max_iter": 500})
+        cat, emb = load_features(root)
+        edu = {r["id"]: r["label"] for r in read_labels(root / LABELS_DIR / "edu_check.jsonl") if not r.get("parse_error")}
+        report["edu_check"] = agreement(model, cat, emb, edu)
+        report["hand_agreement"] = hand_agreement(root)
+        d = root / CLASSIFIER_DIR
+        d.mkdir(parents=True, exist_ok=True)
+        joblib.dump(model, d / "model.joblib")
+        (d / "thresholds.json").write_text(json.dumps({"hi": model.hi, "lo": model.lo}, indent=2), encoding="utf-8")
+        (root / FILTER_DIR / "eval_report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(json.dumps({k: report[k] for k in ("splits", "C", "groups", "keep_union_test", "edu_check")}, ensure_ascii=False, indent=2))
+        if ml:
+            ml.log_metrics(numbers({k: report[k] for k in ("splits", "groups", "keep_union_test", "edu_check", "hand_agreement") if isinstance(report[k], dict)}))
 
 
 def load_model(root: Path):

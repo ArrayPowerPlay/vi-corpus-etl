@@ -14,6 +14,21 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Khi chủ dự án bảo "xử lý nguồn X"** (nguồn mới hoặc đang làm dở): đọc `docs/design/QUY_TRINH_XU_LY_NGUON.md` trước và làm theo từng pha (viết quy trình cho nguồn, chạy mẫu, đọc kiểm, sửa, lặp; báo cáo rồi xin chạy cả kho; chạy cả kho; hỏi "ok hết chưa" rồi tự động đẩy `raw/` + `processed/` lên MinIO). Phần nào chưa rõ hoặc là quyết định quan trọng thì **hỏi chủ dự án, không tự quyết** (NS-98).
 
+## MLflow: log mọi training / thí nghiệm (company requirement, NS-107)
+
+Every training run and experiment in this repo must be logged to the company MLflow server. Project code (experiment name), never typed by hand in code:
+
+```
+VNPTAI_CODE=vnptai-2026-cnai-llm-genai02
+```
+
+- `.env` (gitignored; template in `.env.example`) holds `VNPTAI_CODE`, `MLFLOW_TRACKING_URI`, `MLFLOW_TRACKING_USERNAME`, `MLFLOW_TRACKING_PASSWORD`. **Never write the URI credentials into the repo, docs or logs.**
+- Plain Python / PyTorch: use `vi_corpus/common/tracking.py` (`with mlflow_run(run_name, task_name) as ml:` -> experiment = `VNPTAI_CODE`, tag `vnptai.task_name`, then `ml.log_params` / `ml.log_metrics(..., step=epoch)`). `MLFLOW_DISABLE=1` only for tests / offline. Log params and numbers only, no data text or paths.
+- Hugging Face Trainer: add `MLFLOW_EXPERIMENT_NAME=<VNPTAI_CODE>` and `MLFLOW_TAGS='{"vnptai.task_name": "..."}'` (keep the single quotes) to `.env`, then `TrainingArguments(report_to=["mlflow"], run_name=..., logging_steps=10, eval_strategy="epoch")`.
+- PyTorch Lightning: `MLFlowLogger(experiment_name=os.environ["VNPTAI_CODE"], tracking_uri=os.environ["MLFLOW_TRACKING_URI"], run_name=..., tags={"vnptai.task_name": ...})`.
+- Notebook: set the 4 variables with `%env` in the kernel, same plain pattern; call `mlflow.end_run()` when not using `with`.
+- Wired so far: `scripts/finepdfs/filter.py --step train`, `scripts/ocr_bakeoff/score.py`. The ETL pipeline is data processing, not training: not logged. New training code must log from the start. Dependency: `mlflow-skinny`.
+
 ## Repo tham khảo: ViLA
 
 Pipeline dùng chung tham khảo kiến trúc của **ViLA** (https://github.com/tmquan/ViLA, bản local: `/home/dell/workspace/Repo/ViLA`). Khi viết hoặc sửa pipeline, xem ViLA trước rồi mới tự thiết kế. Phần đã lấy theo ViLA: khung chạy song song NeMo Curator + Ray (`packages/pipeline/executors.py`, `packages/embedder/stage.py` → `vi_corpus/pipeline/curator.py`, `embed.py`), reducer PCA/UMAP/HDBSCAN (`packages/reducer`; HDBSCAN chạy trên ma trận embedding gốc như ViLA, 2D chỉ để vẽ), visualizer plotly (`packages/visualizer/scatter.py`). Phần **không** có ở ViLA nên tự viết (ngưỡng chưa kiểm chứng): chấm điểm chất lượng và reason code (`quality.py`), language id (`language.py`, fastText `lid.176` theo đoạn), dedup theo văn bản exact + fuzzy + L1 bao hàm, 2 vòng (`dedup.py`, `dedup_global.py`), vân tay stage (`runner.py`), xoá dòng lặp (`lines.py`), cắt đoạn theo token Qwen3 (`chunk.py`, `tokens.py`). Chi tiết điểm đã điều chỉnh: `docs/design/PIPELINE.md` mục 5.

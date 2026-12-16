@@ -1,6 +1,7 @@
 # HPLT 2.0 `vie_Latn` (`hplt2_vi`): dữ liệu, cách xử lý, nhật ký vòng
 
-> Trạng thái 2026-12-14: code và test xong, đã lặp 7 vòng mẫu (vòng 6-7 do chủ dự án duyệt thêm), được một subagent soát lại (mục 4b); **chưa chạy cả kho, chưa đẩy đi đâu** (mục 7).
+> Trạng thái 2026-12-14: code và test xong, đã lặp 7 vòng mẫu (vòng 6-7 do chủ dự án duyệt thêm), được một subagent soát lại (mục 4b); mục 4-7 viết trước khi chạy cả kho.
+> **Cập nhật 2026-12-16 (NS-106, NS-109)**: đã chạy cả kho xong (mục 8). Kết quả: **57.546.648 đoạn, 50,23 tỷ token Qwen3**; `clean.parquet` đã đẩy lên `datacrawl/processed/hplt2_vi/cpu/`, file trung gian đã đẩy lên `datacrawl/interim/hplt2_vi/`, raw ở `datacrawl/raw/hplt2_vi/`. Lệnh giao cuốn chiếu `stream_deliver.py` ở mục 7 **không dùng**; lệnh thật xem mục 8.
 > Quy trình: [`../design/QUY_TRINH_XU_LY_NGUON.md`](../design/QUY_TRINH_XU_LY_NGUON.md). Số ở đây là **đo trên mẫu**, không phải cả kho.
 
 ## 1. Dữ liệu
@@ -92,25 +93,61 @@ Mẫu đọc nhỏ (vài chục mỗi nhóm), đọc đoạn đầu và cuối m
 - Bài "xào" bằng tiếng Anh theo khuôn (~0,01%), chân trang lời mời theo dõi.
 - Chưa đo mức trùng với SEA, FineWeb-2 (dedup theo văn bản sẽ loại một phần khi chạy toàn cục).
 
-## 7. Chờ chủ dự án trước khi chạy cả kho
+## 7. Đĩa, RAM và lệnh chạy (viết trước khi được duyệt; xem cập nhật NS-106 ở đầu file)
 
 1. Duyệt chạy cả kho.
-2. Đĩa (ngoại suy từ mẫu; trống 207 GB): `05_dedup.parquet` cả kho khoảng 260 GB, chỉ mục dedup thêm khoảng 70 GB, `clean.parquet` khoảng 240 GB.
-   Giữ hết ở local cần khoảng 570 GB, thiếu khoảng 360 GB. Giao cuốn chiếu (`scripts/hf/stream_deliver.py --minio --free-stages`) chỉ đỡ được pha finalize;
-   trước dedup toàn cục đã cần khoảng 330 GB, **thiếu khoảng 120-150 GB**. Đề xuất: chạy `content` ngay cho từng phần rồi đẩy tạm `05_dedup` lên MinIO và xoá local,
-   tải lại khi finalize (**chưa có code cho việc đẩy / tải tạm này**); hoặc chủ dự án cho xoá bớt dữ liệu local.
+2. Đĩa (ngoại suy từ mẫu): `05_dedup.parquet` cả kho khoảng 260 GB, chỉ mục dedup thêm khoảng 70 GB, `clean.parquet` khoảng 240 GB.
+   **Đã xử lý bằng cách xoá dữ liệu local** (chủ dự án duyệt 2026-12-14, NS-105): xoá 162,9 GiB, trống 367 GB. Cần khoảng 330 GB trước dedup toàn cục, **dư chỉ khoảng 35 GB**
+   trên ổ dùng chung. Vì vậy finalize phải giao cuốn chiếu (`stream_deliver.py`, đẩy MinIO từng phần rồi xoá `clean.parquet` + `05_dedup.parquet`), không phải viết code mới.
 3. Dedup toàn cục: thêm khoảng 99 triệu văn bản vào 228 triệu đang có. Lần trước 228 triệu cần khoảng 300 GB RAM và treo nhiều lần (`TMNAM20_NEWS.md` mục 10);
    ngoại suy lần này khoảng 430 GB trên khoảng 500 GB đang trống. **Rủi ro thật**, chưa thử.
 4. `SOURCE_PRIORITY` 11, `junk_min_share` 0,05, luật `content_doorway` (gồm `?p=N` trên .pl .nl .be).
 5. Đã chốt: che thông tin cá nhân; làm thêm luật cắt khối liên quan.
 
-Lệnh chạy (không dùng `STEP=all`: bước `dedup` trong đó gọi `dedup_global.py` bản cũ, và `VERDICT` mặc định trỏ về verdict cũ):
+`--min-free-gb 15` vì mặc định 80 GB sẽ làm lệnh đợi mãi khi ổ chỉ còn vài chục GB. Lệnh chạy (không dùng `STEP=all`: bước `dedup` trong đó gọi `dedup_global.py` bản cũ, và `VERDICT` mặc định trỏ về verdict cũ):
 
 ```bash
 make pipeline-cpu ROOT=data SOURCES=hplt2_vi SHARDS=1000 JOBS=20 STEP=shards
 make pipeline-cpu ROOT=data SOURCES=hplt2_vi SHARDS=1000 JOBS=20 STEP=content
 uv run --no-sync python scripts/dedup_global_scale_seq.py --data-root data --out data/processed/dedup_global_scale_hplt2 --workers 16 --interleave --no-thp
-make pipeline-cpu ROOT=data SOURCES=hplt2_vi SHARDS=1000 JOBS=20 STEP=finalize VERDICT=data/processed/dedup_global_scale_hplt2
+source /home/jovyan/dinh/minio.env
+uv run --no-sync python scripts/hf/stream_deliver.py --data-root data --out /var/tmp/export --sources hplt2_vi --shards 1000 \
+    --verdict data/processed/dedup_global_scale_hplt2 --jobs 20 --minio --free-stages --min-free-gb 15
 ```
 
 Ước thời gian: phần 100 nghìn bài mất khoảng 42 phút (đo khi máy đang chạy việc khác), đỉnh 6,5 GB RAM; 1.000 phần, 20 phần song song thì khoảng 35 giờ, chưa tính dedup toàn cục (lần trước khoảng 3 giờ cho phần LSH) và finalize. Chạy 20 phần song song **chưa đo**.
+
+
+## 8. Kết quả chạy cả kho (2026-12-14 .. 2026-12-16, NS-106, NS-109)
+
+Lệnh thật đã chạy (`JOBS=40`, 1.000 phần theo `--shard I/1000`, `--embedder none --drop-intermediate`):
+
+```bash
+make pipeline-cpu ROOT=data SOURCES=hplt2_vi SHARDS=1000 JOBS=40 STEP=shards     # 14/12 15:46 .. 15/12 15:53
+make pipeline-cpu ROOT=data SOURCES=hplt2_vi SHARDS=1000 JOBS=40 STEP=content    # 15/12 15:53 .. 18:00
+uv run --no-sync python scripts/dedup_global_scale_seq.py --data-root data --out data/processed/dedup_global_scale_hplt2 --workers 16 --interleave --no-thp   # ~3 giờ
+make pipeline-cpu ROOT=data SOURCES=hplt2_vi SHARDS=1000 JOBS=40 STEP=finalize VERDICT=data/processed/dedup_global_scale_hplt2   # ~15 phút
+```
+
+| bước | số |
+|---|---|
+| đoạn vào | 123,35 triệu |
+| sau dedup trong phần | 120,81 triệu (giữ 97,94%; loại chất lượng 2,46 triệu; trùng 76.697) |
+| sau giai đoạn `content` | 115,18 triệu (giữ 93,38%; loại 5,63 triệu: content_spun, gambling, adult, doorway...) |
+| dedup toàn cục (340.391.103 văn bản của mọi nguồn) | `hplt2_vi` bị đánh trùng 48.413.012 đoạn (xấp xỉ một nửa trùng với nguồn khác) |
+| **cuối (`clean.parquet`)** | **57.546.648 đoạn, 50.234.200.905 token Qwen3**, toàn bộ ngôn ngữ `vi` |
+
+Không phần nào lỗi. Trung vị phút mỗi bước: ingest 4,8; prepare 29,8; language 2,5; quality 17,4; dedup 0,6; content 4,5. Đỉnh RAM mỗi phần khoảng 2,3 đến 3,1 GB.
+
+Quét mẫu 20 phần ngẫu nhiên (1.156.059 đoạn): email thô còn 0,01% (64 đoạn), HTML 21 đoạn, tiêu đề "Tin liên quan" 0, dòng `>>` 0,15%, dòng quyền diễn đàn 0,06%, có `[SỐ ĐIỆN THOẠI]` 16,5%, có `[EMAIL]` 6,3%, trung vị 767 token mỗi đoạn, lớn nhất 2.050. Chưa đọc tay thêm trên kết quả cả kho.
+
+Việc dedup toàn cục làm số trùng của vài nguồn khác tăng nhẹ (fineweb2 +304 nghìn, bkai +131 nghìn, sea_pile_v2 +59 nghìn); giả thuyết (tài liệu HPLT làm cầu nối giữa các họ) chưa kiểm. Các nguồn khác **không** finalize lại, dữ liệu đã giao giữ nguyên.
+
+Giao MinIO (đối chiếu cỡ file, 0 chênh lệch):
+- `raw/hplt2_vi/`: 1.136 file, 251 GiB.
+- `processed/hplt2_vi/cpu/train-XXXXX-of-01000.parquet`: 1.000 file, 62,2 GiB (`scripts/hf/export_pipeline.py --minio --delete-after`).
+- `interim/hplt2_vi/<tên phần>/`: `05_dedup.parquet`, `05b_content.parquet`, `manifest.json` của 1.000 phần, 3.000 file. Tải về đúng chỗ cũ thì finalize lại không phải chạy lại các bước trước.
+
+Dọn local (NS-109): xoá 2.000 file `05_dedup.parquet` + `05b_content.parquet` (240,3 GiB; danh sách `data/logs/xoa_local_20261216_hplt2_trung_gian.tsv`); đĩa trống 292 GB lên 611 GB. Giữ `clean.parquet`, `manifest.json`, `audit.json`, `report.html`, và `raw/hplt2_vi` (đã có bản MinIO).
+
+Chưa làm: lọc hate, LLM judge (chưa viết code); chưa lên HF (NS-70); chưa quét nhiễm benchmark.

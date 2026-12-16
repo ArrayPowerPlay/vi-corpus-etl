@@ -24,6 +24,7 @@ from pathlib import Path
 sys.path[0] = str(Path(__file__).resolve().parents[2])
 
 from vi_corpus.common.state import setup_logging  # noqa: E402
+from vi_corpus.common.tracking import mlflow_run, numbers  # noqa: E402
 from vi_corpus.ocr_bakeoff.perplexity import PPL_MODEL  # noqa: E402
 from vi_corpus.ocr_bakeoff.scoring import Gates, score_bakeoff  # noqa: E402
 from vi_corpus.ocr_bakeoff.syllables import load_syllables  # noqa: E402
@@ -80,9 +81,14 @@ def main() -> int:
         print(f"Không có {syl_path}: bỏ số đo âm tiết lạ của bộ B (chạy build_syllables.py)")
     gates = Gates(args.special_recall_min, args.two_col_gap_max, args.bad_rate_excess_max, args.trunc_rate_max,
                   args.hour_budget, args.hour_soft)
-    s = score_bakeoff(bakeoff, engines, baseline=args.baseline, vocab=vocab, num_gpus=args.num_gpus, gates=gates,
-                      corpus_pages=args.corpus_pages,
-                      cascade=[t.strip() for t in args.cascade.split(",") if t.strip()] if args.cascade else None)
+    with mlflow_run("ocr-bakeoff-score", "ocr-engine-bakeoff") as ml:
+        s = score_bakeoff(bakeoff, engines, baseline=args.baseline, vocab=vocab, num_gpus=args.num_gpus, gates=gates,
+                          corpus_pages=args.corpus_pages,
+                          cascade=[t.strip() for t in args.cascade.split(",") if t.strip()] if args.cascade else None)
+        if ml:
+            ml.log_params({"engines": ",".join(engines), "baseline": args.baseline, "cascade": args.cascade or "", "num_gpus": args.num_gpus,
+                           "hour_budget": args.hour_budget, "hour_soft": args.hour_soft})
+            ml.log_metrics(numbers({"set_a": s["set_a"], "hours": s["hours"]}))
     print(json.dumps(s["decision"], ensure_ascii=False, indent=2))
     for name, h in s["hours"].items():
         est = f"{h['corpus_hours']:.1f} giờ cho cả kho" if h["corpus_hours"] is not None else "chưa đo được tốc độ"
