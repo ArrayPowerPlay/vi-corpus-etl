@@ -12,6 +12,7 @@ import gzip
 import json
 import logging
 import random
+import unicodedata
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -23,6 +24,7 @@ from vi_corpus.bkai_news.clean import clean_news
 from vi_corpus.tmnam20_news.clean import clean_tmnam20
 from vi_corpus.fineweb2.clean import restore_lookalikes
 from vi_corpus.hplt2.clean import clean_hplt2
+from vi_corpus.medical_vi.clean import clean_medical, page_kind
 from vi_corpus.pipeline.config import TAKE_ALL, RunConfig
 from vi_corpus.sea.reader import _iter_rows, row_to_record, source_files
 
@@ -115,10 +117,12 @@ def _clean_source_text(spec: SourceSpec, rec: dict) -> None:
         rec["text"] = clean_tmnam20(rec["text"] or "")
     elif spec.key == "hplt2_vi":
         rec["text"] = clean_hplt2(rec["text"] or "")
+    elif spec.key == "medical_vi":
+        rec["text"] = clean_medical(rec["text"] or "")
 
 
 # Cột đi vào `meta` của nguồn parquet_rg; nguồn không có ở đây dùng url / date / dump (fineweb2_vi). bkai_news: id bản ghi, link tương đối, ngày đăng.
-META_COLUMNS = {"bkai_news": ("id", "link", "publish"), "tmnam20_news": ("url",), "hplt2_vi": ("u", "ts", "collection", "id", "doc_scores")}  # tmnam20_news: url (rỗng ở 4 / 8 báo) + site (tên thư mục báo, thêm ở iter_row_group_source)
+META_COLUMNS = {"bkai_news": ("id", "link", "publish"), "tmnam20_news": ("url",), "hplt2_vi": ("u", "ts", "collection", "id", "doc_scores"), "medical_vi": ("title",)}  # tmnam20_news: url (rỗng ở 4 / 8 báo) + site (tên thư mục báo, thêm ở iter_row_group_source)
 
 
 def _row_meta(spec: SourceSpec, row: dict, cols: list[str]) -> dict:
@@ -152,10 +156,13 @@ def iter_row_group_source(spec: SourceSpec, data_root: Path, cfg: RunConfig) -> 
             if k % n_shard == i_shard:
                 for i, row in enumerate(pf.read_row_group(group, columns=cols).to_pylist()):
                     rec = row_to_record(spec, rel, offset + i, row)
+                    kind = page_kind(unicodedata.normalize("NFC", rec["text"])) if spec.key == "medical_vi" else ""  # tính từ chữ GỐC (còn dòng tiêu đề mục), trước khi làm sạch
                     _clean_source_text(spec, rec)
                     meta = _row_meta(spec, row, cols)
                     if spec.key == "tmnam20_news":
                         meta["site"] = path.parent.name  # url trống ở baochinhphu / qdnd / vietnamnet / zingnews: tên thư mục là cách duy nhất biết bài của báo nào
+                    if spec.key == "medical_vi":
+                        meta["page_kind"] = kind  # "profile" / "clinic" / "": stage content loại hai loại trang đầu (vi_corpus/pipeline/content.py)
                     rec["meta"] = json.dumps(meta, ensure_ascii=False)
                     yield rec
             offset += rows
