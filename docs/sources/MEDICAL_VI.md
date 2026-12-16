@@ -81,3 +81,11 @@ Xem báo cáo cuối vòng gửi chủ dự án. Mục "*Claude chọn, chờ du
 - Dedup toàn cục: `scripts/dedup_global_scale_seq.py --interleave --no-thp --out data/processed/dedup_global_scale_medical` trên 2.603 file (340,5 triệu văn bản sống), ~6 giờ 20 phút, RSS đỉnh ~430 GB. Phần `medical_vi` bị loại do trùng: 55.089 văn bản. Mọi phần khác trong `duplicates_by_source` giống lần chạy hplt2 trước, **trừ** fineweb2_vi +200, hplt2_vi +44, sea_pile_v2 +11 (do văn bản y tế làm cầu nối giữa hai nhóm trùng gần đúng, hoặc kho đổi giữa hai lần chạy; chưa phân biệt). SEA đã giao dùng verdict cũ, không chạy lại.
 - Finalize: `clean.parquet` ở `data/processed/pipeline_runs/medical_vi_full_s{i}of16/` (16 x ~33 MB). Kết quả: 76.720 đoạn, 80.813.201 token; `rights_status` unknown.
 - Số token thấp hơn ước ~0,10-0,15 tỷ vì dedup toàn cục + loại quảng cáo cơ sở; con số thật ~0,08 tỷ.
+
+## 8. Giao MinIO (2026-12-16)
+
+Chủ dự án xác nhận ok. Đã đẩy bằng rclone (`--transfers 4 --checkers 8 --s3-upload-cutoff 20M --s3-chunk-size 16M`), đích trống từ trước, chạy `--dry-run` trước:
+
+- `minio:datacrawl/raw/medical_vi/`: `README.md`, `.gitattributes`, 3 file `data/train-0000X-of-00003.parquet` (433 MiB), bỏ `.cache`.
+- `minio:datacrawl/processed/medical_vi/cpu/`: 16 file `train-0000I-of-00016.parquet` (mỗi file là `clean.parquet` của shard I).
+- Kiểm `rclone check --size-only`: 0 khác biệt (5 và 16 file khớp). Không đẩy HF (NS-70). Không xoá dữ liệu local.
