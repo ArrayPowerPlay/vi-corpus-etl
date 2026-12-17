@@ -71,7 +71,8 @@ dl.g dt{font-weight:600}dl.g dd{margin:0}
 <body>
 <main>
 
-<h1>Quy trình xử lý dữ liệu VJOL</h1>
+<div style="border-left:4px solid #b7791f;background:rgba(183,121,31,.12);padding:10px 14px;border-radius:0 8px 8px 0;margin:14px 0"><b>Ghi chú trạng thái 2026-12-17.</b> Lượt trích text-layer (<code>--no-ocr</code>) đã xong trên cả kho VJOL và VISTA (PP-01, 2026-11-17), và pipeline CPU chạy cả kho (128 phần, kết quả toàn cục áp dụng, NS-48): VJOL giữ 905.636 đoạn / 1,02B token Qwen3 (904,2M tiếng Việt), đã đẩy HF. Bước tiếp theo là OCR GPU 189.178 trang còn <code>needs_ocr</code> rồi chạy pipeline lần cuối (PP-04, S-23/S-24, S-28); chưa chạy. Mục 9.1 và 11 dưới đây là số theo dõi ngày 2026-11-05, đã lỗi thời. <span style="opacity:.75">Phần còn lại của báo cáo giữ nguyên số liệu và kết luận tại thời điểm viết.</span></div>
+Quy trình xử lý dữ liệu VJOL</h1>
 <p class="sub">Tài liệu kỹ thuật mô tả cách dự án <code>vi-corpus-etl</code> biến khoảng 177 nghìn file PDF bài báo khoa học của vjol.info.vn thành dữ liệu văn bản sạch để huấn luyện mô hình ngôn ngữ tiếng Việt. Viết từ mã nguồn và nhật ký quyết định của dự án, ngày 2026-11-05.</p>
 <div class="box"><b class="t">Bối cảnh</b><p><code>vi-corpus-etl</code> dựng kho dữ liệu tiếng Việt từ nhiều nguồn (web, sách OCR, giáo trình, bài báo khoa học). VJOL là nguồn bài báo khoa học; nó <b>chỉ có PDF</b>, không có bản text, nên phần khó nhất là lấy được chữ đúng ra khỏi PDF. Các bước sau đó (cắt đoạn, nhận ngôn ngữ, chấm chất lượng, loại trùng) dùng chung với các nguồn khác. Tài liệu này mô tả riêng đường đi của VJOL.</p></div>
 
@@ -818,7 +819,7 @@ SOURCE_PRIORITY["vjol"] = 0     # khi trùng với nguồn khác, giữ bản VJ
 
 <h2 id="so-do">9. Tiến độ và số đo thực tế</h2>
 
-<h3>9.1 Lượt trích text cả kho đang chạy (đo ngày 2026-11-05)</h3>
+<h3>9.1 Lượt trích text cả kho (đo ngày 2026-11-05; lượt này đã xong sau đó, xem ghi chú đầu trang)</h3>
 <p>Số liệu lấy từ phiên theo dõi mỗi ~10 phút, 21 lần đo từ 05:20 đến 08:25. Số <b>checkpoint</b> (đếm file trong <code>interim/vjol_text/</code>) là con số đáng tin nhất; thanh tiến độ của chương trình cho thêm bức tranh toàn cục nhưng phần ước thời gian của nó dao động quá mạnh.</p>
 <div class="tw"><table>
 <tr><th>Chỉ số</th><th>Giá trị</th><th>Ghi chú</th></tr>
@@ -870,7 +871,7 @@ SOURCE_PRIORITY["vjol"] = 0     # khi trùng với nguồn khác, giữ bản VJ
 <h2 id="con-do">11. Hạn chế đã biết</h2>
 <div class="tw"><table>
 <tr><th>Việc</th><th>Hiện trạng</th></tr>
-<tr><td>Kết quả cả kho</td><td>Lượt trích text chưa xong (mục 9.1). Tỷ lệ trang OCR, trang bị loại và số file lỗi của cả kho chưa có số.</td></tr>
+<tr><td>Kết quả cả kho</td><td>Lượt trích text-layer đã xong (PP-01, 2026-11-17; kết quả ở ghi chú đầu trang); GPU OCR chưa chạy. Tỷ lệ trang OCR, trang bị loại và số file lỗi của cả kho chưa có số.</td></tr>
 <tr><td>Bốn bộ dò lỗi chữ <code>joined_words</code>, <code>gibberish</code>, <code>tone_shift</code>, <code>dropped_letters</code> ở bước chất lượng</td><td>Chỉ <b>đo</b>, chưa loại đoạn, vì chưa bộ nào đạt precision ≥ 0,9 trên bộ nhãn chuẩn. (<code>tone_shift</code> và <code>dropped_letters</code> vẫn quyết định OCR lại cả bài ở giai đoạn A.)</td></tr>
 <tr><td>Bài có lớp chữ hỏng mà bộ dò bỏ sót</td><td>Khoảng 0,2% (7 bài trong 3.000 ở một phép thử). Đã thêm tín hiệu <code>control</code> cho một kiểu; các kiểu còn lại chưa có bộ dò.</td></tr>
 <tr><td>Lọc trang đọc bằng <code>baseline</code> theo tỷ lệ âm tiết</td><td>Chưa có ngưỡng. Trang baseline hiện vẫn vào kho nếu bộ kiểm trang không báo.</td></tr>

@@ -3,6 +3,8 @@
 **Đọc file này trước khi làm bất cứ việc gì liên quan OCR stbook.** Chủ dự án duyệt hướng này ngày 2026-12-08 (SB-08 trong `docs/project/DECISION_LOG.md`).
 Mục tiêu của chủ dự án: dữ liệu thật sạch, xử lý triệt để.
 
+> **Trạng thái 2026-12-17**: OCR lại **chưa làm** (chưa có GPU cho việc này; bản OCR cũ 701/744 cuốn, 366.089 trang vẫn là bản dùng). Phần CPU đã xong: vòng bỏ chú thích cuối trang (SB-10, SB-12..SB-14; `CLEAN_VERSION` 18, `LAYOUT_VERSION` 5, bố cục dựng bằng `scripts/stbook/build_layout.py` cho cả 701 cuốn; `docs/project/TASKS.md` mục M). Pipeline chạy được theo phần: `make pipeline-cpu ROOT=data SOURCES=stbook SHARDS=16 JOBS=16` (`--shard` hỗ trợ stbook từ 2026-12-09, TASKS.md M5), đo thử 2 phần, **cả kho chưa chạy, chưa giao MinIO / HF**. `raw/stbook` local đã xoá 2026-12-14 (NS-105, còn trên MinIO `raw/stbook/`; OCR cũ ở `interim/` giữ). Token thô tiếng Việt 167,4M.
+
 ## 1. Vì sao làm lại
 
 Bản OCR hiện có (Qwen3-VL-8B theo chuỗi O-20, 701 cuốn / 366.089 trang, `data/interim/stbook_ocr/`) còn các lỗi mà bước làm sạch trên CPU không sửa hết:

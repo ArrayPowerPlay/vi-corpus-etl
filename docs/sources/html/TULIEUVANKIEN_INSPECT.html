@@ -73,6 +73,7 @@ ol.steps li{margin:6px 0}
 </style>
 </head>
 <body><div class="wrap">
+<div style="border-left:4px solid #b7791f;background:rgba(183,121,31,.12);padding:10px 14px;border-radius:0 8px 8px 0;margin:14px 0"><b>Ghi chú trạng thái 2026-12-17.</b> Sau báo cáo này nguồn đã được crawl xong (2026-12-02, NS-50) và chạy thật qua pipeline chung (run <code>tlvk_full_20261204</code>, NS-56): 94.439 đoạn / 3.888 văn bản / 112,99M token Qwen3 giữ lại, đã đẩy HF (riêng tư, config <code>tulieuvankien</code>) và MinIO <code>datacrawl/processed/tulieuvankien/cpu/</code>. Chưa làm: OCR 130.805 trang quét (GPU), 425 tệp <code>.doc</code> lỗi do thiếu <code>libreoffice-writer</code>, loại trùng QPPL với <code>phap_luat</code>, che email, stage <code>content</code>, quyền sử dụng (K-45). Các mục "có đưa vào registry không" bên dưới đã được quyết: nguồn đã có trong <code>registry.py</code> và <code>PROFILES["tulieuvankien"]</code>. <span style="opacity:.75">Phần còn lại của báo cáo giữ nguyên số liệu và kết luận tại thời điểm viết.</span></div>
 <h1>Báo cáo nguồn tulieuvankien.dangcongsan.vn</h1>
 <p class="sub">Khảo sát ngày 2026-12-02 · chỉ đọc, ~2–4 req/s · số liệu: <code>enum_all.json</code>, <code>inventory2.json</code>, <code>measure_*.json</code>, mẫu HTML (6 bài × 7 nhóm). Ghi chú gốc: <code>TULIEUVANKIEN_INSPECT.md</code>.</p>
 <div class="kpis">

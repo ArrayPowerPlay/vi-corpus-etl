@@ -13,18 +13,19 @@ Nguyên tắc chung:
 ```
 vi-corpus-etl/
 ├── CLAUDE.md                        # file .md duy nhất ở gốc repo; mọi tài liệu khác nằm trong docs/
-├── Makefile                         # make count-ocr, make pipeline-cpu, make pipeline-progress (chạy cả kho bằng CPU, chia phần: VJOL, VISTA, phap_luat*, anle, tulieuvankien, SEA, FinePDFs)
+├── Makefile                         # make count-ocr, make pipeline-cpu, make pipeline-progress (chạy cả kho bằng CPU, chia phần: VJOL, VISTA, phap_luat*, anle, tulieuvankien, SEA, FinePDFs, stbook, fineweb2_vi, finewiki_vi, bkai_news, tmnam20_news, hplt2_vi; thêm STEP=content)
 ├── pyproject.toml, uv.lock          # thư viện quản lý bằng uv (nhóm ocr: uv sync --group ocr; curator, viz)
 ├── .env                             # HF_TOKEN, khoá OCR nội bộ (không đưa lên git)
 ├── docs/
 │   ├── README.md                    # hướng dẫn sử dụng từng phần + mục lục toàn bộ tài liệu
 │   ├── project/                     # quản lý dự án: DECISION_LOG, PROGRESS, ROADMAP, TASKS, SERVER_TASK
-│   ├── design/                      # thiết kế: PROJECT_ARCHITECTURE (file này), PIPELINE, FinePDFs, VJOL, VISTA
-│   ├── sources/                     # nguồn dữ liệu: SOURCES, SOURCE_CANDIDATES, GIAO_TRINH, VISTA, PHAP_LUAT, ANLE, TULIEUVANKIEN_INSPECT, STBOOK_OCR, WIKI_FINEWEB_LUANVAN, WIKI_SO_SANH, PERMISSION_EMAILS; html/ (VJOL_PIPELINE, VBPL_CRAWL_REPORT, CC_C4_KHAO_SAT, ...); read_me/ (README_<nguồn>.md đẩy kèm HF)
+│   ├── design/                      # thiết kế: PROJECT_ARCHITECTURE (file này), PIPELINE, CONTENT_FILTER, QUY_TRINH_XU_LY_NGUON, FinePDFs, VJOL, VISTA
+│   ├── sources/                     # nguồn dữ liệu: SOURCES, SOURCE_CANDIDATES, GIAO_TRINH, VISTA, PHAP_LUAT, ANLE, TULIEUVANKIEN_INSPECT, STBOOK_OCR, WIKI_FINEWEB_LUANVAN, WIKI_SO_SANH, BKAI_NEWS, TMNAM20_NEWS, HPLT2, PERMISSION_EMAILS; html/ (VJOL_PIPELINE, VBPL_CRAWL_REPORT, CC_C4_KHAO_SAT, NGUON_DU_LIEU, ...); read_me/ (README_<nguồn>.md đẩy kèm HF)
 │   ├── training/                    # đề xuất CPT + SFT: SUGGESTION (bản đầu), SUGGESTION_v2 (bản hiện hành)
-│   └── diagrams/                    # SVG: 00 (luồng chính), 01..08 + 22..25 (vẽ bằng scripts/draw_diagrams.py), 09..13 (luồng con khác), 14..18 (SUGGESTION), 19..21 (SUGGESTION_v2), 26 (phụ thuộc task)
+│   └── diagrams/                    # SVG: 00 (luồng chính), 01..08 + 22..25 + 27 (vẽ bằng scripts/draw_diagrams.py), 09..13 (luồng con khác), 14..18 (SUGGESTION), 19..21 (SUGGESTION_v2), 26 (phụ thuộc task)
 ├── configs/
 │   ├── ocr_bakeoff/engines.json     # cấu hình engine OCR cho đợt so sánh (lệnh dựng server, lời nhắc, giấy phép)
+│   ├── content/                     # keywords.json (stage content tầng 1), web_junk_fineweb2.json (lớp lọc rác web)
 │   └── benchmarks/                  # benchmark để quét nhiễm (hiện rỗng, K-01)
 ├── scripts/
 │   ├── run_all.py                   # script tổng: chạy script con của từng nguồn
@@ -32,6 +33,8 @@ vi-corpus-etl/
 │   ├── run_pipeline_cpu.sh          # chạy pipeline chung chỉ bằng CPU, chia phần, tới hết dedup, `--no-knowledge` mặc định (gọi qua make pipeline-cpu)
 │   ├── pipeline_progress.py         # tiến độ + giờ dự kiến xong của make pipeline-cpu
 │   ├── dedup_global.py              # dedup vòng 2 toàn cục trên kho dấu vân tay
+│   ├── dedup_global_scale.py, dedup_global_scale_seq.py  # dedup vòng 2 cho kho lớn (> ~150 triệu văn bản; _seq = LSH tuần tự, dùng --interleave --no-thp)
+│   ├── compare_verdicts.py, check_fingerprints.py        # so verdict cũ / mới; kiểm vân tay stage
 │   ├── cpt_pack.py                  # cắt + ghép segment CPT thành chuỗi 8.192 token
 │   ├── make_judge_sample.py         # mẫu 50k phân tầng cho LLM chấm
 │   ├── count_ocr_pages.py           # đếm trang cần OCR của VJOL / VISTA (make count-ocr)
@@ -47,7 +50,11 @@ vi-corpus-etl/
 │   ├── phap_luat/, vbpl/            # phap_luat/download.py (dataset HF); vbpl/crawl.py, compare_hf.py, merge_phap_luat.py (NS-24, NS-31)
 │   ├── tulieuvankien/               # crawl.py (NS-50), extract.py (trích chữ + TCVN3, NS-56)
 │   ├── finepdfs/                    # check_raw.py (F0), filter.py (F2: lọc chủ đề, 4 GPU), hand_eval.py (NS-59)
-│   ├── hf/                          # export_*.py + upload_*.py: xuất parquet đoạn sạch và đẩy lên Hugging Face (anle, phap_luat, tulieuvankien)
+│   ├── fineweb2/, finewiki/         # download.py (+ check_raw.py): tải HF FineWeb-2 `vie_Latn`, FineWiki `viwiki`
+│   ├── web_news/, tmnam20_news/, hplt2/  # web_news/download.py (BKAINewsCorpus + tmnam20/Vietnamese-News); tmnam20_news/ check_raw, make_sample, review_run, diff_clean; hplt2/ make_sample, check_run
+│   ├── cbba/, ccnews/               # (chưa commit, 2026-12-17) download.py: tải `tmquan/cbba-toaan-gov-vn` (bản án) và phần tiếng Việt của `stanford-oval/ccnews`; chưa có adapter / registry
+│   ├── hf/                          # export_*.py + upload_*.py: xuất parquet đoạn sạch và đẩy lên HF; export_pipeline.py (--minio) + stream_deliver.py: giao MinIO / HF cuốn chiếu cho mọi nguồn
+│   ├── minio/                       # move_prefix.py: chuyển prefix MinIO bằng boto3 (rclone bị 403/504)
 │   ├── ocr_bakeoff/                 # so sánh engine OCR (F-11): select_pages, build_syllables, run_engine, score, diagnose_gt, eval_guard, run_bakeoff.sh
 │   ├── ocr_internal/                # thử OCR nội bộ VNPT trên mẫu VJOL + VISTA (OI-01): trial_vjol_vista.py, review_report.py
 │   ├── source_probe/                # probe_hf.py: kiểm nhanh chất lượng nguồn ứng viên (NS-11)
@@ -69,7 +76,13 @@ vi-corpus-etl/
 │   ├── vbpl/                        # sitemap, client, crawler, storage, reader, ssr, compare, merge, records (adapter phap_luat + phap_luat_legacy), dedup_check
 │   ├── tulieuvankien/               # crawler, extract, records (NS-50, NS-56)
 │   ├── finepdfs/                    # records, pages, catalog, topic_* (lọc chủ đề), vllm_fleet, gpu_pool (NS-59)
-│   ├── pipeline/                    # pipeline chung: config, runner, ingest, normalize, lines, chunk, tokens, language, spans, quality, perplexity, dedup, dedup_global, embed, reduce, viz, knowledge, cpt_pack, contamination, audit, report, curator, judge_sample, io
+│   ├── fineweb2/                    # clean, junk (lớp lọc rác web dùng chung cho nguồn web mới)
+│   ├── finewiki/                    # records, clean, gate (prose_gate), residue, truncation (bài cụt)
+│   ├── bkai_news/, tmnam20_news/    # clean (làm sạch tin báo; CLEAN_VERSION riêng)
+│   ├── hplt2/                       # clean, doorway (trang spam), pii (che thông tin cá nhân)
+│   ├── cbba/                        # (chưa commit) clean.py cho bản án cbba_toaan, chưa nối vào registry
+│   ├── hf_export.py                 # xuất parquet đoạn sạch theo schema giao dữ liệu
+│   ├── pipeline/                    # pipeline chung: config, runner, ingest, normalize, lines, chunk, tokens, language, spans, quality, perplexity, dedup, dedup_global, dedup_scale, content, embed, reduce, viz, knowledge, cpt_pack, contamination, audit, report, curator, judge_sample, io
 │   ├── ocr_bakeoff/                 # so sánh engine OCR + cascade, guard, metrics, scoring
 │   ├── source_probe/                # specs, sample, measure: kiểm nhanh nguồn ứng viên
 │   └── __init__.py
@@ -98,7 +111,11 @@ data/
 │   ├── phap_luat/data/*.parquet           #   dataset HF th1nhng0/vietnamese-legal-documents (0,8 GB)
 │   ├── vbpl/doc/<md5[:2]>/<id>.json.gz, manifest.jsonl   # crawl vbpl.vn (JSON gateway)
 │   ├── tulieuvankien/{list,html,files}/, index.jsonl, manifest.jsonl   # crawl tulieuvankien.dangcongsan.vn
-│   └── finepdfs_edu_vi/, finepdfs_vi/     #   parquet HF HuggingFaceFW/finepdfs(-edu), config vie_Latn (data/vie_Latn/)
+│   ├── finepdfs_edu_vi/, finepdfs_vi/     #   parquet HF HuggingFaceFW/finepdfs(-edu), config vie_Latn (data/vie_Latn/)
+│   ├── fineweb2_vi/, finewiki_vi/         #   parquet HF HuggingFaceFW/fineweb-2 (vie_Latn, 30 file) và finewiki (data/viwiki/)
+│   ├── bkai_news/, tmnam20_news/          #   parquet HF BKAINewsCorpus và tmnam20/Vietnamese-News (8 thư mục báo; `all/` là bản sao, bị bỏ)
+│   ├── hplt2_vi/                          #   parquet HF HPLT/HPLT2.0_cleaned, vie_Latn_1..5
+│   └── giao_trinh_bo_sung_v1/, cbba_toaan/, ccnews_vi/   #   giáo trình đợt 2; bản án cbba và CC-NEWS tiếng Việt (script tải đã có, chưa có adapter)
 ├── interim/                               # kết quả trung gian của từng nguồn
 │   ├── stbook_ocr/<danh-mục>/<product_id>.json     # text từng trang + metadata sách (chuỗi VLM: thêm page_info, stats)
 │   ├── stbook_ocr_baseline/<danh-mục>/             # bản kết quả của bộ OCR cũ, chép sang trước khi chuỗi VLM ghi đè
@@ -109,7 +126,8 @@ data/
 ├── processed/                             # kết quả cuối của từng nguồn (theo schema chung)
 │   ├── giao_trinh/giao_trinh.parquet, vjol/vjol.parquet, vista/vista.parquet
 │   ├── phap_luat/phap_luat_merged.parquet   # bảng gộp site vbpl + dataset HF (V-23)
-│   ├── pipeline_runs/<tên lần chạy>/        # 01_ingest … 05_dedup (… 07_reduced), clean, audit, manifest, report.html; knowledge_units + cpt_segments chỉ khi không có --no-knowledge
+│   ├── pipeline_runs/<tên lần chạy>/        # 01_ingest … 05_dedup, 05b_content (… 07_reduced), clean, audit, manifest, report.html; knowledge_units + cpt_segments chỉ khi không có --no-knowledge. Cả kho chia phần: <nguồn>_full_s<I>of<N>
+│   ├── dedup_global_scale*/                 # verdict dedup vòng 2 cho kho lớn (…_fw, …_news_seq, …_hplt2)
 │   ├── dedup_global/verdict.parquet         # kết quả dedup vòng 2
 │   ├── ocr_count/, ocr_bakeoff/, source_probe/, ...  # kết quả các công cụ đo
 ├── state/                                 # checkpoint + khoá chống chạy trùng
@@ -136,8 +154,11 @@ Ghi chú: state của SEA nằm ở `state/<bộ>/` (không nằm trong `raw/sea
 | anle | `scripts/anle/download.py` (nhãn ViLA) + `download_pdf.py` (PDF gốc) | `raw/anle/` | `scripts/anle/extract.py` (lớp chữ PDF, NS-49), `anle/clean.py`, `pii.py`, adapter `anle/records.py` | `interim/anle_text/<sha256>.json` | pipeline chung, `PROFILES["anle"]` |
 | tulieuvankien | `scripts/tulieuvankien/crawl.py` (8 req/s, NS-50) | `raw/tulieuvankien/` | `scripts/tulieuvankien/extract.py` (lớp chữ, TCVN3, docx; trang scan chờ OCR), adapter `tulieuvankien/records.py` (NS-56) | `interim/tulieuvankien_text/<sha256>.json` | pipeline chung, `PROFILES["tulieuvankien"]` |
 | FinePDFs | tải bằng HF (NS-25) | `raw/finepdfs_edu_vi/`, `raw/finepdfs_vi/` | `scripts/finepdfs/filter.py` (lọc chủ đề cho `finepdfs_vi`, 4 GPU), adapter `finepdfs/records.py` (chia trang theo `page_ends`) | `processed/finepdfs_filter/` | pipeline chung, `PROFILES["finepdfs_*"]`; đã chạy cả kho (NS-70) |
+| fineweb2_vi, finewiki_vi | `scripts/fineweb2/download.py`, `scripts/finewiki/download.py` (HF, ghim revision) | `raw/fineweb2_vi/`, `raw/finewiki_vi/` | adapter parquet_rg / `finewiki/records.py` + `fineweb2/clean.py`, `junk.py`; stage `content` | (không cần) | pipeline chung, 256 và 32 phần; giao MinIO (NS-96) |
+| bkai_news, tmnam20_news | `scripts/web_news/download.py` (HF) | `raw/bkai_news/`, `raw/tmnam20_news/` | `bkai_news/clean.py`, `tmnam20_news/clean.py` (nối dòng ngắt cứng, bỏ khuôn báo), stage `content` | (không cần) | pipeline chung 128 phần, dedup toàn cục chung (`dedup_global_scale_seq.py`); giao MinIO (NS-100) |
+| hplt2_vi | HF `HPLT/HPLT2.0_cleaned` `vie_Latn_1..5` (NS-84) | `raw/hplt2_vi/` | `hplt2/clean.py` (cắt khối "Tin liên quan"), `pii.py`, `doorway.py`, lớp rác web chung, stage `content` | (không cần) | pipeline chung 1.000 phần (NS-106); giao MinIO processed + interim (NS-109) |
 
-Sau khi mỗi nguồn ra bản ghi theo `vi_corpus/common/schema.py`, các stage chung (prepare, language, quality, dedup, finalize; thêm stage `content` giữa dedup và finalize theo kế hoạch NS-55, chưa có code) xử lý giống nhau cho mọi nguồn (`scripts/run_pipeline.py`; thiết kế và sơ đồ ở `docs/design/PIPELINE.md`). Nguồn đã có adapter ingest: SEA (3 bộ), stbook, giáo trình, VJOL, VISTA, `phap_luat` + `phap_luat_legacy`, `anle`, `tulieuvankien`, `finepdfs_edu_vi`, `finepdfs_vi`, `fineweb2_vi` (mới chạy thử, NS-72); các nguồn đã chọn nhưng chưa có adapter: `finewiki_vi`, `luanvan_vnu` (xem `docs/sources/SOURCES.md`, có bảng nguồn nào đã xong pipeline).
+Sau khi mỗi nguồn ra bản ghi theo `vi_corpus/common/schema.py`, các stage chung (prepare, language, quality, dedup, finalize; stage `content` tầng 1 từ khoá giữa dedup và finalize, `05b_content.parquet`, NS-55; tầng mô hình chưa có) xử lý giống nhau cho mọi nguồn (`scripts/run_pipeline.py`; thiết kế và sơ đồ ở `docs/design/PIPELINE.md`). Nguồn đã có adapter ingest (registry 19 khoá): SEA (3 bộ), stbook, giáo trình, VJOL, VISTA, `phap_luat` + `phap_luat_legacy`, `anle`, `tulieuvankien`, `finepdfs_edu_vi`, `finepdfs_vi`, `fineweb2_vi`, `finewiki_vi`, `bkai_news`, `tmnam20_news`, `hplt2_vi`; đã chạy cả kho qua pipeline chung tất cả các nguồn đó (bản CPU; xem `docs/sources/SOURCES.md` cho số đoạn / token và nơi đã giao). Chưa có adapter: `luanvan_vnu`, HPLT 3.0, `cbba_toaan`, `ccnews_vi`.
 
 ## 4. Vai trò từng gói
 

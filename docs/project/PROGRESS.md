@@ -1,10 +1,10 @@
 # Tiến độ so với bảng Milestone Tracker (W1-W8)
 
 > File này đối chiếu từng mục của bảng mục tiêu (ảnh Milestone Tracker, phần việc xử lý dữ liệu) với code và tài liệu hiện có trong repo.
-> Cập nhật tay mỗi khi hoàn thành một mục. **Số token lấy từ [`BAO_CAO_TOKEN_2026-12-08.html`](BAO_CAO_TOKEN_2026-12-08.html)** (bảng đối chiếu ở mục 1a); số đoạn lấy từ `audit.json` các lần chạy trong `data/processed/pipeline_runs/`; còn lại theo `docs/project/DECISION_LOG.md` (đến NS-75, 2026-12-08). Số ứng viên knowledge unit, F1... vẫn chưa đo.
+> Cập nhật tay mỗi khi hoàn thành một mục. **Số token lấy từ [`BAO_CAO_TOKEN_2026-12-08.html`](BAO_CAO_TOKEN_2026-12-08.html)** (bảng đối chiếu ở mục 1a); số đoạn lấy từ `audit.json` các lần chạy trong `data/processed/pipeline_runs/`; còn lại theo `docs/project/DECISION_LOG.md` (đến NS-109, 2026-12-16). Số ứng viên knowledge unit, F1... vẫn chưa đo.
 > Cập nhật tay mỗi khi hoàn thành một mục. Đánh giá dựa trên code, test (882 test thu thập được ngày 2026-12-04, `uv run pytest`), `docs/project/DECISION_LOG.md` (đến NS-62, 2026-12-04) và lịch sử git. **Các con số mục tiêu (token, số ứng viên, F1...) vẫn chưa được đo trên dữ liệu thật ở quy mô đầy đủ**: kết quả chạy trên server chỉ được ghi vào tài liệu khi chủ dự án báo lại (bảng cuối `docs/project/SERVER_TASK.md`), và bảng đó hiện còn trống.
 > Cột "Actual Result" ở ngoài cùng bên phải của bảng gốc bị cắt khỏi ảnh nên chưa được đưa vào đây.
-> Cập nhật lần cuối: **2026-12-08** (đưa số token đã đo vào, sửa trạng thái SEA / FinePDFs / giáo trình / `fineweb2_vi`; các bản cập nhật trước: 2026-12-04, 2026-11-26).
+> Cập nhật lần cuối: **2026-12-17** (thêm các nguồn chạy cả kho sau báo cáo 2026-12-08: `fineweb2_vi`, `finewiki_vi`, `stbook`, `bkai_news`, `tmnam20_news`, `hplt2_vi`, ghi `medical_vi` ở nhánh khác; stage `content` đã code; các bản cập nhật trước: 2026-12-08, 2026-12-04, 2026-11-26). **Các số ở mục 1a là của ngày 2026-12-08 (báo cáo token), chưa gồm các nguồn chạy sau đó; số của chúng ở mục 1f.**
 
 Quy ước: ✅ xong | 🟡 mới làm một phần (bản tạm, chưa đạt yêu cầu mở rộng) | ⬜ chưa làm
 
@@ -13,7 +13,7 @@ Quy ước: ✅ xong | 🟡 mới làm một phần (bản tạm, chưa đạt y
 **Về khối lượng token đã vượt xa mốc W2; W2 vẫn chưa đóng được vì các mục không phải token** (knowledge candidate, quét nhiễm benchmark). Đã làm trước một phần W3 / W4 / W6.
 
 - **W1 (Kiểm kê nguồn + thiết kế)**: gần xong. `docs/sources/SOURCES.md` có bảng "nguồn nào đã xây xong pipeline và xử lý xong" cộng danh sách nguồn đã chọn; ứng viên đã khảo sát ở `docs/sources/SOURCE_CANDIDATES.md`. Còn thiếu: nhóm social (coding / standards đã quyết không lấy), nhiều ô license còn "chưa rõ". Thư xin phép các nguồn có bản quyền đã soạn nháp (`docs/sources/PERMISSION_EMAILS.md`), để sau (NS-63).
-- **W2 (Ingestion PoC)**: 12 khoá nguồn đã chạy cả kho qua pipeline chung tới hết dedup (3 SEA, 2 `phap_luat*`, 2 FinePDFs, VJOL, VISTA, giáo trình, `anle`, `tulieuvankien`). Đạt raw ≥1B và sạch ≥300M token, truy vết nguồn 100% (mục 1a). **Chưa đạt**: đếm ≥100k knowledge candidate trên tổng các nguồn, quét nhiễm benchmark (danh sách rỗng), stage `content` chưa code.
+- **W2 (Ingestion PoC)**: Tới 2026-12-17 có 19 khoá nguồn trong `registry.py`; đã chạy cả kho qua pipeline chung tới hết dedup 12 khoá của báo cáo 2026-12-08 (3 SEA, 2 `phap_luat*`, 2 FinePDFs, VJOL, VISTA, giáo trình, `anle`, `tulieuvankien`) cộng `stbook` (bản CPU), `finewiki_vi`, `fineweb2_vi`, `bkai_news`, `tmnam20_news`, `hplt2_vi` (mục 1f). Đạt raw ≥1B và sạch ≥300M token, truy vết nguồn 100% (mục 1a). **Chưa đạt**: đếm ≥100k knowledge candidate trên tổng các nguồn, quét nhiễm benchmark (danh sách rỗng); stage `content` (tầng từ khoá) đã code nhưng chưa chạy cho phần lớn nguồn, tầng mô hình chưa code.
 - **W3 trở đi**: có các mầm khá xa: heuristic chất lượng đã khá dày cho VJOL, bản đồ embedding, `scripts/cpt_pack.py`, `split_bucket` theo họ trùng, chạy song song Ray, chia phần theo shard. Chưa có: bộ chấm chất lượng bằng mô hình, semantic dedup, atomization, mini-model.
 - **Việc đang chờ**: các điểm mở của pipeline v2 (`docs/project/TASKS.md`), OCR GPU (~1,41 triệu trang), đẩy nốt phần còn thiếu lên HF, xin phép các nguồn có bản quyền.
 
@@ -41,7 +41,27 @@ Nguồn: [`BAO_CAO_TOKEN_2026-12-08.html`](BAO_CAO_TOKEN_2026-12-08.html). Token
 | **Tổng** | **139,36 tỷ** (14 nguồn) | **97,74 tỷ** (12 nguồn) |
 | Trong đó ngoài SEA | 13,39 tỷ | 5,98 tỷ |
 
-Chưa nằm trong "sau xử lý": `stbook` và giáo trình đợt 2 (mới có raw). Chưa nằm trong cả hai cột: 1.413.979 trang PDF chờ OCR (ước tính thô thêm ~1,30 tỷ token raw). `fineweb2_vi` (mới chạy thử 1/30 file) không có trong báo cáo.
+Chưa nằm trong "sau xử lý": `stbook` và giáo trình đợt 2 (mới có raw). Chưa nằm trong cả hai cột: 1.413.979 trang PDF chờ OCR (ước tính thô thêm ~1,30 tỷ token raw). Các nguồn chạy cả kho **sau** báo cáo (`fineweb2_vi`, `hplt2_vi`, `bkai_news`, `tmnam20_news`, `finewiki_vi`, bản CPU của `stbook`) không có trong báo cáo; số của chúng ở bảng ngay dưới.
+
+### 1a-bis. Cập nhật 2026-12-17: cộng các nguồn chạy cả kho sau báo cáo (KHÔNG thay bảng trên)
+
+Chưa có báo cáo token mới, nên đây là **phép cộng tay** từ `audit.json` / `clean.parquet` từng nguồn (mục 1f, DECISION_LOG, `CLAUDE.md`). Hai điểm lệch cơ sở: (a) 97,74 tỷ của báo cáo là token **tiếng Việt**, còn số nguồn mới là token **mọi ngôn ngữ** của đoạn giữ (hầu hết là tiếng Việt, chưa tách); (b) cột "Raw" của các nguồn mới **chưa đo** theo cách của báo cáo (chỉ có số đoạn / token lúc vào dedup ở tài liệu từng nguồn, không cộng được).
+
+| Nhóm / nguồn | Raw (token VI) | Sau xử lý (đoạn giữ, token Qwen3) | Qua `content` | Nguồn số |
+|---|---|---|---|---|
+| 12 nguồn của báo cáo 2026-12-08 (số cũ, giữ nguyên) | 139,36 tỷ (14 nguồn) | 97,74 tỷ | không | mục 1a |
+| `fineweb2_vi` | chưa đo | 53,79 tỷ (55.187.917 đoạn) | có (tầng từ khoá) | mục 1f, NS-96 |
+| `hplt2_vi` | chưa đo (vào dedup 123,35 triệu đoạn) | **50,23 tỷ** (57.546.648 đoạn) | có | `HPLT2.md` mục 8 |
+| `bkai_news` | chưa đo | 7,45 tỷ (10.733.366 đoạn) | có | `BKAI_NEWS.md` mục 8 |
+| `tmnam20_news` | chưa đo | 0,67 tỷ (864.853 đoạn) | có | `TMNAM20_NEWS.md` mục 7 |
+| `finewiki_vi` | ~489 triệu (đo trước khi làm sạch, `SOURCES.md`) | 458,3M (1.432.196 đoạn) | không (miễn, FW-C3 chờ duyệt) | mục 1f |
+| `stbook` (bản CPU, 701/744 sách) | 167,4M (báo cáo) | 138,7M (121.113 đoạn) | không | mục 1f |
+| **Cộng các nguồn mới** | chưa đo | **~112,74 tỷ** | | tổng tay |
+| **Tổng cộng tay (cũ + mới)** | chưa đo | **~210,5 tỷ** (ngoài SEA ~118,7 tỷ) | | 97,74 + 112,74; 5,98 + 112,74 |
+| `medical_vi` (nhánh `medical_vi`, **chưa merge**, không cộng) | chưa đo | 80,81M (76.720 đoạn); nếu cộng: ~210,6 tỷ | không | commit 84f99d5 |
+
+Đọc con số: (1) **đây là tổng sau dedup trong nguồn + dedup toàn cục dùng chung chỉ mục, nhưng không phải số đã đối chiếu lại**. Dedup toàn cục (`dedup_global_scale_seq.py`) nạp chỉ mục của mọi nguồn đã giao (340,4 triệu văn bản khi chạy `hplt2_vi`), nên mỗi nguồn mới đã bị trừ phần trùng với nguồn cũ (`hplt2_vi` mất 48,4 triệu đoạn, xấp xỉ một nửa trùng nguồn khác). Nhưng các nguồn cũ **không finalize lại**, nên số của chúng còn đếm phần trùng mà lần chạy sau phát hiện (fineweb2 +304 nghìn đoạn, bkai +131 nghìn, `sea_pile_v2` +59 nghìn, `HPLT2.md` mục 8): tổng thật hơi nhỏ hơn 210,5 tỷ, mức chênh chưa đo. (2) Không có dedup chéo **ngữ nghĩa** nào (chưa làm). (3) SEA + `fineweb2_vi` + `hplt2_vi` đều là web crawl, chưa qua LLM judge; **ngoài SEA ~118,7 tỷ chủ yếu là web chung**, không phải nguồn tri thức chọn lọc: phần chọn lọc (pháp luật, khoa học, giáo dục, sách, bách khoa) vẫn chỉ ~6,6 tỷ (5,98 + 0,46 + 0,14). (4) Kết luận W2..W7 không đổi, chỉ dư nhiều hơn (bảng dưới).
+
 
 | Mốc | Chỉ tiêu token | Đối chiếu | Kết luận |
 |---|---|---|---|
@@ -52,11 +72,19 @@ Chưa nằm trong "sau xử lý": `stbook` và giáo trình đợt 2 (mới có 
 | W6 | sạch ≥3B | 97,74 tỷ (ngoài SEA 5,98 tỷ) | ✅ đủ khối lượng; các mục khác của W6 chưa làm |
 | W7 | sạch ≥10B | 97,74 tỷ, **nhưng ngoài SEA chỉ 5,98 tỷ** | 🟡 phụ thuộc chất lượng SEA và định nghĩa "sạch" |
 
+Đối chiếu lại bằng tổng tay 2026-12-17 (mục 1a-bis; số cũ ở trên giữ nguyên):
+
+| Mốc | Chỉ tiêu | Tổng tay 2026-12-17 (sạch; ngoài SEA) | Kết luận |
+|---|---|---|---|
+| W2 / W4 / W5 / W6 | sạch ≥0,3B / ≥1,5B / ≥2B / ≥3B | ~210,5 tỷ; ~118,7 tỷ | ✅ đủ khối lượng, dư xa ngay cả bỏ SEA; raw của nguồn mới chưa đo |
+| W3 | raw ≥30B, sạch ≥15B (chưa kiểm chứng) | như trên | 🟡 sạch đủ kể cả ngoài SEA, nhưng cách đọc W3 vẫn chưa xác nhận (R-10, K-08); raw cần báo cáo token mới |
+| W7 | sạch ≥10B | như trên | 🟡 khối lượng đủ; còn phụ thuộc chất lượng (stage `content` tầng mô hình, LLM judge, dedup ngữ nghĩa) |
+
 **Đọc các con số này kèm cảnh báo:**
 
 - SEA chiếm ~94% số sau xử lý, riêng SEA-LION-Pile v1 ~70 tỷ. Đọc tay 18 văn bản mẫu của SEA-LION-Pile v1 ([`CC_C4_KHAO_SAT.html`](../sources/html/CC_C4_KHAO_SAT.html)) thấy khoảng một nửa bị chắp đoạn lạ, và có chữ "xào" máy; pipeline không bắt cả hai. Mẫu nhỏ, chưa đo diện rộng.
-- Chưa có stage `content` (K-34 / K-35), chưa quét nhiễm benchmark, ngưỡng chất lượng chưa kiểm chứng bằng judge.
-- Tổng là phép cộng theo nguồn: dedup chéo nguồn chưa phủ giáo trình và án lệ; raw giữa các nguồn có thể trùng nhau; `phap_luat_legacy` có thể còn trùng một phần với `phap_luat`.
+- Stage `content` mới có tầng từ khoá (K-34 / K-35; đã chạy cho `fineweb2_vi`, `bkai_news`, `tmnam20_news`, `hplt2_vi`, chưa cho các nguồn trong bảng trên), tầng mô hình chưa code; chưa quét nhiễm benchmark, ngưỡng chất lượng chưa kiểm chứng bằng judge.
+- Tổng là phép cộng theo nguồn: dedup chéo nguồn (chỉ mục toàn cục dùng chung) mới phủ các nguồn chạy cả kho sau này; giáo trình và án lệ chưa nằm trong đợt dedup chéo của nguồn web; raw giữa các nguồn có thể trùng nhau; `phap_luat_legacy` có thể còn trùng một phần với `phap_luat`. Số cập nhật 2026-12-17 ở mục 1a-bis.
 - FinePDFs-Edu là tập con của FinePDFs đầy đủ: **không cộng hai lần** (raw FinePDFs trong báo cáo đã trừ phần Edu).
 - Token **không** giải quyết các chỉ tiêu khác (≥100k knowledge candidate, ≥2M instruction, contamination scan, KPI huấn luyện).
 
@@ -102,16 +130,18 @@ Số liệu lấy từ log và file kết quả trên server (`$SEA_DATA_ROOT/lo
 
 `data/raw/tulieuvankien/` (25 GB): 8.315 tệp PDF/doc (26,1 GB), 3.790 trang HTML tin/tiểu sử, 439 sách (367 có PDF), `index.jsonl` 14.862 bản ghi (khớp đúng 14.862 URL của lần thăm dò); chạy 03:27–03:58 UTC ở 8 req/s, 0 lần 429/403. 3 tệp `bad_content` (nguồn trả HTML) và 1 tệp 404. Việc còn lại là xử lý sau crawl (TL-20..TL-25: ingest adapter, TCVN3 cho sách, OCR PDF scan chờ GPU sau PP-04, dedup QPPL với `phap_luat`). Chi tiết: `docs/project/TASKS.md` mục G2b.
 
-## 1f. Tổng hợp theo nguồn (2026-12-08)
+## 1f. Tổng hợp theo nguồn (cập nhật 2026-12-17)
 
-Bảng đầy đủ (code, đã chạy cả kho, kết quả, đã đẩy HF / MinIO, còn thiếu) nằm ở đầu [`docs/sources/SOURCES.md`](../sources/SOURCES.md). Tóm tắt:
+Bảng đầy đủ (code, đã chạy cả kho, kết quả, đã đẩy HF / MinIO, còn thiếu) nằm ở đầu [`docs/sources/SOURCES.md`](../sources/SOURCES.md). Tóm tắt (token Qwen3, mọi ngôn ngữ, sau dedup toàn cục):
 
-- **Đã chạy cả kho tới hết dedup**: 3 SEA, `phap_luat`, `phap_luat_legacy`, `anle`, `tulieuvankien`, `vjol`, `vista`, `giao_trinh` (đợt 1), `finepdfs_edu_vi`, `finepdfs_vi`.
-- **Đẩy HF chưa đủ**: `sea_lion_pile_v1` mới 64/128 file; 2 bộ FinePDFs mới có trên MinIO (kho HF private hết dung lượng, NS-70).
-- **Đã chạy cả kho + giao MinIO (2026-12-13)**: `bkai_news` (7,45 tỷ token Qwen3 sau dedup toàn cục) và `tmnam20_news` (0,67 tỷ), xem `docs/sources/BKAI_NEWS.md` mục 8, `TMNAM20_NEWS.md` mục 7.
-- **Chưa chạy cả kho**: `stbook` (OCR 701/744 sách, pipeline mới chạy mẫu), giáo trình đợt 2, `fineweb2_vi` (thử 1/30 file, NS-72).
-- **Chưa có code**: `finewiki_vi` (FineWiki, NS-75), `luanvan_vnu` (làm sau, NS-71).
-- Chưa nguồn nào qua stage `content` (chưa code) hay quét contamination.
+- **Đã chạy cả kho tới hết dedup, có trong báo cáo 2026-12-08**: 3 SEA (1,23 / 20,34 / 70,18 tỷ), `phap_luat` (632,0M), `phap_luat_legacy` (2,22 tỷ), `anle` (12,99M), `tulieuvankien` (112,99M, chưa OCR), `vjol` (1,02 tỷ), `vista` (217M), `giao_trinh` đợt 1 (63,33M), `finepdfs_edu_vi` (1,34 tỷ), `finepdfs_vi` (585M).
+- **Đã chạy cả kho sau báo cáo, chưa nằm trong số 97,74 tỷ**: `fineweb2_vi` 55.187.917 đoạn / 53,79 tỷ (256 phần, đã `content` tầng từ khoá, MinIO); `finewiki_vi` 1.432.196 đoạn / 458,3M (32 phần, MinIO); `stbook` bản CPU 121.113 đoạn / 138,7M (701/744 sách, MinIO); `bkai_news` 10.733.366 đoạn / 7,45 tỷ và `tmnam20_news` 864.853 đoạn / 0,67 tỷ (2026-12-13, raw + processed lên MinIO, `docs/sources/BKAI_NEWS.md` mục 8, `TMNAM20_NEWS.md` mục 7); **`hplt2_vi` 57.546.648 đoạn / 50,23 tỷ** (1.000 phần, 2026-12-14..16, NS-106, NS-109; `clean.parquet` 62,2 GiB lên MinIO `processed/hplt2_vi/cpu/`, file trung gian ở `interim/hplt2_vi/`, `docs/sources/HPLT2.md` mục 8; dedup toàn cục đánh trùng 48,4 triệu đoạn vì gần nửa trùng nguồn khác). Các nguồn này **chưa** được cộng vào bảng mục 1a; chưa có báo cáo token mới nên không ghi tổng mới ở đây.
+- **Nhánh khác, chưa merge vào `pipeline`**: `medical_vi` (`quannguyen204/vietnamese_medical_corpus_dataset`): 76.720 đoạn / 80,81 triệu token, đã giao MinIO (nhánh `medical_vi`).
+- **Đẩy HF chưa đủ**: `sea_lion_pile_v1` mới 64/128 file; FinePDFs, `fineweb2_vi`, `finewiki_vi`, `stbook`, `bkai_news`, `tmnam20_news`, `hplt2_vi` chỉ có trên MinIO (kho HF private hết dung lượng, NS-70).
+- **Chưa chạy cả kho**: giáo trình đợt 2 (mới trích lớp chữ, 81.439 trang chờ OCR), OCR lại `stbook` (`STBOOK_OCR.md`).
+- **Đang làm / chưa có code**: HPLT 3.0 (chạy cả kho ở worktree `hplt3_vi`, còn dedup toàn cục và giao MinIO), `cbba` (`tmquan/cbba-toaan-gov-vn`) và `ccnews` mới có script tải + `vi_corpus/cbba/` (chưa commit); `luanvan_vnu` làm sau (NS-71).
+- **Stage `content`** (tầng từ khoá, `configs/content/keywords.json`): code xong, đã chạy cho `fineweb2_vi`, `bkai_news`, `tmnam20_news`, `hplt2_vi`; tầng mô hình (NS-91) và quét contamination chưa làm. Số token ở mục 1a chưa qua `content`.
+- Tài liệu liên quan: `docs/design/QUY_TRINH_XU_LY_NGUON.md` (quy trình xử lý một nguồn, NS-98), `docs/design/CONTENT_FILTER.md` (NS-91), `DU_KIEN_TOKEN_2026-12-11.html`.
 
 ## 2. Chi tiết từng tuần
 
@@ -121,7 +151,7 @@ Bảng đầy đủ (code, đã chạy cả kho, kết quả, đã đẩy HF / M
 |---|---|---|
 | ≥20 nguồn ứng viên (sách, VJOL/VISTA, social, coding, standards) | 🟡 | `docs/sources/SOURCES.md` có 16 dòng nguồn đã chọn (gồm `tulieuvankien`); `docs/sources/SOURCE_CANDIDATES.md` khảo sát thêm hàng chục ứng viên (đã chọn / không dùng / còn mở). Thiếu social; coding và standards đã quyết không lấy. |
 | Mỗi nguồn có owner, license, domain (KPI) | 🟡 | Đủ cột owner / license / domain / nội dung, nhưng các nguồn PDF tự thu (stbook, giáo trình, VJOL, VISTA, luận văn) còn license "chưa rõ → quarantine". |
-| Raw: kiểm kê nền + ước lượng khối lượng nguồn | ✅ | Token raw đã đo cho 14 nguồn (mục 1a), kèm số trang chờ OCR. Chưa đo: `fineweb2_vi` cả bộ, `finewiki_vi`, `luanvan_vnu` (mới có ước tính). |
+| Raw: kiểm kê nền + ước lượng khối lượng nguồn | ✅ | Token raw đã đo cho 14 nguồn (mục 1a), kèm số trang chờ OCR. Chưa đo theo cách của báo cáo (raw tiếng Việt): `fineweb2_vi`, `hplt2_vi`, `bkai_news`, `tmnam20_news`, `finewiki_vi` (chỉ có token sau xử lý, mục 1a-bis), `luanvan_vnu` (mới có ước tính). |
 | Định nghĩa clean corpus schema | ✅ | `vi_corpus/common/schema.py`, `docs/design/PIPELINE.md` mục 3. |
 | Thiết kế NeMo Curator | 🟡 | Kiến trúc lai đã chốt. Adapter `vi_corpus/pipeline/curator.py` bọc language, quality, embed, OCR; fuzzy dedup chưa có adapter. Ray mới kiểm trên CPU, chưa thử nhiều GPU thật. |
 | Parse PDF / DOCX / HTML / EPUB, provenance / license | 🟡 | PDF (PyMuPDF, TCVN3, OCR VLM), pptx, và theo D-05 docx / doc / ppt / djvu / html / epub (`vi_corpus/common/parsers/`; ppt / djvu / docx đã chạy trên file thật của giáo trình, GT-04; html / epub chưa thử trên file thật). VJOL / VISTA: bộ xử lý bài báo riêng. Provenance có (`source_path`, `source_sha256`); license mặc định `unknown`. |
@@ -132,27 +162,27 @@ Bảng đầy đủ (code, đã chạy cả kho, kết quả, đã đẩy HF / M
 
 | Mục (theo bảng) | Trạng thái | Hiện có / còn thiếu |
 |---|---|---|
-| ≥10 nguồn giá trị cao, ≥3 domain học thuật | 🟡 | 12 khoá nguồn đã chạy cả kho (mục 1f), gồm pháp luật, bài báo khoa học đa ngành, giáo trình, tài liệu giáo dục. Đếm theo khoá, trong đó 3 SEA, 2 `phap_luat*`, 2 FinePDFs cùng gốc; chưa chấm "giá trị cao" và chưa phân tích độ phủ domain. |
+| ≥10 nguồn giá trị cao, ≥3 domain học thuật | 🟡 | 12 khoá nguồn của báo cáo + 6 khoá chạy sau đó đã chạy cả kho (mục 1f, 1a-bis), gồm pháp luật, bài báo khoa học đa ngành, giáo trình, tài liệu giáo dục. Đếm theo khoá, trong đó 3 SEA, 2 `phap_luat*`, 2 FinePDFs cùng gốc; chưa chấm "giá trị cao" và chưa phân tích độ phủ domain. |
 | ≥1B raw token | ✅ | 139,36 tỷ token tiếng Việt (ngoài SEA 13,39 tỷ), đo 2026-12-08 (mục 1a). |
 | ≥300M clean token | ✅ | 97,74 tỷ sau lọc ngôn ngữ, chất lượng, dedup (ngoài SEA 5,98 tỷ), đo 2026-12-08. "Sạch" ở đây chưa qua stage `content`; xem cảnh báo mục 1a. W2 chỉ là mức sàn (T-10). |
 | Parse: PDF → text | 🟡 | Lớp chữ đã trích cho các nguồn PDF; stbook và giáo trình đợt 1 đã OCR GPU (stbook còn 43 sách). **Còn 1.413.979 trang chờ OCR** (VISTA 1.011.191, VJOL 189.178, `tulieuvankien` 130.805, giáo trình đợt 2 81.439, `anle` 1.366). |
 | Language id | ✅ | `pipeline/language.py`: fastText `lid.176` theo đoạn, `lang_mix` (D-02). Heuristic cũ vẫn chọn được. |
 | Boilerplate | ✅ | `pipeline/lines.py`: xoá dòng lặp trong văn bản, qua trang, giữa văn bản (web); VJOL còn bỏ bìa / mục lục / tài liệu tham khảo / tiêu đề chạy (D-04, J-xx). Ngưỡng chưa chỉnh trên dữ liệu thật. |
 | Exact dedup | ✅ | sha256 text đã chuẩn hóa (`pipeline/dedup.py`), theo văn bản + theo đoạn. |
-| Fuzzy dedup | 🟡 | MinHash-LSH theo văn bản (CPU), L1 bao hàm, 2 vòng; vòng 2 ở cỡ SEA dùng `scripts/dedup_global_scale.py` (NS-68, NS-70: 1.027 lần chạy, 159 triệu dòng). Chưa phủ chéo giáo trình và án lệ. Chưa có adapter Curator. |
+| Fuzzy dedup | 🟡 | MinHash-LSH theo văn bản (CPU), L1 bao hàm, 2 vòng; vòng 2 ở cỡ SEA dùng `scripts/dedup_global_scale.py` (NS-68, NS-70: 1.027 lần chạy, 159 triệu dòng). Dedup toàn cục dùng chỉ mục chung đã chạy cho các nguồn web / báo chạy sau (HPLT 2.0: 340,4 triệu văn bản của mọi nguồn); chưa phủ chéo lại giáo trình, án lệ, và các nguồn cũ không finalize lại. Chưa có adapter Curator. |
 | ≥100k knowledge candidates | 🟡 | Chưa đếm trên tổng các nguồn: từ 2026-12-04 không dựng knowledge unit (`--no-knowledge`). Nếu đếm theo R-09 (candidate = đoạn còn sống sau lọc và dedup) thì số đoạn giữ đã vượt rất xa, nhưng chủ dự án chưa xác nhận lấy cách đếm đó để đóng mục này. Số token ở mục 1a không giải quyết mục này. |
 | Audit chất lượng + contamination scan | 🟡 | `audit.json`: lineage, phễu, token, PII. Quét nhiễm 13-gram có code nhưng `configs/benchmarks/` rỗng; viết lại theo từng câu benchmark là L-01 (chưa làm, chờ K-01). Audit VJOL riêng: `scripts/vjol/audit_run.py`, `groundtruth.py`. Giáo trình: kiểm lớp chữ bằng OCR đối chứng theo mẫu (GT-06..GT-08), xếp hạng chất lượng theo tài liệu (GT-12), khảo sát sách scan mang lớp chữ OCR đời cũ (GT-13, chưa chấm). |
-| ≥95% truy vết nguồn (KPI) | ✅ | `lineage_rate_kept` = 100% trong `audit.json` của cả 12 khoá nguồn đã chạy cả kho (kiểm 2026-12-08). `stbook`, giáo trình đợt 2, `fineweb2_vi` chưa chạy cả kho. |
+| ≥95% truy vết nguồn (KPI) | ✅ | `lineage_rate_kept` = 100% trong `audit.json` của cả 12 khoá nguồn đã chạy cả kho (kiểm 2026-12-08). giáo trình đợt 2 chưa chạy cả kho; `fineweb2_vi`, `hplt2_vi`, `bkai_news`, `tmnam20_news`, `finewiki_vi`, `stbook` (bản CPU) đã chạy cả kho sau đó, kiểm lineage từ `audit.json` của chúng (100% theo DECISION_LOG), chưa ghi lại từng số ở đây. |
 
 ### W3: Filtering pipeline v1
 
 | Mục (theo bảng) | Trạng thái | Hiện có / còn thiếu |
 |---|---|---|
-| Mở rộng nguồn: sách + khoa học + kỹ thuật | 🟡 | FinePDFs-Edu và nhóm giáo dục + nghiên cứu của FinePDFs đã chạy cả kho (NS-64..NS-69), đã đẩy MinIO, chưa lên HF. Luận văn ĐHQGHN làm sau (NS-71). |
+| Mở rộng nguồn: sách + khoa học + kỹ thuật | 🟡 | FinePDFs-Edu và nhóm giáo dục + nghiên cứu của FinePDFs đã chạy cả kho (NS-64..NS-69), đã đẩy MinIO, chưa lên HF; thêm `finewiki_vi`, `stbook` (CPU). FinePDFs lấy cả bộ từ NS-92 (phần ngoài nhóm giáo dục / nghiên cứu chưa chạy). Luận văn ĐHQGHN làm sau (NS-71); `cbba`, `ccnews`, `medical_vi` và các nguồn NS-88 / NS-89 chưa vào registry. |
 | ≥30B raw / ≥15B clean tích lũy | 🟡 | Đo được 139,36 / 97,74 tỷ, nhưng chỉ đủ khi tính SEA; số W3 chưa xác nhận (R-10, K-08). |
-| Semantic dedup | ⬜ | Đã có embedding (chỉ để vẽ bản đồ) nhưng chưa dùng để loại trùng ngữ nghĩa (D-03 L3, chờ đo embedding). |
+| Semantic dedup | ⬜ | Đã có embedding (chỉ để vẽ bản đồ) nhưng chưa dùng để loại trùng ngữ nghĩa (D-03 L3, chờ đo embedding). Dedup văn bản chéo nguồn (chỉ mục toàn cục) đã chạy cho các nguồn web mới (mục 1a-bis); chưa dedup chéo ngữ nghĩa và chưa finalize lại nguồn cũ. |
 | Contamination scan | 🟡 | Có code; chưa có danh sách benchmark (K-01, L-01, L-11). |
-| Quality heuristics | 🟡 | `pipeline/quality.py`: điểm 0-100, band A/B/C/D, reason code, ngưỡng theo nguồn; mã cứng `garbled_font`, `lost_letters`, `high_perplexity` (tuỳ chọn), bộ đo khiếm khuyết VJOL (`vi_corpus/common/defects.py`). **Ngưỡng chưa chốt hết** (HARD_DETECTOR_THRESHOLDS chờ số đo, PP-02). |
+| Quality heuristics | 🟡 | Stage `content` (từ khoá cờ bạc / người lớn, chống chữ "xào") đã chạy cho 4 nguồn web / báo, chưa cho SEA và các nguồn còn lại. `pipeline/quality.py`: điểm 0-100, band A/B/C/D, reason code, ngưỡng theo nguồn; mã cứng `garbled_font`, `lost_letters`, `high_perplexity` (tuỳ chọn), bộ đo khiếm khuyết VJOL (`vi_corpus/common/defects.py`). **Ngưỡng chưa chốt hết** (HARD_DETECTOR_THRESHOLDS chờ số đo, PP-02). |
 | ≥500k train candidates | ⬜ | Chưa đo. |
 | Đường cong retention / chất lượng sau lọc | 🟡 | `report.html`: phễu và phân phối band theo nguồn; chưa có đường cong theo ngưỡng. |
 | Chốt trade-off chất lượng và tỷ lệ giữ lại | ⬜ | K-05 (bỏ cứng hay xếp tầng) chưa chốt. |
@@ -192,9 +222,9 @@ Bảng đầy đủ (code, đã chạy cả kho, kết quả, đã đẩy HF / M
 
 | Mục (theo bảng) | Trạng thái | Hiện có / còn thiếu |
 |---|---|---|
-| Chốt bộ nguồn chuẩn production | ⬜ | Chưa có. |
-| ≥10B clean | 🟡 | 97,74 tỷ, nhưng ngoài SEA chỉ 5,98 tỷ; chưa qua stage `content`, SEA-LION-Pile v1 có lỗi pipeline không bắt (mục 1a). |
-| Tối ưu throughput / chi phí | 🟡 | Ray (`--executor`, `--num-gpus`) kiểm trên CPU; `--shard I/N` + `--take-all` + `make pipeline-cpu` (128 phần song song, PP-03) + `make pipeline-progress`; manifest ghi `peak_rss_mb`. Đã chạy thật cả kho cho VJOL / VISTA (128 phần, RAM đỉnh ~0,5 GB / phần, ~1,3–1,7 giờ / phần), `phap_luat*` (64 phần, 30 phút), tulieuvankien (RAM đỉnh 55 GB), SEA (RAM đỉnh 18 GB / phần web, JOBS ≤ ~45, NS-62; SEA-LION ~5 giờ với JOBS=60, NS-70), FinePDFs. |
+| Chốt bộ nguồn chuẩn production | ⬜ | Chưa có. Chủ dự án hẹn chốt lại danh mục sau khi có thêm nguồn (NS-92); cần báo cáo token mới và dedup chéo trước. |
+| ≥10B clean | 🟡 | Báo cáo 2026-12-08: 97,74 tỷ, ngoài SEA 5,98 tỷ; tổng tay 2026-12-17 ~210,5 tỷ, ngoài SEA ~118,7 tỷ nhưng chủ yếu là web chung (`fineweb2_vi`, `hplt2_vi`); SEA chưa qua stage `content`, SEA-LION-Pile v1 có lỗi pipeline không bắt (mục 1a, 1a-bis). |
+| Tối ưu throughput / chi phí | 🟡 | Ray (`--executor`, `--num-gpus`) kiểm trên CPU; `--shard I/N` + `--take-all` + `make pipeline-cpu` (128 phần song song, PP-03) + `make pipeline-progress`; manifest ghi `peak_rss_mb`. Đã chạy thật cả kho cho VJOL / VISTA (128 phần, RAM đỉnh ~0,5 GB / phần, ~1,3–1,7 giờ / phần), `phap_luat*` (64 phần, 30 phút), tulieuvankien (RAM đỉnh 55 GB), SEA (RAM đỉnh 18 GB / phần web, JOBS ≤ ~45, NS-62; SEA-LION ~5 giờ với JOBS=60, NS-70), FinePDFs, `hplt2_vi` (1.000 phần, JOBS=40, shards ~1 ngày, content ~2 giờ, dedup toàn cục ~3 giờ, RAM đỉnh 2,3-3,1 GB / phần) và dedup toàn cục 340 triệu văn bản (`dedup_global_scale_seq.py`; bản `dedup_global_scale.py` từng treo ở 228 triệu văn bản, `TMNAM20_NEWS.md` mục 10). |
 | Versioning dataset | 🟡 | `manifest.json` mỗi lần chạy ghi cấu hình + thống kê; vân tay stage. Chưa có quy trình phát hành có version. |
 | Gói huấn luyện lớn + replay mixture | ⬜ | Chưa có (L-06, K-11). |
 | Ablation kích thước / tỷ lệ / giai đoạn | ⬜ | Thiết kế ở `SUGGESTION_v2` mục 12 (E-06..E-14). |
@@ -204,7 +234,7 @@ Bảng đầy đủ (code, đã chạy cả kho, kết quả, đã đẩy HF / M
 | Mục (theo bảng) | Trạng thái | Hiện có / còn thiếu |
 |---|---|---|
 | Danh mục nguồn cuối + phân tích khoảng trống | ⬜ | `docs/sources/SOURCES.md` + `SOURCE_CANDIDATES.md` là bản đầu. |
-| Clean release đã duyệt | ⬜ | Chưa có; chính sách quyền cho bản phát hành chưa chốt (K-03). |
+| Clean release đã duyệt | ⬜ | Chưa có; chính sách quyền cho bản phát hành chưa chốt (K-03). HF private hết dung lượng (NS-70), nhiều nguồn chỉ có trên MinIO. |
 | Đóng băng cấu hình + provenance + dataset có version | 🟡 | `manifest.json` ghi cấu hình từng lần chạy; chưa có quy trình đóng băng. |
 | Gói Knowledge SFT cuối + công thức | ⬜ | Chưa có. |
 | Phân tích knowledge gain + forgetting; go/no-go | ⬜ | Chưa có. |
@@ -213,14 +243,19 @@ Bảng đầy đủ (code, đã chạy cả kho, kết quả, đã đẩy HF / M
 
 Các quyết định đã chốt nằm ở `docs/project/DECISION_LOG.md`; việc phải chạy trên server ở `docs/project/SERVER_TASK.md`; việc cần chốt / đo / code cho pipeline CPT + SFT ở `docs/project/TASKS.md`.
 
-1. **OCR GPU cho VJOL + VISTA** (thứ tự theo PP-01 / PP-04; pipeline CPU cả kho đã chạy): `font_canary` theo thiết kế (mẫu, GPU) và chốt ngưỡng; OCR GPU các trang `needs_ocr` (S-23 / S-24 cho VJOL, S-26 cho VISTA); rồi chạy lại pipeline từ ingest với `--perplexity-model` và `--hyphen-lm-model` bật.
-2. **Giao nốt dữ liệu và kiểm chất lượng SEA**: đẩy 64 file `sea_lion_pile_v1` và 2 bộ FinePDFs lên HF (cần xử lý giới hạn dung lượng, NS-70); đo trên mẫu lớn lỗi chắp đoạn / chữ "xào" của SEA-LION-Pile v1; code stage `content`.
-3. **Đo / chốt ngay không tốn GPU** (`docs/project/TASKS.md` mục 0): K-14, K-15 (ngân sách, model), K-08 (số W3), K-01, K-02 (benchmark, nhóm giữ lại), K-03, K-04 (quyền, KU SFT); E-01..E-05.
-4. **Thêm nguồn đã chọn**: `phap_luat` + `vbpl` đã có code crawl / so sánh / gộp (NS-33, 2026-11-25) và **crawl cả kho xong 2026-11-25 (NS-34): 174.317 / 174.777 ID ok, 458 lỗi 500 dai dẳng, 8.788 PDF; bảng gộp `phap_luat_merged.parquet` 175.538 ID (site 160.553, hf 1.146, pdf_ocr 9.457 chờ OCR, none 4.382)**; K-31 chốt 20%; đã có adapter ingest `phap_luat` + `phap_luat_legacy` (V-26, lấy hết legacy theo NS-38, chạy thử `--until dedup` ok); **đã chạy cả kho 2026-11-28 (NS-47, V-37): `phap_luat` 555.055 đoạn / 148.543 văn bản / 632,0M token, `phap_luat_legacy` 1.713.396 đoạn / 426.809 văn bản / 2,22 tỉ token (Qwen3), đã đẩy lên HF `vi-corpus-etl/vi-scientific-corpus` (config `phap_luat`, `phap_luat_legacy`, `README_vbpl.md`) và MinIO (nay ở `datacrawl/processed/phap_luat/cpu/`, đã chuyển chỗ theo MN-02, 2026-12-05)**; còn OCR PDF (V-17, 13.839 văn bản chưa có chữ), tiền tố hiệu lực (V-35), contamination (V-38), K-33. Adapter ingest + registry của `anle` (NS-49), `tulieuvankien` (NS-56) và `finepdfs_*` + bộ lọc chủ đề (NS-59) **đã xong** (FinePDFs đã chạy cả kho, NS-64..NS-70); `fineweb2_vi` đã có adapter, mới chạy thử 1 file (NS-72); còn viết adapter cho `finewiki_vi` (TASKS mục K) và `luanvan_vnu` (làm sau, NS-71). Chờ duyệt thư xin phép cho VOER, Tia Sáng, NXB Giáo dục, bách khoa (NS-08).
-5. **Chấm 50.000 mẫu bằng LLM** (R-11, R-12, K-06, K-12) trước khi chốt ngưỡng rule; cần dựng vLLM trên server (S-7).
-6. **Contamination scan**: chọn danh sách benchmark (K-01) rồi viết lại `contamination.py` theo từng câu (L-01).
-7. Điền license / owner còn "chưa rõ" trong `docs/sources/SOURCES.md`; OCR nội bộ VNPT (S-29, OI-01) nếu có khoá.
-8. **Giáo trình (phần còn lại)**: OCR mẫu GT-13 (562 trang, S-32 trên nhánh `giao_trinh_pipeline-tu`, GT-17) rồi chấm; xử lý đợt 2 (`giao_trinh_bo_sung_v1`); dedup toàn cục cùng các nguồn khác; xử lý PII.
+> **Cảnh báo đánh số (2026-12-17)**: mã **NS-109, NS-110, NS-111 bị trùng** giữa nhánh `medical_vi` (commit 84f99d5: xử lý `medical_vi`, vòng mẫu, chạy cả kho) và nhánh `pipeline` (NS-109 = giao `hplt2_vi` lên MinIO). Phải đánh số lại một bên khi merge. Ngoài ra **quyết định chạy cả kho HPLT 3.0 (worktree `/home/jovyan/dinh/vi-corpus-etl-hplt3`, dữ liệu ở `/var/tmp/hplt3`) chưa có mục NS** trong `DECISION_LOG.md` (chưa tự thêm; chủ dự án / phiên đó cần ghi).
+
+1. **OCR GPU** (≈1,41 triệu trang chờ): VJOL 189.178, VISTA 1.011.191, `tulieuvankien` 130.805 (TL-22), giáo trình đợt 2 81.439, `anle` 1.366 (+ 43 sách `stbook`, và OCR lại theo `STBOOK_OCR.md`). Thứ tự theo PP-01 / PP-04: `font_canary` rồi OCR GPU `needs_ocr` của VJOL (S-23 / S-24), VISTA (S-26); sau đó chạy lại pipeline từ ingest với `--perplexity-model` và `--hyphen-lm-model`. **Raw VJOL, VISTA, giáo trình đợt bổ sung đã xoá khỏi máy (NS-105 / NS-106; `data/raw/` nay chỉ còn `cbba_toaan`, `ccnews_vi`, `medical_vi`): phải tải lại từ MinIO `datacrawl/raw/` (VJOL 242 GiB) trước khi OCR**; kiểm `giao_trinh_bo_sung_v1` đã có trên MinIO chưa (NS-105 ghi "chưa có trên MinIO" lúc giữ lại, nay thư mục đã mất mà không thấy ghi chép xoá).
+2. **Stage `content`**: đã chạy cho `fineweb2_vi`, `hplt2_vi`, `bkai_news`, `tmnam20_news`; **chưa chạy cho** 3 SEA (91,8 tỷ token, phần lớn kho), `phap_luat*`, `vjol`, `vista`, `giao_trinh`, `tulieuvankien`, `anle`, `finepdfs_*`, `stbook`, `finewiki_vi` (miễn, FW-C3 chờ duyệt). Việc: chạy tầng từ khoá cho các nguồn web còn lại (SEA, FinePDFs) rồi đẩy lại; code tầng mô hình (NS-91) và đo rác còn lại của `fineweb2_vi` (FW-10). Đọc tay mẫu lớn lỗi chắp đoạn / chữ "xào" của SEA-LION-Pile v1.
+3. **Dedup chéo nguồn và tổng hợp lại**: các nguồn cũ chưa finalize lại với verdict mới nhất (số đang đếm thừa một chút, mục 1a-bis); dedup toàn cục cho giáo trình, `anle` với `cbba`, QPPL của `tulieuvankien` với `phap_luat`, VJOL với VISTA / FinePDFs (57% token VISTA trùng VJOL); dedup ngữ nghĩa chưa làm. Cần báo cáo token mới (kiểu `BAO_CAO_TOKEN_2026-12-08.html`) gồm 6 nguồn mới, đo cả raw.
+4. **HPLT 3.0**: chạy cả kho ở worktree `hplt3_vi` (chưa commit), còn **dedup toàn cục + giao MinIO** (raw + `processed/hplt3_vi/cpu/`); hai bản HPLT dùng chung nhiều nền crawl nên dedup với `hplt2_vi` quan trọng; ghi NS cho quyết định (xem cảnh báo trên).
+5. **Giao nốt dữ liệu**: đẩy 64 file `sea_lion_pile_v1` lên HF và các nguồn chỉ có trên MinIO (FinePDFs ×2, `fineweb2_vi`, `finewiki_vi`, `stbook`, `bkai_news`, `tmnam20_news`, `hplt2_vi`) khi giải quyết giới hạn dung lượng HF (NS-70). **Khi đẩy HF phải kèm `docs/sources/read_me/README_<nguồn>.md`** (đã có cho `giao_trinh`, `vbpl`, `tulieuvankien`; còn thiếu `bkai_news`, `tmnam20_news`, `hplt2_vi`, `fineweb2_vi`, `finewiki_vi`, `stbook`, `finepdfs_*`). Chủ dự án kiểm `clean.parquet` local của `hplt2_vi` rồi mới xoá (NS-106).
+6. **Nguồn đang làm / chưa vào registry**: `cbba_toaan` (đã tải 4,4 GB, cần adapter + dedup với `anle` + PII), `ccnews_vi` (đang tải, đo trùng với SEA trước), `medical_vi` (đã chạy cả kho ở nhánh `medical_vi`, chờ merge và đánh số lại NS), `luanvan_vnu` (NS-71, làm sau), các nguồn còn lại của NS-88 / NS-89 chưa tải, OSCAR 23.01 (gated). Chờ duyệt thư xin phép (VOER, Tia Sáng, NXB Giáo dục, bách khoa; NS-08, NS-63).
+7. **Đo / chốt không tốn GPU** (`docs/project/TASKS.md` mục 0): K-14, K-15 (ngân sách, model), K-08 (số W3), K-01, K-02 (benchmark, nhóm giữ lại), K-03, K-04 (quyền, KU SFT); E-01..E-05. Phần còn lại của `phap_luat*`: OCR PDF-only (V-17, 13.839 văn bản), tiền tố hiệu lực (V-35), K-33.
+8. **Chấm 50.000 mẫu bằng LLM** (R-11, R-12, K-06, K-12) trước khi chốt ngưỡng rule; cần vLLM trên server (S-7).
+9. **Contamination scan**: chọn danh sách benchmark (K-01) rồi viết lại `contamination.py` theo từng câu (L-01); chưa nguồn nào đã quét.
+10. Điền license / owner còn "chưa rõ" trong `docs/sources/SOURCES.md`; OCR nội bộ VNPT (S-29, OI-01) nếu có khoá.
+11. **Giáo trình (phần còn lại)**: OCR mẫu GT-13 (562 trang, S-32 trên nhánh `giao_trinh_pipeline-tu`, GT-17) rồi chấm; xử lý đợt 2; dedup toàn cục; PII (769 tài liệu có email).
 
 ## 1e. tulieuvankien: xử lý thô + pipeline mẫu lần 1 (2026-12-02, NS-56, TL-20/TL-21)
 

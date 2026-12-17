@@ -226,6 +226,7 @@ make pipeline-progress ROOT=data SOURCES=<khoá> SHARDS=<N>                    #
 - **Dedup bắc cầu có thể đổi verdict của văn bản đã giao** (SEA, FineWeb-2...). Luôn so verdict cũ / mới:
   `uv run --no-sync python scripts/compare_verdicts.py --old data/processed/dedup_global_scale_<cũ> --new data/processed/dedup_global_scale_<mới> --sources <các nguồn đã giao> --jobs 16 --out data/processed/<nguồn>_check/verdict_diff.json`
   Số thay đổi đáng kể thì **hỏi chủ dự án** có giao lại nguồn cũ không (NS-87 (D)). Với `SOURCE_PRIORITY` đặt thấp thì nguồn mới chỉ góp phần mới, nguồn đã giao thắng khi trùng, thường không phải giao lại.
+- **Bản tuần tự cho kho ~228 triệu văn bản (2026-12-12, NS-100)**: `scripts/dedup_global_scale.py` đứng yên trong nhân ở quy mô này (nguyên nhân chưa rõ); dùng `scripts/dedup_global_scale_seq.py --data-root data --out data/processed/dedup_global_scale_<nguồn> --workers 16 --interleave --no-thp` (đã chạy cho `bkai_news` + `tmnam20_news` ~3 giờ, và cho `hplt2_vi` với kho 340 triệu văn bản; `docs/sources/TMNAM20_NEWS.md` mục 10).
 - Cần chạy dedup toàn cục lại mỗi khi thêm nguồn mới. Nên chạy shards của các nguồn web mới liên tiếp rồi dedup toàn cục một lần (như gợi ý cho `bkai_news` + `tmnam20_news`).
 
 ### 7.4 Finalize và giao cuốn chiếu khi thiếu đĩa
@@ -249,8 +250,8 @@ make pipeline-progress ROOT=data SOURCES=<khoá> SHARDS=<N>                    #
 
 ## 8. Stage `content` (lọc nội dung) trong quy trình
 
-Trạng thái 2026-12-12:
-- **Đã có code (tầng 1)**: lọc theo mật độ cụm từ cờ bạc / người lớn (`vi_corpus/pipeline/content.py`, `configs/content/keywords.json`), chỉ chấm `fineweb2_vi`, `sea_pile_v2`, `sea_lion_pile_v1` (nguồn biên soạn miễn). Chưa chạy thật cho nguồn nào đã giao; độ phủ thấp (đọc tay: ~13 / 25 đoạn sát ngưỡng đáng loại mà sót).
+Trạng thái 2026-12-17:
+- **Đã có code (tầng 1)**: lọc theo mật độ cụm từ cờ bạc / người lớn (`vi_corpus/pipeline/content.py`, `configs/content/keywords.json`), chỉ chấm nguồn web (`fineweb2_vi`, `sea_pile_v2`, `sea_lion_pile_v1`, `bkai_news`, `tmnam20_news`, `hplt2_vi`; nguồn biên soạn miễn). **Đã chạy thật** trong lần chạy cả kho của `fineweb2_vi`, `bkai_news`, `tmnam20_news`, `hplt2_vi` (lớp lọc rác web `vi_corpus/fineweb2/junk.py` với `content_spun` v.v. dùng chung; `hplt2_vi` thêm `content_doorway`, `vi_corpus/hplt2/doorway.py`); nguồn đã giao trước đó (SEA, FinePDFs, phap_luat...) chưa qua `content`. Độ phủ thấp (đọc tay: ~13 / 25 đoạn sát ngưỡng đáng loại mà sót).
 - **Cách làm đã chốt, chưa code** (NS-91, NS-93, NS-94; `docs/design/CONTENT_FILTER.md`): mô hình lớn (Qwen3-30B) chấm ~150.000 đoạn mẫu → người đọc 300–500 đoạn, phải đúng ≥ 90% → dạy mô hình nhỏ (mmBERT) → chạy thử 1 triệu đoạn → chạy cả kho (1–2,5 ngày 4 GPU). Cần GPU.
 - Loại nội dung: cờ bạc, người lớn, **quảng cáo (lọc hết, kể cả bài PR còn thông tin thật; tin chỉ nhắc sản phẩm / doanh nghiệp thì giữ)**, trang không có nội dung (menu, danh sách link), chữ vô nghĩa (bài máy xào), **thù ghét / chửi bới (lọc luôn; tin thuật lại vụ xúc phạm thì giữ)** → xoá; thông tin cá nhân (số điện thoại, email, số căn cước) → che riêng, giữ phần còn lại; **chính trị nhạy cảm: chưa chốt, bản đầu không tự động xoá**.
 - **Kiểm bước chạy thử 1 triệu đoạn (NS-94)**: agent đọc 1.000–5.000 đoạn ngẫu nhiên (cả bị xoá lẫn được giữ); **người đọc 100 đoạn bị xoá**; yêu cầu ≥ 95% đoạn bị xoá đúng là rác (ví dụ 97 / 100 đạt, 85 / 100 không đạt thì chỉnh cho bộ lọc chỉ xoá khi rất chắc rồi thử lại; chấp nhận sót một ít rác).
@@ -377,9 +378,11 @@ Cách hỏi: nêu **(1)** câu hỏi một dòng, **(2)** số đo hoặc ví d�
 | `finewiki_vi` | `TASKS.md` K4 (agent con đọc tay, quét regex cả kho, diff trước / sau) | 5 vòng, 7 lần chạy; `prose_gate` |
 | `fineweb2_vi` | `TASKS.md` L, FW-08 (4 vòng, 5 mẫu, lớp lọc rác web), NS-87, NS-96 (giao cuốn chiếu) | đọc tay ~900 đơn vị |
 | `stbook` | `TASKS.md` M4 (so với ảnh trang, 50 trang), `docs/sources/STBOOK_OCR.md` | hai vòng liên tiếp seed khác nhau không lỗi mới |
-| `bkai_news` | `docs/sources/BKAI_NEWS.md` (nhánh `bkai_news`): chiến lược, 4 vòng làm sạch, chạy mẫu, kế hoạch 7 bước cả kho | chạy mẫu xong, chưa chạy cả kho |
+| `bkai_news` | `docs/sources/BKAI_NEWS.md`: chiến lược, 4 vòng làm sạch, kế hoạch 7 bước cả kho | chạy cả kho xong 2026-12-13 (10,73 triệu đoạn / 7,45 tỷ token), giao MinIO raw + processed |
+| `tmnam20_news` | `docs/sources/TMNAM20_NEWS.md`: 8 báo, nhật ký 4 vòng, đối chiếu tiêu chí dừng; NS-99..NS-102 | chạy cả kho xong 2026-12-13 (864.853 đoạn / 0,67 tỷ), đo lại gộp nhầm fuzzy 280 cặp (NS-102) |
+| `hplt2_vi` | `docs/sources/HPLT2.md`: 7 vòng mẫu, lớp lọc rác web dùng lại của `fineweb2_vi`, cắt khối "Tin liên quan", che thông tin cá nhân, `content_doorway`; NS-103..NS-109 | chạy cả kho xong 2026-12-16 (1.000 phần, 57,55 triệu đoạn / 50,23 tỷ token), giao MinIO raw + processed + interim |
 
-Các nguồn còn lại cần làm theo quy trình này (theo `DU_KIEN_TOKEN_2026-12-11.html`): HPLT 3.0 (và 2.0), binhvq, Viettel curated, FineWeb2-HQ, tmnam20/Vietnamese-News, BKAINewsCorpus (chạy cả kho), FinePDFs (cả bộ, NS-92), giáo trình đợt 2, stbook (cả kho + OCR), Wikipedia tiếng Việt (cả kho), cùng OCR GPU cho VJOL / VISTA / tulieuvankien / anle.
+Các nguồn còn lại cần làm theo quy trình này (theo `DU_KIEN_TOKEN_2026-12-11.html`, NS-88, NS-89): HPLT 3.0 (đang chạy ở phiên khác, chưa giao), binhvq, Viettel curated, FineWeb2-HQ, `cbba_toaan` + `ccnews_vi` (mới có script tải `scripts/cbba/`, `scripts/ccnews/`, chưa thấy đăng ký trong `registry.py`), giáo trình đợt 2, stbook (OCR lại, STBOOK_OCR.md), cùng OCR GPU cho VJOL / VISTA / tulieuvankien / anle.
 
 ---
 

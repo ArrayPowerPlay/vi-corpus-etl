@@ -74,6 +74,7 @@ ol.steps li{margin:6px 0}
 </head>
 <body>
 <div class="wrap">
+<div style="border-left:4px solid #b7791f;background:rgba(183,121,31,.12);padding:10px 14px;border-radius:0 8px 8px 0;margin:14px 0"><b>Ghi chú trạng thái 2026-12-17.</b> Sau báo cáo này đã crawl cả kho (2026-11-25; 174.317 văn bản ok, 458 lỗi 500 dai dẳng, 8.788 PDF) và dựng bảng gộp <code>phap_luat_merged.parquet</code> (site 160.553 / hf 1.146 / pdf_ocr 9.457 / none 4.382). Chạy cả kho qua pipeline chung xong 2026-11-28 (NS-47): <code>phap_luat</code> 555.055 đoạn / 632,0M token Qwen3, <code>phap_luat_legacy</code> 1.713.396 đoạn / 2,22B token; đã đẩy HF (config <code>phap_luat</code>, <code>phap_luat_legacy</code>) và MinIO <code>datacrawl/processed/phap_luat/cpu/</code>. Còn lại: OCR các văn bản chỉ có PDF (V-17/V-36), tiền tố hiệu lực (V-35), quét nhiễm benchmark (V-38). <span style="opacity:.75">Phần còn lại của báo cáo giữ nguyên số liệu và kết luận tại thời điểm viết.</span></div>
 
 <h1>Chiến lược crawl vbpl.vn</h1>
 <p class="sub">Cơ sở dữ liệu quốc gia về pháp luật (Bộ Tư pháp) → <code>data/raw/vbpl/</code>. Báo cáo thí nghiệm ngày 2026-11-20; mã thí nghiệm và số liệu gốc ở <code>experiments/vbpl/</code> (thư mục này nằm trong <code>.gitignore</code>). Tổng khoảng 10 nghìn request đã gửi tới site trong ~1 giờ, từ một IP trong nước, bằng UA tự khai.</p>
@@ -209,7 +210,7 @@ ol.steps li{margin:6px 0}
 <tr><th>Giai đoạn bổ sung</th><th class="n">Ước lượng</th><th>Ghi chú</th></tr>
 <tr><td>Sitemap</td><td class="n">~20 giây</td><td>37 file, 137 MB; chạy lại mỗi lần cập nhật</td></tr>
 <tr><td>PDF của ~11,1 nghìn văn bản không có toàn văn</td><td class="n">0,8–1,6 giờ</td><td>ở 4–2 req/s; ≈ 24 GB</td></tr>
-<tr><td>OCR các PDF đó (GPU)</td><td class="n">≈ 3–4 giờ</td><td>chưa chạy; suy từ tốc độ stbook</td></tr>
+<tr><td>OCR các PDF đó (GPU)</td><td class="n">≈ 3–4 giờ</td><td>chưa chạy (tới 2026-12-17, V-17/V-36); suy từ tốc độ stbook</td></tr>
 <tr><td>PDF của toàn bộ ~81,9 nghìn văn bản có PDF</td><td class="n">5,7–11,5 giờ</td><td>≈ 137 GB; <b>không đề xuất</b> (trùng với toàn văn đã có)</td></tr>
 </table></div>
 <p><b>Tổng:</b> khoảng 8 giờ chạy ban đêm cho toàn văn + PDF, cộng ~4 giờ GPU cho OCR; về công sức, khoảng 1–1,5 ngày làm việc gồm viết code, kiểm thử <code>kill -9</code> / resume theo quy ước của repo, chạy thử 1.000 văn bản rồi chạy toàn bộ.</p>

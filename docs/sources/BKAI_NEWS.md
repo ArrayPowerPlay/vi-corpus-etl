@@ -1,6 +1,7 @@
 # BKAINewsCorpus (`bkai_news`): chiến lược chạy pipeline
 
-> Trạng thái 2026-12-11: chủ dự án duyệt chiến lược và hai đề xuất (ưu tiên 9, `min_words=60`; NS-97). **Code xong, đã soát tay và sửa luật làm sạch qua 4 vòng (mục 7, `CLEAN_VERSION` 4); chưa chạy cả kho.**
+> Trạng thái 2026-12-11: chủ dự án duyệt chiến lược và hai đề xuất (ưu tiên 9, `min_words=60`; NS-97). **Code xong, đã soát tay và sửa luật làm sạch qua 4 vòng (mục 7, `CLEAN_VERSION` 4).**
+> **Cập nhật 2026-12-13**: đã chạy cả kho và giao MinIO (raw + `processed/bkai_news/cpu/`): **10.733.366 đoạn / 7,45 tỷ token Qwen3** (mục 8, NS-100); không đẩy HF (NS-70); file local đã dọn (NS-101). Các mục 4-6 viết trước khi chạy, là ước tính.
 > Số đo toàn bộ lấy từ [`html/CC_C4_KHAO_SAT.html`](html/CC_C4_KHAO_SAT.html); ước tính tài nguyên suy từ một phần (`s40of256`) của `fineweb2_vi`.
 
 ## 1. Dữ liệu

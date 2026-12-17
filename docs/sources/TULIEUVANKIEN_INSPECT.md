@@ -1,5 +1,7 @@
 # Inspect tulieuvankien.dangcongsan.vn (bản ghi dở, 2026-12-02)
 
+> **Trạng thái 2026-12-17 (bản ghi dưới đây là khảo sát ngày 2026-12-02, phần "chưa làm" ở trên đã cũ)**: crawl xong 2026-12-02 (NS-50; robots `Disallow` cho PDF/doc bị bỏ qua theo quyết định chủ dự án): 8.315 file / 26,1 GB + 3.790 trang HTML, `index.jsonl` 14.862 bản ghi. CPU run `tlvk_full_20261204` (NS-56, TL-20/TL-21, text layer, TCVN3 -> Unicode, docx): 94.439 đoạn / 3.888 văn bản / 112,99M token Qwen3; đã đẩy HF (private, config `tulieuvankien`) và MinIO `processed/tulieuvankien/cpu/`. Raw local đã xoá 2026-12-14 (NS-105, còn MinIO). Chưa làm: OCR 130.805 trang scan (TL-22), 425 file `.doc` lỗi vì thiếu `libreoffice-writer`, dedup QPPL với `phap_luat`, che email (PII), stage `content` (nguồn nằm trong `exempt_sources`), quyền (K-45). Xem `docs/sources/read_me/README_tulieuvankien.md`, `docs/project/TASKS.md` mục G.
+
 Yêu cầu của chủ dự án: xuất 1 file .html mô tả nguồn (nội dung, lượng văn bản/file, token ước tính, chiến lược crawl + so sánh các cách + thử bypass, khả thi không, crawl full mất bao lâu, lưu ý khi xử lý). **Đã viết `TULIEUVANKIEN_INSPECT.html` (2026-12-02)**; file này giữ số liệu thô. Đã xong: liệt kê 14.862 URL (widget hỗn hợp), mẫu token HTML, so sánh chiến lược. **Chưa làm:** burst test rate limit (bị chặn trong phiên, ngưỡng 429 chưa biết), ghi DECISION_LOG (chờ chủ dự án chốt robots/PDF + registry).
 
 Thư mục làm việc (scratchpad, có thể bị dọn): `/tmp/claude-0/-home-jovyan-dinh-vi-corpus-etl/7f0d71c8-9e80-4a82-bbfe-c69bdd79118b/scratchpad/tlvk/`

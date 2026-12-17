@@ -2,6 +2,8 @@
 
 > **Trạng thái: đề xuất, chưa phải quyết định.** Viết ngày 2026-11-05 theo yêu cầu của chủ dự án. Tổng hợp mọi đợt nghiên cứu: `docs/training/SUGGESTION.md` (bản đầu), bản `SUGGESTION_V2_300M.md` (viết khi còn tưởng corpus ~300M token; **đã xoá 2026-11-19, T-13**, xem lịch sử git nếu cần), `reports/Knowledge injection cho SFT tiếng Việt.md`, và 10 ghi chú đợt 2 trong `research_notes/*_v2.md`. Tài liệu này **thay** hai bản SUGGESTION trước ở mọi chỗ mâu thuẫn.
 >
+> **Cập nhật 2026-12-17 (đối chiếu tiến độ):** quy mô dữ liệu đo thật (2026-12-08) là raw 139,36 tỷ token, sau lọc ngôn ngữ + chất lượng + dedup 97,74 tỷ (12 nguồn), chưa tính `bkai_news` 7,45 tỷ, `tmnam20_news` 0,67 tỷ, `hplt2_vi` 50,23 tỷ (chạy sau đó). Theo quyết định ngày 2026-12-04, pipeline giao hàng chỉ chạy tới hết dedup (sau này tới hết stage `content`) và **không** dựng `cpt_segments` / knowledge units cho nguồn nào (`--no-knowledge`); các mục về `cpt_segments`, knowledge units và `cpt_pack` bên dưới vẫn là thiết kế, code còn nhưng chưa nằm trong dữ liệu giao. Stage `content` đã code, chưa chạy cả kho; chưa quét nhiễm benchmark.
+>
 > **Các việc cần chủ dự án chốt** để chạy được hoặc chốt được pipeline này nằm ở `docs/project/TASKS.md`, đánh mã `K-xx` (quyết định), `E-xx` (việc đo / thí nghiệm), `L-xx` (việc code). Tài liệu này dẫn tới các mã đó.
 >
 > **Độ tin cậy của con số.** Mọi số GPU-giờ là **ước tính trên giấy** (công thức FLOPs + giả định MFU 25–35%), sai khoảng ±50%, chưa đo trên server. Số từ bài báo là tiếng Anh / Trung / ngôn ngữ khác; **chưa có số tiếng Việt** cho hầu hết phương pháp ở đây. Chỗ nào là suy luận của Claude thì ghi rõ.

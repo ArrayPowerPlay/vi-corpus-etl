@@ -6,6 +6,22 @@
 > Cột "Kiểm chứng": **đo** = đọc được số từ API/README; **một phần** = thấy nguồn tồn tại, số liệu từ tin tức/tìm kiếm; **chưa** = chưa kiểm chứng.
 > Không xét lại các nguồn đã có trong `docs/sources/SOURCES.md` (kho luận văn ĐHQGHN, luận án Thư viện Quốc gia: mục 7).
 
+> **Cập nhật 2026-12-17 (bảng trạng thái ứng viên, đối chiếu DECISION_LOG đến NS-109; các bảng và số bên dưới giữ nguyên là số khảo sát 2026-11-10):**
+>
+> | Ứng viên | Trạng thái hiện nay |
+> |---|---|
+> | `finepdfs_edu_vi` | chọn, đã chạy cả kho (1.259.439 đoạn / 1,34 tỉ), MinIO; chưa lên HF (NS-70) |
+> | `finepdfs_vi` | chọn; NS-18/NS-20 (chỉ giáo dục + nghiên cứu) đã bị **đảo** bởi NS-92 (lấy cả bộ); phần đã chạy: 73.745 văn bản chọn → 544.879 đoạn / 585M; phần còn lại chưa chạy |
+> | FineWiki (`finewiki_vi`) | chọn thay `wikimedia/wikipedia` (NS-75); đã chạy cả kho (1.432.196 đoạn / 458,3M), MinIO |
+> | FineWeb-2 (`fineweb2_vi`) | chọn, đã chạy cả kho (55.187.917 đoạn / 53,79 tỉ), MinIO |
+> | HPLT 2.0 (`hplt2_vi`) | **đã chốt dùng (NS-81, đảo NS-16)**, đã chạy cả kho (57.546.648 đoạn / 50,23 tỉ), MinIO; HPLT 3.0 (`hplt3_vi`) chốt dùng, chưa xong trong nhánh này |
+> | BKAINewsCorpus, tmnam20/Vietnamese-News | chọn (NS-81), đã chạy cả kho: 10,73 triệu đoạn / 7,45 tỉ; 0,86 triệu đoạn / 0,67 tỉ; MinIO |
+> | FineWeb2-HQ | không dùng (NS-17), **sau đó chốt lại (NS-89)**; chưa tải; 99,7% đã nằm trong FineWeb-2 |
+> | `cbba` (bản án), CC-NEWS, TCVN/QCVN, y tế, hỏi đáp pháp luật, TVE, 10000 Books, VietOnlineNews, Viettel curated, binhvq | chốt dùng (NS-88, NS-89), chưa có adapter; đã bắt đầu tải raw: `cbba_toaan`, `ccnews_vi`, `medical_vi` |
+> | `vi_pubmed`, MetaMathQA vi, Orca-Math vi, Cosmopedia vi, Wikisource | không dùng (NS-14, NS-15, NS-19, NS-22) |
+> | `luanvan_vnu` | chọn phần mở (NS-12), chưa code (NS-71) |
+> | HUST DSpace, VOER, Tia Sáng, SGK NXBGD, Bách khoa toàn thư, OSCAR 23.01 | còn mở / chờ xin phép / bị gating; chưa làm |
+
 ## 1. Kết luận ngắn
 
 - Nguồn **mới đáng giá nhất**: **FinePDFs tiếng Việt** (HF `HuggingFaceFW/finepdfs`, config `vie_Latn`): 1.229.330 văn bản, **7,72 tỷ token** (README), 13,0 GB parquet (đo), ODC-By. Tập con lọc giáo dục **FinePDFs-Edu** (`HuggingFaceFW/finepdfs-edu`, `vie_Latn`): 2,99 GB parquet (đo), số token chưa có trong README (ước tính 1,5–2 tỷ theo tỉ lệ dung lượng). Cùng miền PDF với VJOL/VISTA/giáo trình/luận án → phải dedup chéo (D-09).

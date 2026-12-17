@@ -1,6 +1,7 @@
 # Thư xin phép sử dụng dữ liệu (bản nháp, chờ chủ dự án duyệt)
 
 > Trạng thái: **bản nháp, CHƯA GỬI**. Chủ dự án duyệt nội dung trước khi gửi (quyết định 2026-11-10, NS-08).
+> Kiểm lại 2026-12-17: DECISION_LOG đến NS-109 không ghi thư nào đã gửi hay được trả lời; các nguồn trong thư (VOER, Tia Sáng, NXB Giáo dục, Bách khoa toàn thư) vẫn chưa lấy.
 > Các chỗ `[...]` phải điền trước khi gửi. Địa chỉ email lấy từ trang chính thức ngày 2026-11-10; có địa chỉ có thể đã cũ.
 > Nguồn và lý do xin phép: `docs/sources/SOURCE_CANDIDATES.md` nhóm C.
 

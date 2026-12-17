@@ -5,7 +5,7 @@
 <text x="500.0" y="30" text-anchor="middle" font-size="19" font-weight="700" fill="#1b2733">Luồng con 8: finalize (clean, audit, báo cáo)</text>
 <text x="500.0" y="50" text-anchor="middle" font-size="12" fill="#6a7a8a">vi_corpus/pipeline/runner.py · contamination.py · audit.py · report.py</text>
 <rect x="30" y="70" width="620" height="30" rx="8" fill="#eef2f7" stroke="#7a8aa0" stroke-width="1.6"/>
-<text x="42" y="92" font-size="14" font-weight="700" fill="#1b2733">Bản ghi sau dedup (và sau stage content khi có, kế hoạch; + 07_reduced.parquet nếu có)</text>
+<text x="42" y="92" font-size="14" font-weight="700" fill="#1b2733">Bản ghi sau dedup (và sau stage content 05b_content.parquet; + 07_reduced.parquet nếu có)</text>
 <rect x="30" y="130" width="620" height="73" rx="8" fill="#fff4dc" stroke="#d19a1f" stroke-width="1.6"/>
 <text x="42" y="152" font-size="14" font-weight="700" fill="#1b2733">Có --global-verdict?</text>
 <text x="42" y="169.5" font-size="12" fill="#1b2733" xml:space="preserve">có: apply_verdict (dedup_global.py) cập nhật status và họ trùng theo dedup vòng 2</text>

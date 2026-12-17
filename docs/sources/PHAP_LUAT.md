@@ -4,6 +4,7 @@
 > `data/processed/phap_luat/merge_report.json`, `data/processed/phap_luat_legacy_check/`, `data/processed/pipeline_runs/phap_luat_smoke/`
 > (smoke 300 + 300 văn bản). Đây là **kế hoạch** (đã thực hiện: cả kho chạy 2026-11-28, kết quả ở mục 10, NS-47; quyết định từ NS-39 đã chốt); điểm cần chốt nằm ở mục 8.
 > Mã việc mới đặt là `V-27…V-45` (tiếp V-26 của `TASKS.md`).
+> **Trạng thái 2026-12-17**: cả kho đã chạy (2026-11-28, mục 10): `phap_luat` 555.055 đoạn / 632,05M token Qwen3, `phap_luat_legacy` 1.713.396 đoạn / 2,22B token; đã đẩy HF (config `phap_luat`, `phap_luat_legacy`, `README_vbpl.md`) và MinIO `processed/phap_luat/cpu/` (không còn `cpt_segments`, push rule 2026-12-04). Cả hai nguồn nằm trong `exempt_sources` của stage `content` (FW-C3). Raw local (`raw/phap_luat`, `raw/phap_luat_legacy`, `raw/vbpl` đã xoá theo NS-105 / NS-106, bản MinIO còn). Chưa làm: OCR 9.457 văn bản chỉ có PDF (mục 4, V-17/V-36), tiền tố hiệu lực (V-35), quét contamination (V-38), K-32/K-33. Mục 1-9 là kế hoạch viết trước khi chạy; "đã thực hiện" xem mục 10.
 
 ## 1. Hiện trạng (đã có, không làm lại)
 
@@ -222,7 +223,7 @@ Những mục trên chưa có trong `DECISION_LOG.md`; ghi vào khi chủ dự �
 | dedup vòng 1 loại (đoạn) | 2.339 | 3.075 |
 | dedup vòng 2 loại (đoạn / văn bản) | 10.910 / 2.851 | 379.577 / 90.691 |
 | **giữ** (đoạn / văn bản / token Qwen3) | **555.055 / 148.543 / 632.049.770** | **1.713.396 / 426.809 / 2.220.432.333** |
-| segment CPT | 151.422 | chưa xuất (K-33) |
+| segment CPT | 151.422 (không còn dùng, không đẩy) | chưa xuất (K-33) |
 | RAM đỉnh mỗi phần | 2,8 GB | 4,8 GB |
 
 Vòng 2 chạy trên toàn kho (931.449 văn bản nhóm cpt, họ lớn nhất 53). Điểm đáng chú ý: legacy bị đánh trùng nhiều (90.691 văn bản) vì 128.553 văn bản legacy đã có bản hiện hành (K-30); tỷ lệ band D thấp hơn dự kiến (4,8% / 2,9%) nhờ ngưỡng NS-44. Lỗi gặp khi chạy: `ZeroDivisionError` trong `language.detect_mix` (phần 39), đã sửa. Đã đẩy lên HF (`README_vbpl.md`) và MinIO (`datacrawl/processed/phap_luat/cpu/`). Chưa làm: OCR PDF, tiền tố hiệu lực (V-35), contamination (V-38), quyết định K-32 / K-33.

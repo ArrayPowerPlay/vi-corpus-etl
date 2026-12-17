@@ -2,6 +2,8 @@
 
 Ngày đo: 2026-12-08. Đo trên toàn bộ bản tiếng Việt của cả hai (không lấy mẫu, trừ chỗ ghi rõ). Không sửa gì trong repo.
 
+> **Cập nhật 2026-12-17**: kết luận đã được chủ dự án chốt (NS-75, 2026-12-08): dùng FineWiki (B) cho `finewiki_vi`; đã có adapter + làm sạch (`vi_corpus/finewiki/`) và đã chạy cả kho (32 phần, 1.432.196 đoạn / 458,3M token Qwen3), giao MinIO `processed/finewiki_vi/cpu/`, chưa lên HF. Chi tiết xử lý: `SOURCES.md` mục "Xử lý `finewiki_vi`".
+
 - A = `wikimedia/wikipedia`, `20231101.vi`, revision `b04c8d1ceb2f5cd4588862100d08de323dccfbaa`
 - B = `HuggingFaceFW/finewiki`, `data/viwiki/`, revision `8bd13e72e6a002407649b3e898535f42ceb1aeb9`
 

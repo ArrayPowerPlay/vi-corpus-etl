@@ -2,21 +2,26 @@
 
 ETL xây **corpus tiếng Việt cho LLM** từ nhiều nguồn, có truy vết nguồn gốc (provenance) cho từng bản ghi. Mục tiêu và quy mô: hàng tỷ token sạch (mức làm việc ≥10B, W7), ≥95% truy vết nguồn, dedup exact + fuzzy, knowledge unit cho CPT / SFT / Hybrid.
 
-**Số token (đo 2026-12-08, token tiếng Việt Qwen3):** raw **139,36 tỷ** (14 nguồn), sau lọc ngôn ngữ / chất lượng / dedup **97,74 tỷ** (12 nguồn, ngoài SEA 5,98 tỷ); chưa qua stage `content`, chưa tính ~1,41 triệu trang chờ OCR. Chi tiết và cảnh báo (SEA chiếm ~94%, chất lượng SEA-LION-Pile v1): [`project/BAO_CAO_TOKEN_2026-12-08.html`](project/BAO_CAO_TOKEN_2026-12-08.html), [`project/PROGRESS.md`](project/PROGRESS.md) mục 1a.
+**Số token (đo 2026-12-08, token tiếng Việt Qwen3):** raw **139,36 tỷ** (14 nguồn), sau lọc ngôn ngữ / chất lượng / dedup **97,74 tỷ** (12 nguồn, ngoài SEA 5,98 tỷ); chưa qua stage `content`, chưa tính ~1,41 triệu trang chờ OCR. **Số đó là của 2026-12-08; các nguồn chạy sau đó (`fineweb2_vi` 53,79 tỷ, `bkai_news` 7,45 tỷ, `tmnam20_news` 0,67 tỷ, `hplt2_vi` 50,23 tỷ, `finewiki_vi` 0,46 tỷ, `stbook` 138,7M token, token mọi ngôn ngữ) chưa nằm trong báo cáo**, xem bảng dưới và [`sources/SOURCES.md`](sources/SOURCES.md). Chi tiết và cảnh báo (SEA chiếm ~94%, chất lượng SEA-LION-Pile v1): [`project/BAO_CAO_TOKEN_2026-12-08.html`](project/BAO_CAO_TOKEN_2026-12-08.html), [`project/PROGRESS.md`](project/PROGRESS.md) mục 1a.
 
-| Nguồn | Nội dung | Trạng thái (2026-12-08) |
+| Nguồn | Nội dung | Trạng thái (2026-12-17) |
 |---|---|---|
 | SEA (3 bộ của AI Singapore) | Văn bản web + hội thoại instruct, phần tiếng Việt | **Tải** xong (Phần A); pipeline chung cả kho **xong** (127,8 triệu đoạn / 91,76 tỷ token); MinIO đủ, HF còn thiếu 64/128 file `sea_lion_pile_v1` |
-| stbook.vn | Sách NXB Chính trị quốc gia Sự thật (PDF dạng ảnh) | Đã tải; **OCR** chuỗi VLM xong 701/744 sách (Phần B); pipeline chung mới chạy mẫu; trước khi OCR lại đọc `docs/sources/STBOOK_OCR.md` |
-| Giáo trình (Google Drive) | Giáo trình đại học 16 ngành (PDF, pptx, ...), tải bằng rclone | **Đợt 1 xong**: OCR GPU + pipeline CPU, giữ 54.650 đoạn / 63,33 triệu token (`docs/project/PROGRESS.md` mục 1c; code và GT-xx ở nhánh `giao_trinh_pipeline-tu`, đã merge vào `main`). Đợt 2 đang làm |
+| stbook.vn | Sách NXB Chính trị quốc gia Sự thật (PDF dạng ảnh) | Đã tải; **OCR** chuỗi VLM xong 701/744 sách (Phần B); pipeline CPU cả kho xong (16 phần, 121.113 đoạn / 138,7M token, đã đẩy MinIO; HF chưa); trước khi OCR lại đọc `docs/sources/STBOOK_OCR.md` |
+| Giáo trình (Google Drive) | Giáo trình đại học 16 ngành (PDF, pptx, ...), tải bằng rclone | **Đợt 1 xong**: OCR GPU + pipeline CPU, giữ 54.650 đoạn / 63,33 triệu token (`docs/project/PROGRESS.md` mục 1c; code và GT-xx ở nhánh `giao_trinh_pipeline-tu`, đã merge vào `main`). Đợt 2 (`giao_trinh_bo_sung_v1`) đang làm ở phiên khác |
 | VJOL | Bài báo khoa học (PDF theo năm + metadata tạp chí), chỉ xử lý | **Trích text + làm sạch** (Phần G); lớp chữ + pipeline CPU cả kho xong (905.636 đoạn / 1,02 tỷ token), OCR GPU chờ |
 | VISTA | Bài báo khoa học (PDF), chỉ xử lý, dùng chung bộ xử lý với VJOL | Code xong, pipeline CPU cả kho xong (194.432 đoạn / ~217M token, Phần H); OCR GPU chờ |
 | `phap_luat` + `vbpl` | Văn bản pháp luật: dataset HF + crawl vbpl.vn | **Xong bản CPU** (2026-11-28): 555.055 đoạn / 632M token; `phap_luat_legacy` 1,71 triệu đoạn / 2,22 tỉ token; đã đẩy HF + MinIO |
 | `anle` | Bản án, án lệ (anle.toaan.gov.vn) | **Xong bản CPU** (2026-12-04): 11.685 đoạn / 1.661 văn bản / 12,99M token; 137 văn bản chờ OCR GPU |
 | `tulieuvankien` | Văn kiện Đảng, pháp luật, sách, tin (tulieuvankien.dangcongsan.vn) | Crawl xong (2026-12-02); **xong bản CPU chưa OCR** (2026-12-04): 94.439 đoạn / 112,99M token; 130.805 trang scan chờ OCR GPU |
 | `finepdfs_edu_vi`, `finepdfs_vi` | FinePDFs tiếng Việt (HF) | **Pipeline cả kho xong** (NS-59, NS-64..NS-70, `docs/design/FinePDFs.md` mục 13): 1,34 tỷ + 585 triệu token; đã đẩy MinIO, chưa lên HF |
-| `fineweb2_vi` | FineWeb-2 tiếng Việt (HF) | Có downloader + adapter; mới chạy thử 1/30 file (NS-72) |
-| Nguồn đã chọn, chưa có code | `finewiki_vi`, `luanvan_vnu` | Xem `docs/sources/SOURCES.md` (có bảng nguồn nào đã xong pipeline) |
+| `fineweb2_vi` | FineWeb-2 tiếng Việt (HF) | **Pipeline cả kho xong** (256 phần, NS-96): 55,19 triệu đoạn / 53,79 tỷ token; đã đẩy MinIO (raw + processed), HF chưa |
+| `finewiki_vi` | Wikipedia tiếng Việt (HF FineWiki) | **Xong** (32 phần): 1,43 triệu đoạn / 458,3M token; MinIO có, HF chưa |
+| `bkai_news`, `tmnam20_news` | Tin báo tiếng Việt (HF BKAINewsCorpus, tmnam20/Vietnamese-News) | **Xong cả kho** (2026-12-13, dedup toàn cục chung): 10,73 triệu đoạn / 7,45 tỷ token và 864.853 đoạn / 0,67 tỷ; MinIO raw + processed, HF chưa |
+| `hplt2_vi` | HPLT 2.0 `vie_Latn` (web, Common Crawl + Internet Archive) | **Xong cả kho** (1.000 phần, 2026-12-16, NS-106, NS-109): 57,55 triệu đoạn / 50,23 tỷ token (sau `content` + dedup toàn cục); MinIO raw + processed + interim, HF chưa; `docs/sources/HPLT2.md` |
+| Nguồn đã chọn, chưa có pipeline | `luanvan_vnu` (NS-71), HPLT 3.0 (chưa tải), `cbba_toaan` + `ccnews_vi` (mới có script tải `scripts/cbba/`, `scripts/ccnews/`, NS-88) | Xem `docs/sources/SOURCES.md` |
+
+Stage `content` (lọc từ khoá cờ bạc / người lớn, tầng 1) đã code và chạy cho `fineweb2_vi`, `bkai_news`, `tmnam20_news`, `hplt2_vi`; tầng mô hình (NS-91) chưa code: [`design/CONTENT_FILTER.md`](design/CONTENT_FILTER.md). Quy tắc đẩy (2026-12-04): chỉ đẩy đoạn sạch (parquet) sau dedup / `content`, không `cpt_segments`; MinIO chỉ data thuần, HF luôn có `README_<nguồn>.md`.
 
 ## Mục lục tài liệu (`docs/`)
 
@@ -27,10 +32,13 @@ ETL xây **corpus tiếng Việt cho LLM** từ nhiều nguồn, có truy vết 
 | | [`PROGRESS.md`](project/PROGRESS.md) | tiến độ so với bảng Milestone W1–W8 |
 | | [`ROADMAP.md`](project/ROADMAP.md) | lộ trình theo tuần + thứ tự triển khai code |
 | | [`TASKS.md`](project/TASKS.md) | việc cần chốt (K), cần đo (E), cần code (L) cho pipeline CPT + SFT |
-| | [`BAO_CAO_TOKEN_2026-12-08.html`](project/BAO_CAO_TOKEN_2026-12-08.html) | token tiếng Việt theo nguồn, raw và sau xử lý (số chuẩn hiện hành; mở bằng trình duyệt) |
+| | [`BAO_CAO_TOKEN_2026-12-08.html`](project/BAO_CAO_TOKEN_2026-12-08.html) | token tiếng Việt theo nguồn, raw và sau xử lý (số chuẩn của 14 nguồn tới 2026-12-08; mở bằng trình duyệt) |
+| | [`DU_KIEN_TOKEN_2026-12-11.html`](project/DU_KIEN_TOKEN_2026-12-11.html) | báo cáo dự kiến token, phân loại nguồn, chất lượng A–D, pipeline chung + vòng lặp xử lý từng nguồn, stage `content` (NS-89..NS-95) |
+| | [`BAO_CAO_TUAN_2026-12-04.html`](project/BAO_CAO_TUAN_2026-12-04.html) | báo cáo tuần 2026-12-04 |
 | | [`SERVER_TASK.md`](project/SERVER_TASK.md) | việc phải chạy trên GPU server, lệnh + cách đọc kết quả (S-0 … S-29; S-31 của giáo trình, GT-15, nằm ở nhánh `giao_trinh_pipeline-tu`) |
 | `design/` | [`PROJECT_ARCHITECTURE.md`](design/PROJECT_ARCHITECTURE.md) | cây thư mục code, cấu trúc `data/`, luồng từng nguồn |
 | | [`PIPELINE.md`](design/PIPELINE.md) | thiết kế pipeline chung, sơ đồ, các đợt thay đổi |
+| | [`CONTENT_FILTER.md`](design/CONTENT_FILTER.md) | ý tưởng + trạng thái stage `content` (lọc rác, nhạy cảm; tầng 1 từ khoá đã code, tầng mô hình chưa; NS-91, NS-93, NS-94) |
 | | [`QUY_TRINH_XU_LY_NGUON.md`](design/QUY_TRINH_XU_LY_NGUON.md) | **quy trình chuẩn xử lý một nguồn**: vòng lặp chạy mẫu - đọc kiểm - sửa, chạy cả kho, hỏi chủ dự án, đẩy raw + processed lên MinIO |
 | | [`FinePDFs.md`](design/FinePDFs.md), [`VJOL.md`](design/VJOL.md), [`VISTA.md`](design/VISTA.md) | pipeline chi tiết từng nguồn PDF (có sơ đồ Mermaid): FinePDFs (thiết kế + code F0–F2, đã chạy cả kho), VJOL, VISTA (đã chạy cả kho bằng CPU) |
 | `sources/` | [`SOURCES.md`](sources/SOURCES.md) | danh mục nguồn đã chọn (owner, license, domain, trạng thái) |
@@ -41,14 +49,15 @@ ETL xây **corpus tiếng Việt cho LLM** từ nhiều nguồn, có truy vết 
 | | [`TMNAM20_NEWS.md`](sources/TMNAM20_NEWS.md) | `tmnam20_news`: dữ liệu, luật làm sạch 8 báo, nhật ký 4 vòng, đối chiếu tiêu chí dừng, còn lại |
 | | [`HPLT2.md`](sources/HPLT2.md) | `hplt2_vi`: dữ liệu, luật làm sạch và lọc trang spam, nhật ký 5 vòng, việc chờ duyệt trước khi chạy cả kho |
 | | [`GIAO_TRINH.md`](sources/GIAO_TRINH.md), [`VISTA.md`](sources/VISTA.md), [`PHAP_LUAT.md`](sources/PHAP_LUAT.md), [`ANLE.md`](sources/ANLE.md), [`TULIEUVANKIEN_INSPECT.md`](sources/TULIEUVANKIEN_INSPECT.md), [`STBOOK_OCR.md`](sources/STBOOK_OCR.md) | chiến lược / kế hoạch / khảo sát xử lý từng nguồn |
-| | [`read_me/`](sources/read_me/) (`README_vbpl.md`, `README_anle.md`, `README_tulieuvankien.md`, `README_sea.md`, `README_finepdfs.md`) | README từng nguồn đẩy kèm lên Hugging Face (sơ đồ pipeline + cách xử lý); `README_giao_trinh.md` có trên nhánh `main`, chưa có ở nhánh `pipeline`; `README_vista_vjol.md` đã đẩy lên HF nhưng **chưa có bản trong repo** |
+| | [`read_me/`](sources/read_me/) (`README_vbpl.md`, `README_anle.md`, `README_tulieuvankien.md`, `README_sea.md`, `README_finepdfs.md`, `README_giao_trinh.md`) | README từng nguồn đẩy kèm lên Hugging Face (sơ đồ pipeline + cách xử lý); `README_vista_vjol.md` đã đẩy lên HF nhưng **chưa có bản trong repo** |
 | | [`PERMISSION_EMAILS.md`](sources/PERMISSION_EMAILS.md) | thư xin phép dữ liệu (bản nháp, chờ duyệt) |
+| | [`NGUON_DU_LIEU.html`](sources/html/NGUON_DU_LIEU.html), [`TULIEUVANKIEN_INSPECT.html`](sources/html/TULIEUVANKIEN_INSPECT.html) | trang HTML tổng hợp nguồn dữ liệu và khảo sát tulieuvankien (mở bằng trình duyệt) |
 | | [`VJOL_PIPELINE.html`](sources/html/VJOL_PIPELINE.html) | trang giải thích pipeline VJOL (mở bằng trình duyệt) |
 | | [`VBPL_CRAWL_REPORT.html`](sources/html/VBPL_CRAWL_REPORT.html) | báo cáo thí nghiệm chiến lược crawl vbpl.vn: so sánh cách lấy dữ liệu, rate limit, chống crawl, quy mô, thời gian (NS-23; mở bằng trình duyệt) |
 | | [`CC_C4_KHAO_SAT.html`](sources/html/CC_C4_KHAO_SAT.html) | khảo sát Common Crawl, C4/mC4 và các bộ tiếng Việt dẫn xuất (CC-100, OSCAR, CulturaX, MADLAD, HPLT, FineWeb-2, SEA, Viettel, BKAI...): nguồn gốc, hậu xử lý, quy mô (văn bản / GB / token), đo mẫu, có hợp huấn luyện LLM nội bộ không (2026-12-04; mở bằng trình duyệt) |
 | `training/` | [`SUGGESTION_v2.md`](training/SUGGESTION_v2.md) | đề xuất pipeline CPT + SFT đầy đủ (bản hiện hành, chưa phải quyết định) |
 | | [`SUGGESTION.md`](training/SUGGESTION.md) | bản đề xuất đầu tiên + thuật ngữ |
-| `diagrams/` | `*.svg` | sơ đồ luồng chính và luồng con (`scripts/draw_diagrams.py` vẽ lại 00–08, 22, 23, 24, 25) |
+| `diagrams/` | `*.svg` | sơ đồ luồng chính và luồng con (`scripts/draw_diagrams.py` vẽ lại 00–08, 22, 23, 24, 25, 27) |
 
 Quy ước: mọi file `.md` trừ `CLAUDE.md` nằm trong `docs/`; quyết định mới ghi vào `project/DECISION_LOG.md`.
 
@@ -454,7 +463,7 @@ Mục đích: kiểm tra pipeline và chất lượng dữ liệu trước khi c
 | 3 | `language` | Nhận diện ngôn ngữ bằng fastText `lid.176` theo từng đoạn văn, ghi `lang_mix` — **song song CPU** | `03_language.parquet` |
 | 4 | `quality` | Số đo, điểm 0–100, band A/B/C/D, reason code — **song song CPU** | `04_quality.parquet` |
 | 5 | `dedup` | Trùng theo văn bản: chính xác + gần trùng (MinHash) + văn bản nằm trong văn bản lớn hơn, rồi trùng chính xác theo đoạn; cổng quyền chỉ gắn nhãn. Ghi kho dấu vân tay cho dedup vòng 2 | `05_dedup.parquet`, `<data-root>/state/dedup_index/<nguồn>/<run>.parquet` |
-| 5b | `content` (**kế hoạch**, K-34 / K-35, NS-55; chưa có code) | Lọc nội dung người lớn / cờ bạc / thù ghét / công kích: đổi `status` `kept` → `rejected:content`. Chen giữa `dedup` và `embed` / `finalize`, nên nguồn đã chạy full chỉ cần chạy stage này + `finalize` | cập nhật `status` trong `05_dedup.parquet` |
+| 5b | `content` (K-34 / K-35, NS-53 / NS-55; **tầng 1 từ khoá đã code** `vi_corpus/pipeline/content.py`, cấu hình `configs/content/keywords.json`; tầng mô hình theo NS-91 chưa code, `docs/design/CONTENT_FILTER.md`) | Lọc nội dung người lớn / cờ bạc (thù ghét / công kích chưa): đổi `status` `kept` → `rejected:content`. Chen giữa `dedup` và `embed` / `finalize`, nên nguồn đã chạy full chỉ cần chạy stage này + `finalize` | file nhỏ `05b_content.parquet` (áp lên `05_dedup` khi đọc) |
 | 6 | `embed` | Vector hóa văn bản — **song song nhiều GPU** | `06_embeddings.parquet` |
 | 7 | `reduce` | Gom cụm HDBSCAN trên embedding gốc; PCA + UMAP xuống 2D chỉ để vẽ (cuML nếu có, không thì scikit-learn/umap-learn) | `07_reduced.parquet` |
 | 8 | `finalize` | Áp verdict dedup toàn cục, bộ sạch, quét nhiễm benchmark, audit, bản đồ plotly, báo cáo; **knowledge unit + segment CPT chỉ sinh khi KHÔNG có `--no-knowledge`** (từ 2026-12-04 mặc định tắt trong `make pipeline-cpu`, không nguồn nào được dựng hay đẩy `cpt_segments`) | `clean.parquet`, `audit.json`, `report.html` (đã nhúng bản đồ); thêm `knowledge_units.parquet`, `cpt_segments.parquet` nếu không có `--no-knowledge` |
@@ -511,6 +520,7 @@ uv run python scripts/run_pipeline.py $R --until prepare      # 2. chuẩn hóa 
 uv run python scripts/run_pipeline.py $R --until language     # 3. ngôn ngữ
 uv run python scripts/run_pipeline.py $R --until quality      # 4. chất lượng
 uv run python scripts/run_pipeline.py $R --until dedup        # 5. loại trùng
+uv run python scripts/run_pipeline.py $R --until content      # 5b. lọc nội dung (từ khoá cờ bạc / người lớn)
 uv run python scripts/run_pipeline.py $R --until embed        # 6. embedding (GPU)
 uv run python scripts/run_pipeline.py $R --until reduce       # 7. giảm chiều + gom cụm
 uv run python scripts/run_pipeline.py $R                      # 8. finalize: bộ sạch + bản đồ + report
@@ -786,7 +796,7 @@ uv run python scripts/vista/producer_survey.py --data-root /duong/dan/data # pro
 **Pipeline chung trên cả kho, chỉ CPU, chia phần** (PP-01, PP-03; S-28):
 
 ```bash
-make pipeline-cpu ROOT=<data-root> [JOBS=128] [SHARDS=128] [SOURCES="vjol vista"] [PIPE_ARGS="..."] [STEP=all|shards|dedup|finalize|summary]
+make pipeline-cpu ROOT=<data-root> [JOBS=128] [SHARDS=128] [SOURCES="vjol vista"] [PIPE_ARGS="..."] [STEP=all|shards|dedup|content|finalize|summary]
 make pipeline-progress ROOT=<data-root> [SHARDS=128]     # tiến độ + giờ dự kiến xong, chỉ đọc file
 # tương đương từng phần: scripts/run_pipeline.py --mix vjol=... --take-all --shard I/N --until dedup; scripts/dedup_global.py; rồi --global-verdict
 ```

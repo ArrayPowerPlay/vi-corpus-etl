@@ -1,6 +1,8 @@
 # Chiến lược lấy `wiki_vi`, `fineweb2_vi`, `luanvan_vnu`
 
 > Viết 2026-12-08. **Đề xuất, chưa chốt, chưa có code, chưa tải cả kho.** Số đo lấy từ mẫu nhỏ trong ngày; chỗ nào ước tính hoặc chưa đo thì ghi rõ.
+>
+> **Cập nhật 2026-12-17**: phần đề xuất trên đã đổi. `wiki_vi` đã chốt là `finewiki_vi` (NS-75) và `fineweb2_vi` đã tải đủ; cả hai **đã chạy cả kho** (`finewiki_vi` 1.432.196 đoạn / 458,3M token; `fineweb2_vi` 55.187.917 đoạn / 53,79 tỉ) và giao MinIO (xem `SOURCES.md`). `luanvan_vnu` vẫn chưa có code, làm sau (NS-71). Các câu "chưa có code, chưa tải" bên dưới là tình trạng lúc viết.
 
 ## 0. Tóm tắt
 

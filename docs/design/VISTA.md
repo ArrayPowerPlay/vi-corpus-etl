@@ -109,7 +109,7 @@ Bản đồ VJOL / VISTA đã vẽ: `docs/diagrams/22_vjol_vista.svg` (từ PDF 
 | V2 | Đo trên CPU trước khi tốn GPU: tỷ lệ trang bị gắn cờ theo producer, độ trùng tóm tắt ↔ trang đầu, đếm PDF cả số tạp chí | ⬜ chưa làm |
 | V3 | Trích mẫu 3.000 PDF trên 4 GPU **sau** lượt GPU của VJOL; đo trang/giây thật; `font_canary` + `learn_tone_shift` riêng; pipeline `vista_10k`; đọc tay 30 bài | ⬜ |
 | V4 | Trích text cả kho trên GPU (~273.000 PDF, ~45 giờ ước) | ⬜ chờ PP-04 |
-| V5 | Pipeline cả kho + dedup vòng 2 chung với VJOL, báo cáo phần trùng | 🟡 bản CPU thử đã chạy; bản cuối chờ V4 |
+| V5 | Pipeline cả kho + dedup vòng 2 chung với VJOL, báo cáo phần trùng | 🟡 bản CPU thử đã chạy (giữ 194.432 đoạn / ~217M token, đã đẩy HF; trạng thái không đổi tới 2026-12-17); bản cuối chờ V4 |
 
 Chạy từng bước: `scripts/vista/run_vista.sh <check|survey|sample-extract|sample-pipeline|full-extract|full-pipeline|dedup|summary>` (S-26). Chạy toàn kho bằng CPU: `make count-ocr ROOT=<root> SOURCES="vista"` rồi `make pipeline-cpu ROOT=<root> SOURCES="vista" SHARDS=128` (S-27, S-28). `--shard I/N` chia PDF theo sha256 thành N lần chạy độc lập vừa RAM; `dedup_global.py` gộp rồi mỗi phần chạy lại với `--global-verdict`.
 

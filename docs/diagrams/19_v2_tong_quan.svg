@@ -13,7 +13,7 @@
 <rect x="36" y="106" width="968" height="132" rx="10" fill="#f6f7f9" stroke="#d5dbe3"/>
 <text x="48" y="126" font-size="13" font-weight="700" fill="#52514e" xml:space="preserve">Tầng 0 · Thu thập + trích chữ (mỗi nguồn một thư mục)</text>
 <text x="520.0" y="34.0" text-anchor="middle" font-size="19" font-weight="700" fill="#1b2733" xml:space="preserve">Tổng quan pipeline v2: từ nguồn thô tới gói dữ liệu CPT / SFT và thí nghiệm</text>
-<text x="520.0" y="58.0" text-anchor="middle" font-size="12" font-weight="400" fill="#52514e" xml:space="preserve">Tầng 0–2 độc lập với model (giữ lâu dài); Tầng 3 dựng lại khi đổi model; Tầng 4 là thí nghiệm W6–W8 để chứng minh dữ liệu có ích</text>
+<text x="520.0" y="58.0" text-anchor="middle" font-size="12" font-weight="400" fill="#52514e" xml:space="preserve">Đề xuất, chưa triển khai (quy tắc 2026-12-04: chỉ đẩy clean chunks sau dedup/content). Tầng 0–2 độc lập với model; Tầng 3 dựng lại khi đổi model; Tầng 4 là thí nghiệm W6–W8 để chứng minh dữ liệu có ích</text>
 <rect x="40" y="80" width="16" height="16" rx="3" fill="#eef2f7" stroke="#7a8aa0" stroke-width="1.5"/>
 <text x="62.0" y="93.0" text-anchor="start" font-size="12" font-weight="400" fill="#1b2733" xml:space="preserve">đã có, đã chạy</text>
 <rect x="188.8" y="80" width="16" height="16" rx="3" fill="#e9f5ee" stroke="#3f9b6b" stroke-width="1.5"/>

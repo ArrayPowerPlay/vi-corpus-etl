@@ -1,6 +1,8 @@
 # Bước `content`: lọc dữ liệu rác và nhạy cảm (ý tưởng chính)
 
-Ngày 2026-12-11. **Chủ dự án đã đồng ý cách làm (NS-91), chưa viết code.** Còn 2 điểm chưa chốt (mục 6). Liên quan: K-34, K-35, FW-09, FW-10.
+Ngày 2026-12-11 (cập nhật trạng thái 2026-12-17). **Chủ dự án đã đồng ý cách làm (NS-91); tầng mô hình (mục 3) chưa viết code.** Còn 2 điểm chưa chốt (mục 6). Liên quan: K-34, K-35, FW-09, FW-10.
+
+**Trạng thái thực tế 2026-12-17:** chỉ có **tầng 1 luật** (`vi_corpus/pipeline/content.py`, `configs/content/keywords.json`: mật độ cụm từ cờ bạc / người lớn, ra file `05b_content.parquet`, reason `content_gambling` / `content_adult`; thêm lớp lọc rác web `configs/content/web_junk_fineweb2.json` + `vi_corpus/fineweb2/junk.py` cho nguồn web, `vi_corpus/hplt2/doorway.py` cho trang spam của HPLT). Tầng này đã chạy trong lần chạy cả kho của `fineweb2_vi`, `bkai_news`, `tmnam20_news`, `hplt2_vi` (hplt2: `content` loại 5,63 triệu đoạn trên 120,81 triệu, 4,7%). SEA và các nguồn đã giao trước 2026-12-08 chưa qua `content`. Chưa có: mô hình nhỏ, nhãn LLM, lọc thù ghét / quảng cáo bằng mô hình, kiểm 1 triệu đoạn. Chi tiết tầng 1: `docs/design/PIPELINE.md` mục 10.
 
 **Đề xuất ngắn gọn:** cho một LLM chấm khoảng 150.000 đoạn mẫu, dùng các nhãn đó dạy một mô hình nhỏ (kiểu BERT), rồi mô hình nhỏ chấm cả kho. Các luật từ khoá đang có vẫn giữ.
 
