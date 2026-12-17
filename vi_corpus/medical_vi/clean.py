@@ -188,7 +188,7 @@ _CREDIT_ANS = re.compile(r"\s*Được giải đáp bởi (?:(?:Thạc sĩ|Tiế
 
 
 def drop_credits(text: str) -> str:
-    """Bỏ dòng ghi tên bác sĩ tư vấn / giải đáp (không giúp việc huấn luyện, NS-109): "Bài viết được tư vấn chuyên môn bởi ... Vinmec ..." và "Được giải đáp bởi Bác sĩ ..."."""
+    """Bỏ dòng ghi tên bác sĩ tư vấn / giải đáp (không giúp việc huấn luyện, NS-112): "Bài viết được tư vấn chuyên môn bởi ... Vinmec ..." và "Được giải đáp bởi Bác sĩ ..."."""
     if "chuyên môn" in text:
         text = _CREDIT_LEAD.sub("", text)
     if "Được giải đáp bởi" in text:

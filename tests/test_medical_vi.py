@@ -109,7 +109,7 @@ def test_dinh_danh_content_chi_them_khoa_khi_co_medical() -> None:
 
 
 def test_xem_them_dinh_lien_va_dong_danh_so() -> None:
-    """Soát NS-109: 'Xem thêm:<Tiêu đề>' dính liền bị bỏ; dòng đánh số không bị nối vào chú thích ảnh; từ phiên âm không bị cắt."""
+    """Soát NS-112: 'Xem thêm:<Tiêu đề>' dính liền bị bỏ; dòng đánh số không bị nối vào chú thích ảnh; từ phiên âm không bị cắt."""
     assert C.drop_see_more("điều trị muộn. Xem thêm:Hướng dẫn chẩn đoán tiêu cơ vân cấp") == "điều trị muộn."
     assert C.drop_see_more("tăng 36 lần [4]. Xem thêm:Liệu pháp CAR-T. Ngành đang phát triển.") == "tăng 36 lần [4]. Ngành đang phát triển."
     assert "Xem thêm:\nChụp" in C.drop_see_more("kỹ càng. (Xem thêm:\nChụp PET/CT có hại không?)")  # dạng có xuống dòng: giữ
@@ -119,7 +119,7 @@ def test_xem_them_dinh_lien_va_dong_danh_so() -> None:
 
 
 def test_bo_ten_bac_si_tu_van() -> None:
-    """Dòng ghi tên bác sĩ tư vấn / giải đáp bị bỏ, nội dung y khoa liền sau giữ nguyên (NS-109, chủ dự án chốt)."""
+    """Dòng ghi tên bác sĩ tư vấn / giải đáp bị bỏ, nội dung y khoa liền sau giữ nguyên (NS-112, chủ dự án chốt)."""
     a = C.drop_credits("Bài viết được tư vấn chuyên môn bởi Thạc sĩ, Bác sĩ Đặng Huy Toàn - Bác sĩ Nhi - Khoa Nhi - Bệnh viện Đa khoa Quốc tế Vinmec Nha Trang Hầu hết các bé lười ăn.")
     assert a == "Hầu hết các bé lười ăn."
     b = C.drop_credits("Viêm tai giữa ở trẻ Được giải đáp bởi Bác sĩ Nguyễn Thu Hà. Chào bạn, rất vui.")

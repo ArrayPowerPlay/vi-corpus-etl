@@ -1,6 +1,6 @@
 # medical_vi: bài y tế `quannguyen204/vietnamese_medical_corpus_dataset`
 
-Trạng thái (2026-12-16): code + 6 vòng mẫu + subagent soát xong; chủ dự án duyệt chạy cả kho (NS-110); **đã chạy cả kho** (16 shard CPU, dedup toàn cục, finalize): `medical_vi_full_s{0..15}of16`, **76.720 đoạn / 80,81 triệu token Qwen3, 100% tiếng Việt, mọi doc_id duy nhất, lineage 100%**, band A 75.967 / B 742 / C 11. Chưa đẩy MinIO (chờ chủ dự án xác nhận), không đẩy HF.
+Trạng thái (2026-12-16): code + 6 vòng mẫu + subagent soát xong; chủ dự án duyệt chạy cả kho (NS-113); **đã chạy cả kho** (16 shard CPU, dedup toàn cục, finalize): `medical_vi_full_s{0..15}of16`, **76.720 đoạn / 80,81 triệu token Qwen3, 100% tiếng Việt, mọi doc_id duy nhất, lineage 100%**, band A 75.967 / B 742 / C 11. Chưa đẩy MinIO (chờ chủ dự án xác nhận), không đẩy HF.
 
 ## 1. Nguồn
 
@@ -25,7 +25,7 @@ Thành phần (trên 87.574 bài khác nhau): Vinmec ~26 nghìn bài nhắc tên
 Văn bản của bản ghi = cột `content`; `title` giữ trong `meta`. Ingest `parquet_rg` chia theo row group (`k % N`), `doc_id` theo số dòng trong file.
 
 1. `clean.py` (`CLEAN_VERSION` 9), theo thứ tự: NFC -> `reflow` (nối dòng bị ngắt quanh liên kết, nối chữ cái đầu từ bị tách sang dòng riêng: "m" + "áy") -> `cut_longchau_footer` (menu, "Đã kiểm duyệt nội dung", danh sách "Các bài viết liên quan") -> `drop_cta_and_repeats` (hai mẫu mời đặt lịch của Vinmec, câu có dấu hiệu mạnh như HOTLINE / MyVinmec / "tải ứng dụng", câu lặp liền nhau) -> `drop_see_more` (đuôi "XEM THÊM", khối "XEM THÊM:<tiêu đề>" chen giữa bài, dòng "Xem thêm: ...") -> `drop_credits` (dòng "Bài viết được tư vấn / tham vấn chuyên môn bởi <bác sĩ ... Vinmec>" và "Được giải đáp bởi Bác sĩ ..."; chủ dự án chốt bỏ vì không giúp việc huấn luyện) -> `drop_asker` (tên + năm sinh người hỏi trước "Trả lời") -> `split_glued` -> che thông tin cá nhân dùng chung với HPLT 2.0 (`hplt2.pii`).
-2. `glue.py` (`GLUE_VERSION` 5): tách chữ dính ("thainhững" -> "thai những", "virusviêm" -> "virus viêm"). Chỉ tách khi cách tách duy nhất và mọi mảnh là âm tiết tiếng Việt hợp lệ (kiểm theo phụ âm đầu + vần + phụ âm cuối + thanh), hoặc khi một mảnh nằm trong danh sách đóng `FOREIGN_TERMS` (thuật ngữ / tên nước ngoài hay gặp). Lần thử đầu đoán "từ nước ngoài" theo hình dạng chữ sai nhiều ("vàinsulin" -> "vài nsulin"), nên bỏ. Sau soát (NS-109): chỉ nhận cách tách 2 mảnh, mảnh không dấu dài >= 3 chữ, không lẫn hoa thường giữa mảnh, và danh sách `KEEP_WHOLE` (magiê, nitơ, nơron, sôcôla, canxi...); trước đó "magiê" -> "ma giê", "Khốiu" -> "Khố iu". Mức sửa ~3,9 lần / 1.000 từ.
+2. `glue.py` (`GLUE_VERSION` 5): tách chữ dính ("thainhững" -> "thai những", "virusviêm" -> "virus viêm"). Chỉ tách khi cách tách duy nhất và mọi mảnh là âm tiết tiếng Việt hợp lệ (kiểm theo phụ âm đầu + vần + phụ âm cuối + thanh), hoặc khi một mảnh nằm trong danh sách đóng `FOREIGN_TERMS` (thuật ngữ / tên nước ngoài hay gặp). Lần thử đầu đoán "từ nước ngoài" theo hình dạng chữ sai nhiều ("vàinsulin" -> "vài nsulin"), nên bỏ. Sau soát (NS-112): chỉ nhận cách tách 2 mảnh, mảnh không dấu dài >= 3 chữ, không lẫn hoa thường giữa mảnh, và danh sách `KEEP_WHOLE` (magiê, nitơ, nơron, sôcôla, canxi...); trước đó "magiê" -> "ma giê", "Khốiu" -> "Khố iu". Mức sửa ~3,9 lần / 1.000 từ.
 3. `page_kind()` đọc chữ gốc (trước khi làm sạch), ghi `meta.page_kind`: `profile` (hồ sơ bác sĩ / chuyên gia "(Tư vấn từ xa)"), `clinic` (trang cơ sở, bài liệt kê cơ sở kèm "Địa chỉ: / Giờ làm việc:", trang gói khám, lời mời đặt lịch BookingCare) hoặc rỗng.
 4. Profile `PROFILES["medical_vi"]`: `web_checks`, `take_all`, `cross_line_clean=False` (**bắt buộc**: 42% dòng là nội dung lặp, xoá dòng lặp xuyên văn bản sẽ xoá nhầm), `nodiac_hard` 0,05. `SOURCE_PRIORITY` 13.
 5. Stage `content` (`vi_corpus/medical_vi/provider.py`, `PROVIDER_VERSION` 1): đoạn của bài `profile` / `clinic` bị loại với mã `content_provider_ad`. Nguồn này được **miễn** chấm từ khoá người lớn / cờ bạc (`EXTRA_EXEMPT` trong `content.py`) vì bài sức khỏe sinh sản dính từ khoá.
@@ -73,7 +73,7 @@ Ghi chú đọc kiểm (Claude đọc tay; mẫu nhỏ, sai số lớn, không p
 
 ## 6. Chưa làm / chờ quyết định
 
-Xem báo cáo cuối vòng gửi chủ dự án. Mục "*Claude chọn, chờ duyệt*" ghi ở `DECISION_LOG.md` (NS-109).
+Xem báo cáo cuối vòng gửi chủ dự án. Mục "*Claude chọn, chờ duyệt*" ghi ở `DECISION_LOG.md` (NS-112).
 
 ## 7. Chạy cả kho (2026-12-16)
 
