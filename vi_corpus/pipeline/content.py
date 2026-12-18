@@ -57,6 +57,11 @@ SIDE_SCHEMA = pa.schema([
 ])
 
 
+# Nguồn miễn thêm bằng code (không sửa keywords.json: mã băm file đó nằm trong vân tay stage content của mọi nguồn đã chạy, NS-96).
+# Rỗng: tcvn_qcvn KHÔNG miễn (chủ dự án 2026-12-18: mọi nguồn mới đi qua stage content để sau này thêm bộ lọc mới thì tự áp dụng, NS-119).
+CODE_EXEMPT: frozenset[str] = frozenset()
+
+
 class Lexicon:
     """Danh sách cụm từ + ngưỡng của mọi nhóm, đọc từ file JSON (xem configs/content/keywords.json)."""
 
@@ -64,7 +69,7 @@ class Lexicon:
         """Dựng biểu thức khớp từ dict cấu hình."""
         self.version = str(data["version"])
         self.word_floor = int(data.get("word_floor", 150))
-        self.exempt = frozenset(data.get("exempt_sources", ()))  # nguồn tuyển chọn (luật, bài báo khoa học, sách): không chấm
+        self.exempt = frozenset(data.get("exempt_sources", ())) | CODE_EXEMPT  # nguồn tuyển chọn (luật, bài báo khoa học, sách): không chấm
         self.categories: dict[str, dict] = {}
         weights: dict[str, tuple[str, float, bool]] = {}
         self.context: dict[str, re.Pattern] = {}

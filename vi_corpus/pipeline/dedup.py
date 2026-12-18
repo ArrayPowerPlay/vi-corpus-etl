@@ -105,6 +105,8 @@ def doc_ident(meta: dict) -> str:
     "số" là nhóm chữ số ĐẦU TIÊN của số hiệu (bỏ số 0 đầu), nên "63/2016/QD-UBND", "63/2016/QĐ-UBND," đều là "63": cùng một văn bản đăng
     nhiều lần thường chỉ khác cách viết phần chữ. "ngày" dạng yyyy-mm-dd. Thiếu số hiệu hoặc năm thì trả "" (chưa rõ).
     """
+    if meta.get("ident_override") is not None:  # nguồn tự dựng định danh (tcvn_qcvn: số + phần + năm từ tiêu đề, không có ngày ban hành)
+        return str(meta["ident_override"])
     number = re.search(r"\d+", str(meta.get("so_hieu") or meta.get("document_number") or ""))
     m = _DATE.search(str(meta.get("ngay_ban_hanh") or meta.get("issuance_date") or ""))
     if not number or not m:
