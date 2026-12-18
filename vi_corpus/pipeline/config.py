@@ -146,9 +146,18 @@ PROFILES["bkai_news"] = SourceProfile(web_checks=True, cross_line_clean=False, t
 # Văn bản dưới 320 từ chỉ bị loại khi trùng y hệt (NS-80); cái giá: vài cặp gần trùng thật ngắn (vd 285 từ) không bị gộp.
 PROFILES["tmnam20_news"] = SourceProfile(web_checks=True, cross_line_clean=False, take_all=True, min_words=60, nodiac_hard=0.05, fuzzy_min_words=320)
 
+# ccnews_vi (CCN-01): tin của ~340 báo (CC-NEWS), chữ báo thật; rác của trang bỏ ở adapter bằng khuôn học theo báo (vi_corpus/ccnews/clean.py). Hồ sơ như bkai_news
+# (min_words 60, nodiac_hard 0,05). fuzzy_min_words 320 như tmnam20_news: bản tin dựng theo khuôn (giá vàng, kết quả xổ số, tỷ giá) chỉ khác số, dễ gộp nhầm.
+PROFILES["ccnews_vi"] = SourceProfile(web_checks=True, cross_line_clean=False, take_all=True, min_words=60, nodiac_hard=0.05, fuzzy_min_words=320)
+
 # hplt2_vi (HPLT 2.0 cleaned): web chung như fineweb2_vi nên cùng hồ sơ. min_words để mặc định (bộ cleaned đã bỏ bài rất ngắn).
 # junk_min_share 0,05 (đọc mẫu vòng 1): 29 / 32 đoạn math_font_junk có dưới 5% chữ Thái / Ả Rập / Ấn Độ, gồm bài Wikipedia, bài Phật học trích chữ gốc.
 PROFILES["hplt2_vi"] = SourceProfile(web_checks=True, cross_line_clean=False, take_all=True, nodiac_hard=0.05, junk_min_share=0.05)
+
+# cbba_toaan (CB-03): bản án cổng congbobanan, chữ đã làm sạch ở adapter (vi_corpus/cbba/clean.py); cùng hồ sơ với anle (khuôn bản án lặp là nội dung, ngưỡng pháp luật nới,
+# dedup mờ theo định danh số hiệu + toà + ngày, nên bản trùng với anle cũng bị gộp). Ngưỡng là điểm khởi đầu, chưa kiểm trên dữ liệu thật (vòng 1).
+PROFILES["cbba_toaan"] = SourceProfile(min_words=30, cross_line_clean=False, min_alpha=0.35, rep_soft=0.5, rep_hard=0.9,
+                                       rep_raw_hard=0.9, digit_soft=0.45, dedup_ident=True, take_all=True)
 
 # finewiki_vi (WK-02, FineWiki): bài bách khoa đã làm sạch ở adapter (vi_corpus/finewiki/clean.py), không cắt theo trang (bài dài hơn chunk_max_tokens vẫn được cắt, split_long).
 # min_words=5: GIỮ bài sơ khai ngắn ("X là một loài bọ cánh cứng trong họ Y.", ~58% số bài dưới 50 token) cho tới khi chủ dự án chốt WK-Q3; ngưỡng mặc định 50 sẽ loại
@@ -179,9 +188,11 @@ SOURCE_PRIORITY: dict[str, int] = {"vjol": 0, "sea_pile_v2": 1, "sea_lion_pile_v
                                    "finepdfs_edu_vi": 6, "finepdfs_vi": 6,
                                    "finewiki_vi": 0,  # WK-02 (chờ duyệt): bản gốc của các bản Wikipedia chép lại trong web crawl (SEA, FineWeb-2), quyền mở, có page_id truy nguồn
                                    "fineweb2_vi": 7,
+                                   "ccnews_vi": 8,  # CCN-01 (Claude chọn, chờ duyệt, theo SOURCES.md / NS-88): trên bkai_news để bản giữ lại có URL, tên báo, ngày; dưới fineweb2_vi (7) và SEA nên không đổi verdict của chúng; NHƯNG 8 < 9/10/11 nên ccnews_vi thắng bkai_news, tmnam20_news, hplt2_vi khi trùng: chạy dedup toàn cục có cả các nguồn đó sẽ đổi verdict đã giao của chúng (chờ chủ dự án chốt)
                                    "bkai_news": 9,
                                    "tmnam20_news": 10,  # TM-01 (chủ dự án duyệt 2026-12-12): dưới bkai_news; trùng thì giữ bản nguồn khác  # BKAI-01 (chủ dự án duyệt 2026-12-11): dưới mọi nguồn đã giao, chừa 8 cho CC-NEWS; trùng thì giữ bản nguồn khác  # NS-06: thấp nhất, trùng bản tự trích thì giữ bản tự trích (thiết kế ghi 4 nhưng 4, 5 đã dùng cho legacy / tulieuvankien)
-                                   "hplt2_vi": 11}  # Claude chọn, chờ duyệt: thấp nhất nên không đổi verdict của nguồn đã giao
+                                   "hplt2_vi": 11,  # Claude chọn, chờ duyệt: thấp nhất nên không đổi verdict của nguồn đã giao
+                                   "cbba_toaan": 12}  # Claude chọn, chờ duyệt (CB-03): thấp nhất; trùng với anle thì giữ bản anle (chữ tự trích từ PDF gốc, không có lỗi tách dấu của ViLA); không đổi verdict nguồn đã giao
 DEFAULT_PRIORITY = 3
 
 DEFAULT_TOKENIZER = "hf:Qwen/Qwen3-0.6B"  # tokenizer chính thức để đếm KPI và cắt đoạn (D-01, R-35)

@@ -48,7 +48,7 @@ def test_ingest_maps_meta_and_keeps_raw_hash(tmp_path):
 def test_profile_priority_and_junk_layer():
     """hplt2_vi ưu tiên thấp nhất, chia phần được, và đi qua lớp lọc rác web ở stage content; vân tay nguồn khác không có khoá đó."""
     assert PROFILES["hplt2_vi"].junk_min_share == 0.05
-    assert SOURCE_PRIORITY["hplt2_vi"] == max(SOURCE_PRIORITY.values())
+    assert SOURCE_PRIORITY["hplt2_vi"] == max(v for k, v in SOURCE_PRIORITY.items() if k != "cbba_toaan")  # cbba_toaan = 12 (bản án, xếp sau cùng để anle thắng khi trùng)
     assert "hplt2_vi" in junk.SOURCES
     assert "fineweb2_junk" in content.identity(RunConfig(mix={"hplt2_vi": 1}))
     assert "fineweb2_junk" not in content.identity(RunConfig(mix={"sea_pile_v2": 1}))

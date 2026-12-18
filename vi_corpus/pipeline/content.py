@@ -57,6 +57,10 @@ SIDE_SCHEMA = pa.schema([
 ])
 
 
+# Nguồn miễn thêm bằng code (không sửa keywords.json, vì mã băm của file đó nằm trong vân tay stage content của mọi nguồn đã chạy, NS-96): bản án cbba (CB-04).
+CODE_EXEMPT = frozenset({"cbba_toaan"})
+
+
 class Lexicon:
     """Danh sách cụm từ + ngưỡng của mọi nhóm, đọc từ file JSON (xem configs/content/keywords.json)."""
 
@@ -64,7 +68,7 @@ class Lexicon:
         """Dựng biểu thức khớp từ dict cấu hình."""
         self.version = str(data["version"])
         self.word_floor = int(data.get("word_floor", 150))
-        self.exempt = frozenset(data.get("exempt_sources", ()))  # nguồn tuyển chọn (luật, bài báo khoa học, sách): không chấm
+        self.exempt = frozenset(data.get("exempt_sources", ())) | CODE_EXEMPT  # nguồn tuyển chọn (luật, bài báo khoa học, sách): không chấm
         self.categories: dict[str, dict] = {}
         weights: dict[str, tuple[str, float, bool]] = {}
         self.context: dict[str, re.Pattern] = {}

@@ -98,10 +98,20 @@ SOURCES: dict[str, SourceSpec] = {
         # (vi_corpus.sea.reader.EXCLUDE_DIRS). Adapter: vi_corpus/tmnam20_news/clean.py. Bản quyền thuộc toà soạn, chỉ ghi nhận (NS-74).
         SourceSpec("tmnam20_news", "parquet_rg", "raw/tmnam20_news", "8 toà soạn báo Việt Nam (bản dựng: Hugging Face tmnam20/Vietnamese-News)",
                    "không ghi giấy phép (bản quyền bài báo thuộc toà soạn)", "tin tức"),
+        # ccnews_vi: phần tiếng Việt (language == "vi") của HF stanford-oval/ccnews (CC-NEWS 2016 → 06/2024, revision ghim trong scripts/ccnews/download.py), tải + lọc bằng
+        # scripts/ccnews/download.py thành 479 file parquet (mỗi file một row group). Cột plain_text (thân bài, không có tiêu đề) + title / publisher / published_date / requested_url...
+        # Adapter: vi_corpus/ccnews/clean.py. Bản quyền bài báo thuộc toà soạn, chỉ ghi nhận (NS-74); thẻ dữ liệu không ghi giấy phép.
+        SourceSpec("ccnews_vi", "parquet_rg", "raw/ccnews_vi", "các toà soạn báo (Common Crawl News; bản dựng: Hugging Face stanford-oval/ccnews)",
+                   "không ghi giấy phép (bản quyền bài báo thuộc toà soạn)", "tin tức", text_col="plain_text"),
         # hplt2_vi: parquet của HF (HPLT/HPLT2.0_cleaned, vie_Latn_1..5), đã tải về raw/hplt2_vi (NS-84). Web từ Common Crawl và Internet Archive 2012-2023.
         # Cột u / ts / collection / id / doc_scores (điểm web-docs-scorer). "parquet_rg" = chia phần theo row group. Adapter: vi_corpus/hplt2/clean.py.
         SourceSpec("hplt2_vi", "parquet_rg", "raw/hplt2_vi", "HPLT project (từ Common Crawl + Internet Archive)",
                    "CC0 cho phần đóng gói (chữ gốc thuộc bên thứ ba)", "web"),
+        # cbba_toaan: bản án của congbobanan.toaan.gov.vn, cấu hình `documents` của HF tmquan/cbba-toaan-gov-vn (16 file, 1.542.247 bản án có lớp chữ gốc của PDF; revision ghim trong
+        # scripts/cbba/download.py, tải bằng script đó về raw/cbba_toaan/). Cột `markdown` = chữ trích PDF chia trang bằng "## Page N". Adapter: vi_corpus/cbba/records.py (CB-02). NS-88.
+        SourceSpec("cbba_toaan", "cbba", "raw/cbba_toaan", "Toà án nhân dân tối cao (congbobanan.toaan.gov.vn); bản tổng hợp: tmquan (ViLA, HF tmquan/cbba-toaan-gov-vn)",
+                   "bản án, quyết định (NS-01: Điều 15 Luật SHTT); bản tổng hợp CC BY 4.0; điều khoản của cổng chưa xem (K-41)", "pháp luật, bản án", text_col="markdown",
+                   rights_status="open"),
         SourceSpec("anle", "anle", "raw/anle", "Toà án nhân dân tối cao (anle.toaan.gov.vn); nhãn: ViLA (HF tmquan/anle-toaan-gov-vn)",
                    "bản án, quyết định, án lệ (NS-01: Điều 15 Luật SHTT); điều khoản của cổng chưa xem (K-41)", "pháp luật, bản án", text_col="",
                    rights_status="open"),

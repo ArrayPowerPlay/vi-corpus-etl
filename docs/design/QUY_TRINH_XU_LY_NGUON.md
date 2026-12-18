@@ -60,7 +60,8 @@ Các pha dưới đây:
 | 2 | Chạy thử vài nghìn bài | Không |
 | 3 | Đọc kiểm bài giữ và bài bỏ | Không (nhưng ghi lại mọi điểm nghi ngờ) |
 | 4 | Sửa và lặp tới khi ổn | Khi lỗi cần quyết định giữ / bỏ kiểu dữ liệu |
-| 5 | **Báo cáo cuối vòng lặp, xin chạy cả kho** | **Có, bắt buộc** |
+| 4b | **Subagent soát lỗi** (mục 6.4): khi các vòng đã ổn, gọi một subagent Sonnet 5.5 mức `high` soát code, luật làm sạch, test và quy trình; chưa OK thì sửa rồi lặp lại | Không (kết quả soát đưa vào báo cáo pha 5) |
+| 5 | **Báo cáo cuối vòng lặp, xin chạy cả kho** (chỉ sau khi subagent soát OK) | **Có, bắt buộc** |
 | 6 | Chạy cả kho + dedup toàn cục + content + finalize | Khi bất thường (đĩa, RAM, verdict của nguồn đã giao đổi) |
 | 7 | Kiểm kết quả cả kho, báo cáo | Có, xin xác nhận "ok hết" |
 | 8 | **Đẩy raw + processed lên MinIO, ghi tài liệu** | **Hỏi một lần trước khi đẩy**, rồi tự làm |
@@ -183,6 +184,13 @@ Dừng vòng lặp khi **hai vòng liên tiếp, seed / phần khác nhau**, đ�
 - (v) `content`: trong số đoạn bị loại, ≥ 95% đúng là rác (đo ở bước thử 1 triệu đoạn, mục 8);
 - (vi) nếu có phần bỏ cắt (chú thích, khung văn bản): 50 trang soát với ảnh gốc, không trang nào mất thân bài;
 - (vii) mọi lỗi trong danh sách đã "kết thúc" (sửa có test / loại có mã / chấp nhận có số đo); test đạt; vân tay các nguồn khác không đổi.
+
+### 6.4 Subagent soát lỗi trước khi chạy cả kho (chủ dự án yêu cầu 2026-12-17)
+Khi pipeline của nguồn đã sửa qua các vòng và đạt tiêu chí dừng (6.3), **trước khi báo cáo cuối vòng và trước khi chạy cả kho**, Claude gọi **một** subagent (công cụ Agent, `model: "sonnet"` = Sonnet 5.5, mức suy luận `high`) để soát lỗi độc lập. Quy tắc:
+- Prompt đưa đủ ngữ cảnh vì subagent bắt đầu từ đầu: nguồn, các file đã thêm / sửa (danh sách đường dẫn), số đo mẫu cuối, luật làm sạch đã học, các lỗi chấp nhận, mục tiêu "không làm đổi kết quả / vân tay nguồn đã giao". Yêu cầu soát: (a) lỗi logic và trường hợp biên trong code mới (ranh giới, Unicode, regex quá rộng cắt nhầm nội dung thật, mất dữ liệu im lặng); (b) test có thực sự kiểm điều cần kiểm; (c) có chỗ nào làm đổi vân tay / kết quả nguồn khác (INGEST_VERSION, khoá vân tay, SOURCE_PRIORITY); (d) shard, resume, ghi file nguyên tử, RAM; (e) tuân thủ quy ước (docstring tiếng Việt, không lộ khoá, không đẩy gì ra ngoài); (f) đọc thêm một mẫu bài giữ / bỏ ở seed chưa dùng và báo lỗi nội dung còn sót. Subagent **chỉ đọc và báo cáo**, không sửa file, không chạy cả kho, không đẩy gì.
+- Kết quả soát: Claude kiểm từng phát hiện (đúng / sai / chấp nhận), sửa những cái đúng, thêm test, tăng `CLEAN_VERSION` nếu luật đổi, chạy lại mẫu với seed mới.
+- **Chỉ khi soát xong "OK" (không còn phát hiện nghiêm trọng chưa xử lý) mới được sang pha 5 và xin chạy cả kho.** Chưa OK thì sửa rồi gọi soát lại (lặp, mỗi lần một subagent mới, ghi từng lần vào nhật ký vòng). Không bỏ qua bước này để "cho nhanh"; không dùng kết quả soát thay cho việc xin phép chủ dự án ở pha 5.
+- Ghi trong báo cáo cuối vòng: số lần soát, các phát hiện, xử lý từng cái.
 
 Giới hạn vòng: nếu **5 vòng** (theo NS-60) mà chưa đạt thì **dừng và báo chủ dự án** nêu số đo, lỗi còn lại, các hướng khác. Không kéo dài vô hạn, không hạ tiêu chí để "cho qua". Nhóm dữ liệu không chắc chắn thì giữ ở mức chấp nhận được rồi hỏi (nguyên tắc của báo cáo: "sót rác ít hại hơn xoá mất bài tốt").
 
@@ -395,7 +403,8 @@ Các nguồn còn lại cần làm theo quy trình này (theo `DU_KIEN_TOKEN_202
 [ ] 2  Chạy mẫu (data root scratch, seed mới mỗi vòng), xem report.html / manifest.json
 [ ] 3  Đọc kiểm nhóm a–i, ghi notes.md, phân loại lỗi
 [ ] 4  Sửa + test + ca vàng + tăng CLEAN_VERSION + nhật ký vòng; lặp tới hai vòng sạch (tối đa 5 vòng rồi báo)
-[ ] 5  Báo cáo cuối vòng → HỎI chủ dự án xin chạy cả kho
+[ ] 4b Gọi 1 subagent Sonnet 5.5 high soát lỗi (mục 6.4); sửa; lặp tới khi soát OK
+[ ] 5  Báo cáo cuối vòng (kèm kết quả soát) → HỎI chủ dự án xin chạy cả kho
 [ ] 6  make pipeline-cpu (shards → dedup toàn cục → content → finalize), so verdict, theo dõi RAM / đĩa; bất thường thì hỏi
 [ ] 7  Kiểm kết quả cả kho, cập nhật tài liệu → HỎI "ok hết chưa? đẩy MinIO được chưa?"
 [ ] 8  Được đồng ý → rclone raw + processed (lsf → dry-run → copy → check --size-only), báo số file / byte

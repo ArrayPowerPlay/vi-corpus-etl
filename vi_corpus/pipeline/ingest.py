@@ -21,6 +21,7 @@ import pyarrow.parquet as pq
 from vi_corpus.common.registry import SourceSpec
 from vi_corpus.bkai_news.clean import clean_news
 from vi_corpus.tmnam20_news.clean import clean_tmnam20
+from vi_corpus.ccnews.clean import clean_ccnews
 from vi_corpus.fineweb2.clean import restore_lookalikes
 from vi_corpus.hplt2.clean import clean_hplt2
 from vi_corpus.pipeline.config import TAKE_ALL, RunConfig
@@ -105,7 +106,7 @@ def iter_text_source(spec: SourceSpec, data_root: Path, cfg: RunConfig) -> Itera
             yield row_to_record(spec, rel, i, row, with_meta=True)
 
 
-def _clean_source_text(spec: SourceSpec, rec: dict) -> None:
+def _clean_source_text(spec: SourceSpec, rec: dict, row: dict | None = None) -> None:
     """Làm sạch ký tự riêng theo nguồn (sửa tại chỗ): fineweb2_vi đổi chữ giả về chữ Latinh (vi_corpus.fineweb2.clean), bkai_news bỏ khối chân bài (vi_corpus.bkai_news.clean), tmnam20_news bỏ rác của 8 báo (vi_corpus.tmnam20_news.clean); source_sha256 vẫn là của chữ gốc."""
     if spec.key == "fineweb2_vi":
         rec["text"], _ = restore_lookalikes(rec["text"] or "")
@@ -115,10 +116,13 @@ def _clean_source_text(spec: SourceSpec, rec: dict) -> None:
         rec["text"] = clean_tmnam20(rec["text"] or "")
     elif spec.key == "hplt2_vi":
         rec["text"] = clean_hplt2(rec["text"] or "")
+    elif spec.key == "ccnews_vi":  # khuôn đầu / cuối bài theo báo + ghép tiêu đề (vi_corpus.ccnews.clean); cần cột publisher, title của dòng
+        rec["text"] = clean_ccnews(rec["text"] or "", (row or {}).get("publisher"), (row or {}).get("title"))
 
 
 # Cột đi vào `meta` của nguồn parquet_rg; nguồn không có ở đây dùng url / date / dump (fineweb2_vi). bkai_news: id bản ghi, link tương đối, ngày đăng.
-META_COLUMNS = {"bkai_news": ("id", "link", "publish"), "tmnam20_news": ("url",), "hplt2_vi": ("u", "ts", "collection", "id", "doc_scores")}  # tmnam20_news: url (rỗng ở 4 / 8 báo) + site (tên thư mục báo, thêm ở iter_row_group_source)
+META_COLUMNS = {"bkai_news": ("id", "link", "publish"), "tmnam20_news": ("url",), "hplt2_vi": ("u", "ts", "collection", "id", "doc_scores"),
+                "ccnews_vi": ("requested_url", "published_date", "title", "publisher", "sitename", "crawl_date", "language_score", "warc_path")}  # tmnam20_news: url (rỗng ở 4 / 8 báo) + site (tên thư mục báo, thêm ở iter_row_group_source)
 
 
 def _row_meta(spec: SourceSpec, row: dict, cols: list[str]) -> dict:
@@ -127,6 +131,10 @@ def _row_meta(spec: SourceSpec, row: dict, cols: list[str]) -> dict:
     if spec.key == "bkai_news" and "publish" in meta:
         published = meta.pop("publish")
         meta["date"] = published.get("$date") if isinstance(published, dict) else published
+    if spec.key == "ccnews_vi":  # cùng tên khoá url / date với các nguồn web khác; warc = tên file WARC của Common Crawl (truy nguồn)
+        meta = {"url": meta.get("requested_url"), "date": meta.get("published_date"), "title": meta.get("title"), "publisher": meta.get("publisher"),
+                "sitename": meta.get("sitename"), "crawl_date": meta.get("crawl_date"), "lang_score": round(meta["language_score"], 3) if meta.get("language_score") is not None else None,
+                "warc": (meta.get("warc_path") or "").rsplit("/", 1)[-1]}
     if spec.key == "hplt2_vi":  # cùng tên khoá url / date / dump với các nguồn web khác; wds = điểm tổng của web-docs-scorer
         ts, scores = meta.pop("ts", None), meta.pop("doc_scores", None)
         meta = {"url": meta.get("u"), "date": ts.isoformat() if ts else None, "dump": meta.get("collection"), "id": meta.get("id"),
@@ -152,7 +160,7 @@ def iter_row_group_source(spec: SourceSpec, data_root: Path, cfg: RunConfig) -> 
             if k % n_shard == i_shard:
                 for i, row in enumerate(pf.read_row_group(group, columns=cols).to_pylist()):
                     rec = row_to_record(spec, rel, offset + i, row)
-                    _clean_source_text(spec, rec)
+                    _clean_source_text(spec, rec, row)
                     meta = _row_meta(spec, row, cols)
                     if spec.key == "tmnam20_news":
                         meta["site"] = path.parent.name  # url trống ở baochinhphu / qdnd / vietnamnet / zingnews: tên thư mục là cách duy nhất biết bài của báo nào
@@ -172,11 +180,16 @@ def sample_text_source(spec: SourceSpec, data_root: Path, n: int, cfg: RunConfig
     if spec.fmt == "anle":  # AL-06: chữ từ PDF (checkpoint) + nhãn ViLA
         from vi_corpus.anle.records import sample_records as anle_sample
         return anle_sample(spec, data_root, n, cfg.seed, ids=read_ids_file(cfg.ids_file, spec.key))
+    if spec.fmt == "cbba":  # CB-02: bản án cbba, làm sạch ở adapter; chia phần theo lô 2.000 dòng
+        from vi_corpus.cbba.records import sample_records as cbba_sample
+        return cbba_sample(spec, data_root, n, cfg.seed, shard=cfg.shard, ids=read_ids_file(cfg.ids_file, spec.key))
     if spec.fmt == "finewiki":  # WK-02: FineWiki, một dòng mỗi page_id (WK-03), làm sạch + dò bài cụt; chia phần theo row group
         from vi_corpus.finewiki.records import sample_records as wiki_sample
         return wiki_sample(spec, data_root, n, cfg)
     if spec.fmt == "parquet_rg" and n >= TAKE_ALL:
         return list(iter_row_group_source(spec, data_root, cfg))
+    if spec.key == "ccnews_vi":  # cần cột publisher, title của từng dòng để làm sạch: đường lấy mẫu ngẫu nhiên không đưa cột đó, nên không cho chạy ngầm với chữ chưa sạch
+        raise ValueError("ccnews_vi chỉ chạy được với --take-all (và --total >= TAKE_ALL); chạy mẫu thì dùng scripts/ccnews/make_sample.py rồi --take-all")
     files = source_files(spec, data_root)
     if not files:
         logger.warning("Nguồn %s: không thấy file dữ liệu ở %s", spec.key, spec.path)
@@ -254,6 +267,10 @@ def input_files(spec: SourceSpec, data_root: Path, chunked: bool, shard: tuple[i
         from vi_corpus.vjol.extract import SYLLABLES_REL
         extra = [data_root / "raw" / "anle" / METADATA_REL, data_root / SYLLABLES_REL]  # tập âm tiết quyết định trang nào bị bỏ vì lệch dấu
         return sorted((data_root / TEXT_DIR).glob("*.json")) + [p for p in extra if p.is_file()]
+    if spec.key == "cbba_toaan":  # parquet của ViLA + hai bảng quyết định bước ghép chữ tách (thiếu / đổi bảng thì ingest chạy lại)
+        from vi_corpus.cbba.clean import FREQ_PATH
+        from vi_corpus.vjol.extract import SYLLABLES_REL
+        return source_files(spec, data_root) + [p for p in (data_root / SYLLABLES_REL, FREQ_PATH) if p.is_file()]
     if spec.fmt == "finewiki":  # WK-02: mọi phần đều quét page_id của MỌI file (chọn dòng thắng toàn cục) nên vân tay gồm cả hai file
         from vi_corpus.finewiki.records import parquet_files as wiki_files
         return wiki_files(spec, data_root)
