@@ -159,6 +159,11 @@ PROFILES["hplt2_vi"] = SourceProfile(web_checks=True, cross_line_clean=False, ta
 PROFILES["cbba_toaan"] = SourceProfile(min_words=30, cross_line_clean=False, min_alpha=0.35, rep_soft=0.5, rep_hard=0.9,
                                        rep_raw_hard=0.9, digit_soft=0.45, dedup_ident=True, take_all=True)
 
+# medical_vi (bài y tế, 2026-12-16): bài của bệnh viện / nhà thuốc đã bỏ HTML; lỗi riêng xử lý ở adapter (vi_corpus/medical_vi/clean.py). Hồ sơ như web (web_checks, nodiac_hard 0,05)
+# nhưng cross_line_clean=False BẮT BUỘC: 42% dòng của bộ là bản lặp nguyên văn của một bài khác (cùng `content`, khác câu hỏi `title`), nên đếm "dòng lặp liên văn bản" trước dedup
+# sẽ coi mọi câu của bài lặp là khuôn và xoá hết. min_words mặc định (chưa đổi; đọc tay vòng mẫu quyết định).
+PROFILES["medical_vi"] = SourceProfile(web_checks=True, cross_line_clean=False, take_all=True, nodiac_hard=0.05)
+
 # finewiki_vi (WK-02, FineWiki): bài bách khoa đã làm sạch ở adapter (vi_corpus/finewiki/clean.py), không cắt theo trang (bài dài hơn chunk_max_tokens vẫn được cắt, split_long).
 # min_words=5: GIỮ bài sơ khai ngắn ("X là một loài bọ cánh cứng trong họ Y.", ~58% số bài dưới 50 token) cho tới khi chủ dự án chốt WK-Q3; ngưỡng mặc định 50 sẽ loại
 # phần lớn số bài. Không web_checks (danh sách / bảng là nội dung bách khoa, không phải menu web), không xoá dòng lặp liên văn bản. keep_table_cells: bảng markdown
@@ -188,11 +193,12 @@ SOURCE_PRIORITY: dict[str, int] = {"vjol": 0, "sea_pile_v2": 1, "sea_lion_pile_v
                                    "finepdfs_edu_vi": 6, "finepdfs_vi": 6,
                                    "finewiki_vi": 0,  # WK-02 (chờ duyệt): bản gốc của các bản Wikipedia chép lại trong web crawl (SEA, FineWeb-2), quyền mở, có page_id truy nguồn
                                    "fineweb2_vi": 7,
-                                   "ccnews_vi": 8,  # CCN-01 (Claude chọn, chờ duyệt, theo SOURCES.md / NS-88): trên bkai_news để bản giữ lại có URL, tên báo, ngày; dưới fineweb2_vi (7) và SEA nên không đổi verdict của chúng; NHƯNG 8 < 9/10/11 nên ccnews_vi thắng bkai_news, tmnam20_news, hplt2_vi khi trùng: chạy dedup toàn cục có cả các nguồn đó sẽ đổi verdict đã giao của chúng (chờ chủ dự án chốt)
+                                   "ccnews_vi": 12,  # CCN-01 (Claude chọn theo yêu cầu "tư duy xem hợp lý", chủ dự án chưa duyệt từng số): dưới mọi nguồn ĐÃ GIAO (bkai_news 9, tmnam20_news 10, hplt2_vi 11) nên chạy dedup toàn cục có ccnews_vi không đổi verdict của chúng; trùng với bkai/tmnam20/hplt2 thì giữ bản của nguồn đã giao (ccnews_vi chỉ giữ phần mới)
                                    "bkai_news": 9,
                                    "tmnam20_news": 10,  # TM-01 (chủ dự án duyệt 2026-12-12): dưới bkai_news; trùng thì giữ bản nguồn khác  # BKAI-01 (chủ dự án duyệt 2026-12-11): dưới mọi nguồn đã giao, chừa 8 cho CC-NEWS; trùng thì giữ bản nguồn khác  # NS-06: thấp nhất, trùng bản tự trích thì giữ bản tự trích (thiết kế ghi 4 nhưng 4, 5 đã dùng cho legacy / tulieuvankien)
                                    "hplt2_vi": 11,  # Claude chọn, chờ duyệt: thấp nhất nên không đổi verdict của nguồn đã giao
-                                   "cbba_toaan": 12}  # Claude chọn, chờ duyệt (CB-03): thấp nhất; trùng với anle thì giữ bản anle (chữ tự trích từ PDF gốc, không có lỗi tách dấu của ViLA); không đổi verdict nguồn đã giao
+                                   "cbba_toaan": 12,  # Claude chọn, chờ duyệt (CB-03): thấp nhất; trùng với anle thì giữ bản anle (chữ tự trích từ PDF gốc, không có lỗi tách dấu của ViLA); không đổi verdict nguồn đã giao
+                                   "medical_vi": 13}  # Claude chọn, chờ duyệt (2026-12-16): dưới cả hplt3_vi (12, nhánh khác) nên không đổi verdict của nguồn nào đã giao; bài y tế trùng web thì giữ bản web (có URL)
 DEFAULT_PRIORITY = 3
 
 DEFAULT_TOKENIZER = "hf:Qwen/Qwen3-0.6B"  # tokenizer chính thức để đếm KPI và cắt đoạn (D-01, R-35)

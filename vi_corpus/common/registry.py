@@ -112,6 +112,11 @@ SOURCES: dict[str, SourceSpec] = {
         SourceSpec("cbba_toaan", "cbba", "raw/cbba_toaan", "Toà án nhân dân tối cao (congbobanan.toaan.gov.vn); bản tổng hợp: tmquan (ViLA, HF tmquan/cbba-toaan-gov-vn)",
                    "bản án, quyết định (NS-01: Điều 15 Luật SHTT); bản tổng hợp CC BY 4.0; điều khoản của cổng chưa xem (K-41)", "pháp luật, bản án", text_col="markdown",
                    rights_status="open"),
+        # medical_vi: parquet của HF (quannguyen204/vietnamese_medical_corpus_dataset, revision ghim trong scripts/medical_vi/download.py), bài y tế của bệnh viện / nhà thuốc
+        # (Vinmec, Long Châu, BookingCare...). Cột `title` là câu hỏi gắn với bài (không phải tiêu đề), `content` là bài; chữ của bản ghi chỉ lấy `content`. Adapter: vi_corpus/medical_vi/clean.py.
+        # Tác giả không ghi nguồn, cách thu thập, giấy phép; bản quyền bài thuộc bệnh viện / nhà thuốc, chỉ ghi nhận (NS-74).
+        SourceSpec("medical_vi", "parquet_rg", "raw/medical_vi/data", "bệnh viện / nhà thuốc (Vinmec, Nhà thuốc Long Châu, BookingCare...); bản dựng: Hugging Face quannguyen204/vietnamese_medical_corpus_dataset",
+                   "không ghi giấy phép (bản quyền bài thuộc bệnh viện / nhà thuốc)", "y tế", text_col="content"),
         SourceSpec("anle", "anle", "raw/anle", "Toà án nhân dân tối cao (anle.toaan.gov.vn); nhãn: ViLA (HF tmquan/anle-toaan-gov-vn)",
                    "bản án, quyết định, án lệ (NS-01: Điều 15 Luật SHTT); điều khoản của cổng chưa xem (K-41)", "pháp luật, bản án", text_col="",
                    rights_status="open"),

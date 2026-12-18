@@ -41,7 +41,11 @@ import pyarrow.parquet as pq
 
 from vi_corpus.fineweb2 import junk as fineweb2_junk
 from vi_corpus.hplt2.doorway import DOORWAY_VERSION
+from vi_corpus.medical_vi import provider as medical_provider
 
+# Nguồn y tế KHÔNG bị chấm từ khoá người lớn / cờ bạc: bài sức khoẻ sinh sản, bệnh tình dục, thuốc là dương tính giả (bẫy đã gặp, QUY_TRINH_XU_LY_NGUON mục 12). Đặt ở code, không ở
+# keywords.json, để mã băm file đó (nằm trong vân tay content của MỌI nguồn) không đổi. Loại trang quảng cáo cơ sở y tế do vi_corpus/medical_vi/provider.py.
+EXTRA_EXEMPT = frozenset({"medical_vi"})
 CONTENT_VERSION = "1"  # đổi luật trong code (cách khớp, cách gộp theo văn bản) thì nâng số này
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_KEYWORDS = REPO_ROOT / "configs" / "content" / "keywords.json"
@@ -166,6 +170,8 @@ def identity(cfg) -> dict:
         out["fineweb2_junk"] = fineweb2_junk.identity(file_digest)
     if "hplt2_vi" in getattr(cfg, "mix", {}):  # luật trang cửa sinh tự động: chỉ của hplt2_vi
         out["hplt2_doorway"] = DOORWAY_VERSION
+    if medical_provider.SOURCES & set(getattr(cfg, "mix", {})):  # luật trang quảng cáo cơ sở y tế + miễn từ khoá: chỉ của medical_vi
+        out["medical_provider"] = medical_provider.PROVIDER_VERSION
     return out
 
 
@@ -186,7 +192,7 @@ def scan_rows(rows: list[dict], lex: Lexicon) -> list[dict]:
     doc_ctx: dict[str, Counter] = {}
     doc_words: Counter = Counter()
     for i, r in enumerate(rows):
-        if r["status"] != "kept" or r["source_key"] in lex.exempt:
+        if r["status"] != "kept" or r["source_key"] in lex.exempt or r["source_key"] in EXTRA_EXEMPT:
             continue
         doc = r.get("parent_doc_id") or r["doc_id"]
         doc_words[doc] += r.get("word_count") or _words(r["text"] or "")
@@ -278,6 +284,10 @@ def run_content(rows: list[dict], cfg) -> tuple[list[dict], dict]:
         part = fineweb2_junk.scan(rows, fineweb2_junk.rules(file_digest), lexicon_for(cfg))
         side.extend(part)
         stats["fineweb2_junk"] = {"flagged_chunks": len(part)}
+    if any(r["source_key"] in medical_provider.SOURCES for r in rows):
+        part = medical_provider.scan(rows)
+        side.extend(part)
+        stats["medical_provider"] = {"flagged_chunks": len(part)}
     return side, stats
 
 
