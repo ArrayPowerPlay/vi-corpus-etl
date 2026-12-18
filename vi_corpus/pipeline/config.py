@@ -150,6 +150,9 @@ PROFILES["tmnam20_news"] = SourceProfile(web_checks=True, cross_line_clean=False
 # junk_min_share 0,05 (đọc mẫu vòng 1): 29 / 32 đoạn math_font_junk có dưới 5% chữ Thái / Ả Rập / Ấn Độ, gồm bài Wikipedia, bài Phật học trích chữ gốc.
 PROFILES["hplt2_vi"] = SourceProfile(web_checks=True, cross_line_clean=False, take_all=True, nodiac_hard=0.05, junk_min_share=0.05)
 
+# hplt3_vi (HPLT 3.0): cùng loại dữ liệu với hplt2_vi nên cùng hồ sơ.
+PROFILES["hplt3_vi"] = PROFILES["hplt2_vi"]
+
 # finewiki_vi (WK-02, FineWiki): bài bách khoa đã làm sạch ở adapter (vi_corpus/finewiki/clean.py), không cắt theo trang (bài dài hơn chunk_max_tokens vẫn được cắt, split_long).
 # min_words=5: GIỮ bài sơ khai ngắn ("X là một loài bọ cánh cứng trong họ Y.", ~58% số bài dưới 50 token) cho tới khi chủ dự án chốt WK-Q3; ngưỡng mặc định 50 sẽ loại
 # phần lớn số bài. Không web_checks (danh sách / bảng là nội dung bách khoa, không phải menu web), không xoá dòng lặp liên văn bản. keep_table_cells: bảng markdown
@@ -181,7 +184,8 @@ SOURCE_PRIORITY: dict[str, int] = {"vjol": 0, "sea_pile_v2": 1, "sea_lion_pile_v
                                    "fineweb2_vi": 7,
                                    "bkai_news": 9,
                                    "tmnam20_news": 10,  # TM-01 (chủ dự án duyệt 2026-12-12): dưới bkai_news; trùng thì giữ bản nguồn khác  # BKAI-01 (chủ dự án duyệt 2026-12-11): dưới mọi nguồn đã giao, chừa 8 cho CC-NEWS; trùng thì giữ bản nguồn khác  # NS-06: thấp nhất, trùng bản tự trích thì giữ bản tự trích (thiết kế ghi 4 nhưng 4, 5 đã dùng cho legacy / tulieuvankien)
-                                   "hplt2_vi": 11}  # Claude chọn, chờ duyệt: thấp nhất nên không đổi verdict của nguồn đã giao
+                                   "hplt2_vi": 11,  # Claude chọn, chờ duyệt: thấp nhất nên không đổi verdict của nguồn đã giao
+                                   "hplt3_vi": 12}  # Claude chọn, chờ duyệt: dưới hplt2_vi nên không đổi verdict của lần chạy hplt2_vi
 DEFAULT_PRIORITY = 3
 
 DEFAULT_TOKENIZER = "hf:Qwen/Qwen3-0.6B"  # tokenizer chính thức để đếm KPI và cắt đoạn (D-01, R-35)

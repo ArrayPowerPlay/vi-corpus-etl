@@ -41,6 +41,7 @@ import pyarrow.parquet as pq
 
 from vi_corpus.fineweb2 import junk as fineweb2_junk
 from vi_corpus.hplt2.doorway import DOORWAY_VERSION
+from vi_corpus.hplt3.spam import SPAM_VERSION as HPLT3_SPAM_VERSION
 
 CONTENT_VERSION = "1"  # đổi luật trong code (cách khớp, cách gộp theo văn bản) thì nâng số này
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -160,8 +161,10 @@ def identity(cfg) -> dict:
     out = {"version": CONTENT_VERSION, "keywords": [lexicon_for(cfg).version, file_digest(path)], "tiers": list(TIERS)}
     if fineweb2_junk.SOURCES & set(getattr(cfg, "mix", {})):  # lớp riêng của fineweb2_vi: chỉ vào vân tay khi mix có nguồn đó
         out["fineweb2_junk"] = fineweb2_junk.identity(file_digest)
-    if "hplt2_vi" in getattr(cfg, "mix", {}):  # luật trang cửa sinh tự động: chỉ của hplt2_vi
+    if {"hplt2_vi", "hplt3_vi"} & set(getattr(cfg, "mix", {})):  # luật trang cửa sinh tự động: chỉ của hai nguồn HPLT
         out["hplt2_doorway"] = DOORWAY_VERSION
+    if "hplt3_vi" in getattr(cfg, "mix", {}):  # luật spam chèn từ khoá / tên miền nhà cái: chỉ của hplt3_vi
+        out["hplt3_spam"] = HPLT3_SPAM_VERSION
     return out
 
 
