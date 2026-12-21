@@ -58,7 +58,7 @@ SIDE_SCHEMA = pa.schema([
 
 
 # Nguồn miễn thêm bằng code (không sửa keywords.json: mã băm file đó nằm trong vân tay stage content của mọi nguồn đã chạy, NS-96).
-# Rỗng: tcvn_qcvn KHÔNG miễn (chủ dự án 2026-12-18: mọi nguồn mới đi qua stage content để sau này thêm bộ lọc mới thì tự áp dụng, NS-119).
+# Rỗng: tcvn_qcvn KHÔNG miễn (chủ dự án 2026-12-18: mọi nguồn mới đi qua stage content để sau này thêm bộ lọc mới thì tự áp dụng, NS-123).
 CODE_EXEMPT: frozenset[str] = frozenset()
 
 

@@ -31,9 +31,9 @@
 | `registry.py` | khoá `tcvn_qcvn`, fmt `tcvn`, `rights_status=unknown`, `text_col=vn_text` | adapter `vi_corpus/tcvn/records.py`, chia phần theo lô 200 dòng (`k % N`), thêm vào `SHARDABLE` |
 | Hồ sơ `PROFILES["tcvn_qcvn"]` | `min_words=30`, `keep_table_cells`, `digit_soft=0.45`, `rep_soft=0.5`, `rep_hard=0.9`, `rep_raw_hard=0.9`, `take_all`, `allowed_langs=("vi","en")` | *Claude chọn, chờ duyệt*. `vi + en`: vòng 3 thấy fastText gọi đoạn tiếng Việt chen nhiều thuật ngữ tiếng Anh là "en" và loại oan |
 | `SOURCE_PRIORITY` | **12** (thấp nhất) | *Claude chọn, chờ duyệt*: phần lớn không trùng nguồn nào; QCVN in kèm Thông tư thì giữ bản `phap_luat` |
-| stage `content` | **chạy, không miễn** (NS-119, chủ dự án: mọi nguồn đều qua `content`) | mẫu vòng 6: 112 đoạn khớp từ khoá, loại 0 |
+| stage `content` | **chạy, không miễn** (NS-123, chủ dự án: mọi nguồn đều qua `content`) | mẫu vòng 6: 112 đoạn khớp từ khoá, loại 0 |
 | Vân tay | khoá riêng `tcvn_clean` = `CLEAN_VERSION` ở `vi_corpus/tcvn/clean.py` | không nâng `INGEST_VERSION` / `NORMALIZER_VERSION` / `LINES_VERSION`; `scripts/check_fingerprints.py` cho `phap_luat`, `finepdfs_vi` ra cùng kết quả khi có và khi không có thay đổi này (lệch có từ trước) |
-| Dedup | `dedup_ident=True` (NS-117, chủ dự án chọn): định danh `số~phần|năm|` từ `title` (`tcvn_ident`); khác số / phần / năm thì ngưỡng 0,99, cùng số + phần + năm thì 0,70 | dedup chính xác + MinHash + bao hàm; dedup toàn cục sẽ gộp phần QCVN in kèm Thông tư với `phap_luat` |
+| Dedup | `dedup_ident=True` (NS-121, chủ dự án chọn): định danh `số~phần|năm|` từ `title` (`tcvn_ident`); khác số / phần / năm thì ngưỡng 0,99, cùng số + phần + năm thì 0,70 | dedup chính xác + MinHash + bao hàm; dedup toàn cục sẽ gộp phần QCVN in kèm Thông tư với `phap_luat` |
 
 ## 4. Nhật ký vòng (mẫu 3.000 văn bản mỗi vòng, đọc tay bởi Claude)
 
@@ -44,7 +44,7 @@
 | 3 (13) | TV-D7 font hỏng; quy hoạch động thay ghép tham lam | 26.938 | 25.428 / 188 / 43 / 1.279 | 4,7 | 25.652 / 27,17M | `lang_not_allowed` loại oan đoạn tiếng Việt chen thuật ngữ Anh (342 đoạn); gạch nối mềm U+00AD cản ghép |
 | 4 (14) | `allowed_langs vi+en`; bỏ U+00AD và ký tự vô hình | 26.645 | 25.391 / 156 / 50 / 1.048 | 3,9 | 25.551 / 27,06M | đạt |
 | 5 (15) | không đổi (vòng xác nhận) | 25.471 | 24.348 / 174 / 32 / 917 | 3,6 | 24.506 / 25,84M | agent soát lại: CHƯA OK (A1 dedup mờ gộp nhầm 9 / 11 cặp cả kho; A2 prepare xoá số trơn trong bảng; A3 "Ð"; A4 `--ids-file` lọc ra 0 bản ghi) |
-| 6 (16) | CLEAN_VERSION 7: nối ô bảng bằng "\n", "Ð" -> "Đ", định danh dedup theo số hiệu (NS-117), sửa `--ids-file` | 26.803 | 25.468 / 142 / 33 / 1.160 | 4,3 | 25.581 / 27,05M | số đoạn D tăng vì bảng số không còn bị xoá số trơn mà bị quality loại (đọc 6 đoạn D có chữ nhiều: cả 6 là bảng rã ô); 0 cặp mờ bị gộp (62 cặp chính xác); "Ð" trong đoạn giữ = 0 |
+| 6 (16) | CLEAN_VERSION 7: nối ô bảng bằng "\n", "Ð" -> "Đ", định danh dedup theo số hiệu (NS-121), sửa `--ids-file` | 26.803 | 25.468 / 142 / 33 / 1.160 | 4,3 | 25.581 / 27,05M | số đoạn D tăng vì bảng số không còn bị xoá số trơn mà bị quality loại (đọc 6 đoạn D có chữ nhiều: cả 6 là bảng rã ô); 0 cặp mờ bị gộp (62 cặp chính xác); "Ð" trong đoạn giữ = 0 |
 
 (Đoạn giữ và token là của stage dedup vòng 1 trong mẫu 3.000 văn bản. Ước cả kho **~160–166 triệu token Qwen3 (chưa đo)**: 480 trong 18.944 dòng có `vn_text` rỗng, 18.464 có chữ, 18.458 qua được làm sạch; dedup cả kho sẽ bớt thêm (>= 131 cặp văn bản trùng chữ y hệt). Không nhân đơn giản theo số văn bản.)
 
