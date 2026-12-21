@@ -65,6 +65,7 @@ from vi_corpus.ccnews.clean import clean_fingerprint as ccnews_fingerprint
 from vi_corpus.fineweb2.clean import CLEAN_VERSION as CLEAN_VERSION_FINEWEB2
 from vi_corpus.hplt2.clean import version as hplt2_clean_version
 from vi_corpus.medical_vi.clean import version as medical_clean_version
+from vi_corpus.hplt3.clean import version as hplt3_clean_version
 from vi_corpus.pipeline.config import RunConfig
 from vi_corpus.pipeline.ingest import INGEST_VERSION, ingest, input_files
 from vi_corpus.pipeline.tokens import get_counter
@@ -111,7 +112,7 @@ OPTIONAL_PROFILE_FIELDS = {"rep_soft": 0.3, "rep_hard": 0.5, "rep_raw_hard": 0.8
 
 
 # Chỉ còn dùng để dựng lại vân tay theo cách băm cũ (_OldScheme): các nguồn này khi đó chỉ được băm khi có trong --mix.
-ON_DEMAND_PROFILES = frozenset({"anle", "finepdfs_edu_vi", "finepdfs_vi", "fineweb2_vi", "finewiki_vi", "bkai_news", "tmnam20_news", "hplt2_vi", "cbba_toaan", "ccnews_vi", "medical_vi", "tcvn_qcvn"})
+ON_DEMAND_PROFILES = frozenset({"anle", "finepdfs_edu_vi", "finepdfs_vi", "fineweb2_vi", "finewiki_vi", "bkai_news", "tmnam20_news", "hplt2_vi", "cbba_toaan", "ccnews_vi", "medical_vi", "tcvn_qcvn", "hplt3_vi"})
 
 
 @dataclass(frozen=True)
@@ -236,6 +237,7 @@ def stage_params(name: str, cfg: RunConfig, old: _OldScheme | None = None) -> di
                            **({"tcvn_clean": CLEAN_VERSION_TCVN} if "tcvn_qcvn" in cfg.mix else {}),  # đổi vi_corpus/tcvn/clean.py thì ingest chạy lại
                            **({"hplt2_clean": hplt2_clean_version()} if "hplt2_vi" in cfg.mix else {}),  # đổi vi_corpus/hplt2/clean.py thì ingest chạy lại
                            **({"medical_clean": medical_clean_version()} if "medical_vi" in cfg.mix else {}),  # đổi vi_corpus/medical_vi/clean.py thì ingest chạy lại
+                           **({"hplt3_clean": hplt3_clean_version()} if "hplt3_vi" in cfg.mix else {}),  # đổi luật của hplt3_vi (hoặc luật dùng chung với hplt2) thì ingest chạy lại
                            **({"ids_file": hashlib.sha256(Path(cfg.ids_file).read_bytes()).hexdigest()} if cfg.ids_file else {})},  # chỉ khi đặt, để vân tay các lần chạy cũ không đổi (VS-06)
         "prepare": lambda: {"normalizer": normalize.NORMALIZER_VERSION, "lines": lines.LINES_VERSION,
                             "chunk": chunk.CHUNK_VERSION, "minhash": dedup.MINHASH_VERSION, "tokenizer": cfg.tokenizer,

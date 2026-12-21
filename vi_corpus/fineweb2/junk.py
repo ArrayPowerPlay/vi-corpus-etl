@@ -1,5 +1,5 @@
 """
-Lọc rác web cho fineweb2_vi và hplt2_vi ở stage content (chạy sau dedup, cùng file phụ 05b_content.parquet với lọc từ khoá người lớn / cờ bạc).
+Lọc rác web cho fineweb2_vi, hplt2_vi và hplt3_vi ở stage content (chạy sau dedup, cùng file phụ 05b_content.parquet với lọc từ khoá người lớn / cờ bạc).
 
 Bốn loại, đều tìm được bằng đọc tay mẫu (2026-12-08), cấu hình ở `configs/content/web_junk_fineweb2.json`:
 - `spun` (reason `content_spun`): bài bị máy thay từ đồng nghĩa ("đơn giản và giản dị", "bạn dạng thân", "trường đoản cú", "bên trên iPhone"...), đọc không
@@ -23,9 +23,10 @@ from urllib.parse import urlsplit
 
 from vi_corpus.fineweb2.clean import obfuscated_words
 from vi_corpus.hplt2.doorway import is_doorway
+from vi_corpus.hplt3.spam import is_brand_host, is_injected_spam, is_keyword_stuffed, is_machine_translated, is_noise_injected, is_tag_page, is_vni_mojibake
 
 JUNK_VERSION = "1"  # đổi luật trong code thì nâng số này
-SOURCES = frozenset({"fineweb2_vi", "hplt2_vi"})  # hplt2_vi: đo trên mẫu vòng 1, các đoạn bị gắn đều đúng là rác
+SOURCES = frozenset({"fineweb2_vi", "hplt2_vi", "hplt3_vi"})  # hplt2_vi: đo trên mẫu vòng 1, các đoạn bị gắn đều đúng là rác
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CONFIG = REPO_ROOT / "configs" / "content" / "web_junk_fineweb2.json"
 _PAREN_SPAM = re.compile(r"（\s*(?:www\.|https?://)[^）\n]{3,60}）")
@@ -107,6 +108,15 @@ def _url_of(row: dict) -> str:
     return (meta.get("url") or "") if isinstance(meta, dict) else ""
 
 
+def _register_of(row: dict) -> str:
+    """Nhãn thể loại HPLT trong cột meta (rỗng nếu không có)."""
+    try:
+        meta = json.loads(row.get("meta") or "{}")
+    except (json.JSONDecodeError, TypeError):
+        return ""
+    return str(meta.get("register") or "") if isinstance(meta, dict) else ""
+
+
 def _path_of(url: str) -> str:
     """Đường dẫn của URL (rỗng nếu URL hỏng)."""
     try:
@@ -149,7 +159,7 @@ def scan(rows: list[dict], jr: JunkRules, lex) -> list[dict]:
         words = r.get("word_count") or len(text.split())
         key = r.get("parent_doc_id") or r["doc_id"]
         d = docs.setdefault(key, {"words": 0, "spin": Counter(), "glyph": 0, "paren": 0, "hits": {}, "ctx": Counter(), "url": _url_of(r), "template": False,
-                                  "source": r["source_key"]})
+                                  "stuffed": False, "register": _register_of(r) if r["source_key"] == "hplt3_vi" else "", "source": r["source_key"]})
         spin, glyph, paren = jr.spin_hits(text), obfuscated_words(text), len(_PAREN_SPAM.findall(text))
         hits = lex.hits(text)
         d["words"] += words
@@ -160,6 +170,7 @@ def scan(rows: list[dict], jr: JunkRules, lex) -> list[dict]:
         for name, terms in hits.items():
             d["hits"].setdefault(name, Counter()).update(terms)
         d["ctx"].update(lex.context_hits(text, hits))
+        d["stuffed"] = d["stuffed"] or (r["source_key"] == "hplt3_vi" and (is_keyword_stuffed(text) or is_injected_spam(text, d["url"]) or is_noise_injected(text) or is_vni_mojibake(text)))
         flags = set()
         if jr.is_spun(spin, words):
             flags.add("spun")
@@ -177,8 +188,17 @@ def scan(rows: list[dict], jr: JunkRules, lex) -> list[dict]:
             flags.add("homoglyph")
         if d["paren"] >= jr.paren_min or d["template"] or jr.doorway_spam_path.search(_path_of(d["url"])):
             flags.add("spam")
-        if d["source"] == "hplt2_vi" and is_doorway(d["url"]):  # luật riêng của hplt2_vi (vi_corpus/hplt2/doorway.py)
+        if d["source"] in ("hplt2_vi", "hplt3_vi") and is_doorway(d["url"]):  # luật riêng của hai nguồn HPLT (vi_corpus/hplt2/doorway.py)
             flags.add("doorway")
+        if d["source"] == "hplt3_vi":  # luật riêng của hplt3_vi (vi_corpus/hplt3/spam.py)
+            if d["stuffed"]:
+                flags.add("spam")
+            if is_brand_host(d["url"]):
+                flags.add("gambling_url")
+            if is_tag_page(d["url"]):
+                flags.add("tag_page")
+            if is_machine_translated(d["register"]):
+                flags.add("machine_translated")
         doc_flags[key] = flags
     out = []
     for r in mine:

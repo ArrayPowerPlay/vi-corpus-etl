@@ -169,6 +169,9 @@ PROFILES["medical_vi"] = SourceProfile(web_checks=True, cross_line_clean=False, 
 PROFILES["tcvn_qcvn"] = SourceProfile(min_words=30, cross_line_clean=False, keep_table_cells=True, digit_soft=0.45, rep_soft=0.5, rep_hard=0.9, rep_raw_hard=0.9, take_all=True,
                                      allowed_langs=("vi", "en"), dedup_ident=True)  # dedup_ident: A1 (14160-1 cam / 14160-2 bưởi không gộp mờ); vi + en: đoạn tiêu chuẩn tiếng Việt chen nhiều thuật ngữ / tên tiếng Anh bị fastText gọi là "en" (vòng 3: lang_not_allowed loại oan)
 
+# hplt3_vi (HPLT 3.0): cùng loại dữ liệu với hplt2_vi nên cùng hồ sơ.
+PROFILES["hplt3_vi"] = PROFILES["hplt2_vi"]
+
 # finewiki_vi (WK-02, FineWiki): bài bách khoa đã làm sạch ở adapter (vi_corpus/finewiki/clean.py), không cắt theo trang (bài dài hơn chunk_max_tokens vẫn được cắt, split_long).
 # min_words=5: GIỮ bài sơ khai ngắn ("X là một loài bọ cánh cứng trong họ Y.", ~58% số bài dưới 50 token) cho tới khi chủ dự án chốt WK-Q3; ngưỡng mặc định 50 sẽ loại
 # phần lớn số bài. Không web_checks (danh sách / bảng là nội dung bách khoa, không phải menu web), không xoá dòng lặp liên văn bản. keep_table_cells: bảng markdown
@@ -204,7 +207,8 @@ SOURCE_PRIORITY: dict[str, int] = {"vjol": 0, "sea_pile_v2": 1, "sea_lion_pile_v
                                    "hplt2_vi": 11,  # Claude chọn, chờ duyệt: thấp nhất nên không đổi verdict của nguồn đã giao
                                    "cbba_toaan": 14,  # Claude chọn, chờ duyệt (CB-03; đổi 12 -> 14 vì hplt3_vi ở nhánh hplt3_vi và ccnews_vi đều 12, medical_vi 13): thấp nhất, không trùng nguồn nào; trùng với anle thì giữ bản anle (chữ tự trích từ PDF gốc, không có lỗi tách dấu của ViLA); không đổi verdict nguồn đã giao
                                    "medical_vi": 13,  # Claude chọn, chờ duyệt (2026-12-16): dưới cả hplt3_vi (12, nhánh khác) nên không đổi verdict của nguồn nào đã giao; bài y tế trùng web thì giữ bản web (có URL)
-                                   "tcvn_qcvn": 12}  # TV-03 Claude chọn, chờ duyệt (NS-122): thấp nhất; phần lớn không trùng nguồn nào; QCVN in kèm Thông tư thì giữ bản phap_luat
+                                   "tcvn_qcvn": 12,  # TV-03 Claude chọn, chờ duyệt (NS-122): thấp nhất; phần lớn không trùng nguồn nào; QCVN in kèm Thông tư thì giữ bản phap_luat
+                                   "hplt3_vi": 12}  # Claude chọn, chờ duyệt: dưới hplt2_vi nên không đổi verdict của lần chạy hplt2_vi
 DEFAULT_PRIORITY = 3
 
 DEFAULT_TOKENIZER = "hf:Qwen/Qwen3-0.6B"  # tokenizer chính thức để đếm KPI và cắt đoạn (D-01, R-35)

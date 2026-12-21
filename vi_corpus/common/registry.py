@@ -122,6 +122,10 @@ SOURCES: dict[str, SourceSpec] = {
         SourceSpec("tcvn_qcvn", "tcvn", "raw/tcvn_qcvn", "cơ quan ban hành tiêu chuẩn (Bộ KH&CN, Bộ ngành); bản tổng hợp: thuvienphapluat.vn qua tmquan (ViLA, HF tmquan/thuvienphapluat-vn-vbpl)",
                    "tiêu chuẩn kỹ thuật; thẻ HF CC BY 4.0 chỉ cho metadata, README ghi nội dung (c) thuvienphapluat.vn; bản quyền TCVN chưa xác minh (NS-74: chỉ ghi nhận)",
                    "tiêu chuẩn, quy chuẩn kỹ thuật", text_col="vn_text", rights_status="unknown"),
+        # hplt3_vi: HPLT 3.0 `vie_Latn` (data.hplt-project.org/three, 12 file jsonl.zst, scripts/hplt3/download.py). Pipeline đọc bản parquet do
+        # scripts/hplt3/convert.py đổi từ raw/hplt3_vi (cùng thứ tự dòng, bỏ cột xml) nên đường dẫn là interim. Adapter: vi_corpus/hplt3/clean.py.
+        SourceSpec("hplt3_vi", "parquet_rg", "interim/hplt3_vi", "HPLT project (từ Common Crawl + Internet Archive)",
+                   "CC0 cho phần đóng gói (chữ gốc thuộc bên thứ ba)", "web"),
         SourceSpec("anle", "anle", "raw/anle", "Toà án nhân dân tối cao (anle.toaan.gov.vn); nhãn: ViLA (HF tmquan/anle-toaan-gov-vn)",
                    "bản án, quyết định, án lệ (NS-01: Điều 15 Luật SHTT); điều khoản của cổng chưa xem (K-41)", "pháp luật, bản án", text_col="",
                    rights_status="open"),

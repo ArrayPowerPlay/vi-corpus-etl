@@ -26,6 +26,7 @@ from vi_corpus.ccnews.clean import clean_ccnews
 from vi_corpus.fineweb2.clean import restore_lookalikes
 from vi_corpus.hplt2.clean import clean_hplt2
 from vi_corpus.medical_vi.clean import clean_medical, page_kind
+from vi_corpus.hplt3.clean import clean_hplt3
 from vi_corpus.pipeline.config import TAKE_ALL, RunConfig
 from vi_corpus.sea.reader import _iter_rows, row_to_record, source_files
 
@@ -122,12 +123,15 @@ def _clean_source_text(spec: SourceSpec, rec: dict, row: dict | None = None) -> 
         rec["text"] = clean_ccnews(rec["text"] or "", (row or {}).get("publisher"), (row or {}).get("title"))
     elif spec.key == "medical_vi":
         rec["text"] = clean_medical(rec["text"] or "")
+    elif spec.key == "hplt3_vi":
+        rec["text"] = clean_hplt3(rec["text"] or "")
 
 
 # Cột đi vào `meta` của nguồn parquet_rg; nguồn không có ở đây dùng url / date / dump (fineweb2_vi). bkai_news: id bản ghi, link tương đối, ngày đăng.
 META_COLUMNS = {"bkai_news": ("id", "link", "publish"), "tmnam20_news": ("url",), "hplt2_vi": ("u", "ts", "collection", "id", "doc_scores"),
                 "medical_vi": ("title",),
-                "ccnews_vi": ("requested_url", "published_date", "title", "publisher", "sitename", "crawl_date", "language_score", "warc_path")}  # tmnam20_news: url (rỗng ở 4 / 8 báo) + site (tên thư mục báo, thêm ở iter_row_group_source)
+                "ccnews_vi": ("requested_url", "published_date", "title", "publisher", "sitename", "crawl_date", "language_score", "warc_path"),
+                "hplt3_vi": ("u", "ts", "crawl_id", "id", "wds", "register", "cluster_size")}  # tmnam20_news: url (rỗng ở 4 / 8 báo) + site (tên thư mục báo, thêm ở iter_row_group_source)
 
 
 def _row_meta(spec: SourceSpec, row: dict, cols: list[str]) -> dict:
@@ -144,6 +148,10 @@ def _row_meta(spec: SourceSpec, row: dict, cols: list[str]) -> dict:
         ts, scores = meta.pop("ts", None), meta.pop("doc_scores", None)
         meta = {"url": meta.get("u"), "date": ts.isoformat() if ts else None, "dump": meta.get("collection"), "id": meta.get("id"),
                 "wds": round(scores[0], 1) if scores else None}
+    if spec.key == "hplt3_vi":  # register = nhãn thể loại web của HPLT (chỉ ghi, không lọc theo nhãn); cluster = số bản gần trùng HPLT đã gộp
+        wds = meta.pop("wds", None)
+        meta = {"url": meta.get("u"), "date": meta.get("ts"), "dump": meta.get("crawl_id"), "id": meta.get("id"),
+                "wds": round(wds, 1) if wds is not None else None, "register": meta.get("register"), "cluster": meta.get("cluster_size")}
     return meta
 
 

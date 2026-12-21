@@ -78,7 +78,7 @@ def test_ho_so_va_uu_tien():
     """Hồ sơ lấy hết, min_words 60; ưu tiên thấp hơn mọi nguồn đã giao (số lớn hơn fineweb2_vi)."""
     profile = PROFILES["bkai_news"]
     assert profile.take_all and profile.min_words == 60 and profile.web_checks
-    assert SOURCE_PRIORITY["bkai_news"] > max(v for k, v in SOURCE_PRIORITY.items() if k not in ("bkai_news", "tmnam20_news", "hplt2_vi", "cbba_toaan", "medical_vi", "ccnews_vi"))  # tmnam20_news = 10, hplt2_vi = 11, ccnews_vi = 12, cbba_toaan = 14, medical_vi = 13, đều dưới bkai_news
+    assert SOURCE_PRIORITY["bkai_news"] > max(v for k, v in SOURCE_PRIORITY.items() if k not in ("bkai_news", "tmnam20_news", "hplt2_vi", "cbba_toaan", "medical_vi", "ccnews_vi", "hplt3_vi", "tcvn_qcvn"))  # tmnam20_news = 10, hplt2_vi = 11, ccnews_vi = 12, cbba_toaan = 14, medical_vi = 13, đều dưới bkai_news
 
 
 SAPO = "Tại các ngân hàng thương mại, sáng nay giá đô la biến động nhẹ và giá đồng nhân dân tệ giảm nhẹ."

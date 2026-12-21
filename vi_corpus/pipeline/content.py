@@ -42,6 +42,7 @@ import pyarrow.parquet as pq
 from vi_corpus.fineweb2 import junk as fineweb2_junk
 from vi_corpus.hplt2.doorway import DOORWAY_VERSION
 from vi_corpus.medical_vi import provider as medical_provider
+from vi_corpus.hplt3.spam import SPAM_VERSION as HPLT3_SPAM_VERSION
 
 # Nguồn y tế KHÔNG bị chấm từ khoá người lớn / cờ bạc: bài sức khoẻ sinh sản, bệnh tình dục, thuốc là dương tính giả (bẫy đã gặp, QUY_TRINH_XU_LY_NGUON mục 12). Đặt ở code, không ở
 # keywords.json, để mã băm file đó (nằm trong vân tay content của MỌI nguồn) không đổi. Loại trang quảng cáo cơ sở y tế do vi_corpus/medical_vi/provider.py.
@@ -169,10 +170,12 @@ def identity(cfg) -> dict:
     out = {"version": CONTENT_VERSION, "keywords": [lexicon_for(cfg).version, file_digest(path)], "tiers": list(TIERS)}
     if fineweb2_junk.SOURCES & set(getattr(cfg, "mix", {})):  # lớp riêng của fineweb2_vi: chỉ vào vân tay khi mix có nguồn đó
         out["fineweb2_junk"] = fineweb2_junk.identity(file_digest)
-    if "hplt2_vi" in getattr(cfg, "mix", {}):  # luật trang cửa sinh tự động: chỉ của hplt2_vi
+    if {"hplt2_vi", "hplt3_vi"} & set(getattr(cfg, "mix", {})):  # luật trang cửa sinh tự động: chỉ của hai nguồn HPLT
         out["hplt2_doorway"] = DOORWAY_VERSION
     if medical_provider.SOURCES & set(getattr(cfg, "mix", {})):  # luật trang quảng cáo cơ sở y tế + miễn từ khoá: chỉ của medical_vi
         out["medical_provider"] = medical_provider.PROVIDER_VERSION
+    if "hplt3_vi" in getattr(cfg, "mix", {}):  # luật spam chèn từ khoá / tên miền nhà cái: chỉ của hplt3_vi
+        out["hplt3_spam"] = HPLT3_SPAM_VERSION
     return out
 
 
