@@ -191,6 +191,9 @@ def sample_text_source(spec: SourceSpec, data_root: Path, n: int, cfg: RunConfig
     if spec.fmt == "cbba":  # CB-02: bản án cbba, làm sạch ở adapter; chia phần theo lô 2.000 dòng
         from vi_corpus.cbba.records import sample_records as cbba_sample
         return cbba_sample(spec, data_root, n, cfg.seed, shard=cfg.shard, ids=read_ids_file(cfg.ids_file, spec.key))
+    if spec.fmt == "tcvn":  # TV-02: tiêu chuẩn TCVN / QCVN, làm sạch ở adapter; chia phần theo lô 200 dòng
+        from vi_corpus.tcvn.records import sample_records as tcvn_sample
+        return tcvn_sample(spec, data_root, n, cfg.seed, shard=cfg.shard, ids=read_ids_file(cfg.ids_file, spec.key))
     if spec.fmt == "finewiki":  # WK-02: FineWiki, một dòng mỗi page_id (WK-03), làm sạch + dò bài cụt; chia phần theo row group
         from vi_corpus.finewiki.records import sample_records as wiki_sample
         return wiki_sample(spec, data_root, n, cfg)

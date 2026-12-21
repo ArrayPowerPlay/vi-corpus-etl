@@ -117,6 +117,11 @@ SOURCES: dict[str, SourceSpec] = {
         # Tác giả không ghi nguồn, cách thu thập, giấy phép; bản quyền bài thuộc bệnh viện / nhà thuốc, chỉ ghi nhận (NS-74).
         SourceSpec("medical_vi", "parquet_rg", "raw/medical_vi/data", "bệnh viện / nhà thuốc (Vinmec, Nhà thuốc Long Châu, BookingCare...); bản dựng: Hugging Face quannguyen204/vietnamese_medical_corpus_dataset",
                    "không ghi giấy phép (bản quyền bài thuộc bệnh viện / nhà thuốc)", "y tế", text_col="content"),
+        # tcvn_qcvn: tiêu chuẩn / quy chuẩn kỹ thuật, phần section=TCVN của HF tmquan/thuvienphapluat-vn-vbpl (18.944 văn bản, revision ghim trong scripts/tcvn/download.py, tải về
+        # raw/tcvn_qcvn/ đã lọc dòng). Adapter: vi_corpus/tcvn/records.py (TV-02). NS-88.
+        SourceSpec("tcvn_qcvn", "tcvn", "raw/tcvn_qcvn", "cơ quan ban hành tiêu chuẩn (Bộ KH&CN, Bộ ngành); bản tổng hợp: thuvienphapluat.vn qua tmquan (ViLA, HF tmquan/thuvienphapluat-vn-vbpl)",
+                   "tiêu chuẩn kỹ thuật; thẻ HF CC BY 4.0 chỉ cho metadata, README ghi nội dung (c) thuvienphapluat.vn; bản quyền TCVN chưa xác minh (NS-74: chỉ ghi nhận)",
+                   "tiêu chuẩn, quy chuẩn kỹ thuật", text_col="vn_text", rights_status="unknown"),
         SourceSpec("anle", "anle", "raw/anle", "Toà án nhân dân tối cao (anle.toaan.gov.vn); nhãn: ViLA (HF tmquan/anle-toaan-gov-vn)",
                    "bản án, quyết định, án lệ (NS-01: Điều 15 Luật SHTT); điều khoản của cổng chưa xem (K-41)", "pháp luật, bản án", text_col="",
                    rights_status="open"),

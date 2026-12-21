@@ -59,6 +59,7 @@ from vi_corpus.pipeline import (
 )
 from vi_corpus.bkai_news.clean import CLEAN_VERSION as CLEAN_VERSION_BKAI
 from vi_corpus.cbba.clean import CLEAN_VERSION as CLEAN_VERSION_CBBA
+from vi_corpus.tcvn.clean import CLEAN_VERSION as CLEAN_VERSION_TCVN
 from vi_corpus.tmnam20_news.clean import CLEAN_VERSION as CLEAN_VERSION_TMNAM20
 from vi_corpus.ccnews.clean import clean_fingerprint as ccnews_fingerprint
 from vi_corpus.fineweb2.clean import CLEAN_VERSION as CLEAN_VERSION_FINEWEB2
@@ -110,7 +111,7 @@ OPTIONAL_PROFILE_FIELDS = {"rep_soft": 0.3, "rep_hard": 0.5, "rep_raw_hard": 0.8
 
 
 # Chỉ còn dùng để dựng lại vân tay theo cách băm cũ (_OldScheme): các nguồn này khi đó chỉ được băm khi có trong --mix.
-ON_DEMAND_PROFILES = frozenset({"anle", "finepdfs_edu_vi", "finepdfs_vi", "fineweb2_vi", "finewiki_vi", "bkai_news", "tmnam20_news", "hplt2_vi", "cbba_toaan", "ccnews_vi", "medical_vi"})
+ON_DEMAND_PROFILES = frozenset({"anle", "finepdfs_edu_vi", "finepdfs_vi", "fineweb2_vi", "finewiki_vi", "bkai_news", "tmnam20_news", "hplt2_vi", "cbba_toaan", "ccnews_vi", "medical_vi", "tcvn_qcvn"})
 
 
 @dataclass(frozen=True)
@@ -232,6 +233,7 @@ def stage_params(name: str, cfg: RunConfig, old: _OldScheme | None = None) -> di
                            **({"tmnam20_clean": [CLEAN_VERSION_TMNAM20, CLEAN_VERSION_BKAI]} if "tmnam20_news" in cfg.mix else {}),  # luật của tmnam20 gọi luật chung của bkai_news: đổi một trong hai thì ingest tmnam20 chạy lại
                            **({"fineweb2_clean": CLEAN_VERSION_FINEWEB2} if "fineweb2_vi" in cfg.mix else {}),  # đổi vi_corpus/fineweb2/clean.py thì ingest chạy lại
                            **({"cbba_clean": CLEAN_VERSION_CBBA} if "cbba_toaan" in cfg.mix else {}),  # đổi vi_corpus/cbba/clean.py thì ingest chạy lại
+                           **({"tcvn_clean": CLEAN_VERSION_TCVN} if "tcvn_qcvn" in cfg.mix else {}),  # đổi vi_corpus/tcvn/clean.py thì ingest chạy lại
                            **({"hplt2_clean": hplt2_clean_version()} if "hplt2_vi" in cfg.mix else {}),  # đổi vi_corpus/hplt2/clean.py thì ingest chạy lại
                            **({"medical_clean": medical_clean_version()} if "medical_vi" in cfg.mix else {}),  # đổi vi_corpus/medical_vi/clean.py thì ingest chạy lại
                            **({"ids_file": hashlib.sha256(Path(cfg.ids_file).read_bytes()).hexdigest()} if cfg.ids_file else {})},  # chỉ khi đặt, để vân tay các lần chạy cũ không đổi (VS-06)
