@@ -174,3 +174,17 @@ def test_v9_pii_dates_and_ingest_fingerprint(tmp_path):
     assert any(p.name == "documents-00000.parquet" for p in files)
     if FREQ_PATH.is_file():
         assert FREQ_PATH in files
+
+
+def test_join_keeps_uppercase_acronym_pairs():
+    """Từ viết tắt hoa + chữ hoa ẩn danh không bị ghép ("UBND TP", "THÀNH PHỐ T"); "Định danh cá nhân số: …" bị che."""
+    from pathlib import Path
+    import pytest
+    from vi_corpus.cbba.clean import clean_cbba, join_split_letters
+    from vi_corpus.common.garbled import load_vocab
+    vocab = load_vocab(Path("data/processed/ocr_bakeoff/syllables.json")) or load_vocab(Path("data/scratch/cbba_review/processed/ocr_bakeoff/syllables.json"))
+    if vocab is None:
+        pytest.skip("không có syllables.json")
+    for line in ("UBND TP Hà Nội", "THÀNH PHỐ T, TỈNH B", "VKSND TP Cần Thơ"):
+        assert join_split_letters(line, vocab)[0] == line
+    assert "012345678901" not in clean_cbba("## Page 1\n\nĐịnh danh cá nhân số: 012345678901.", None)[0]

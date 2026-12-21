@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<!--
+  Báo cáo trực quan tiến độ xử lý 7 nguồn mới (13/12 đến 18/12/2026): token, tiến độ từng bước,
+  thời gian dự kiến và tài nguyên máy. Một file duy nhất, không thư viện ngoài; biểu đồ vẽ bằng SVG
+  từ khối dữ liệu `DATA` ở cuối file. Muốn đổi số thì sửa `DATA`, không sửa SVG.
+-->
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tiến độ xử lý nguồn dữ liệu, 2026-12-18</title>
+<style>
+  :root {
+    color-scheme: light;
+    --surface-1:#ffffff; --surface-2:#f4f4f4; --grid:#e4e4e4;
+    --text-primary:#191919; --text-secondary:#666666;
+    --s1:#257de0; --s2:#f47230; --s3:#00b894; --s4:#f2a600; --s5:#ee7fac; --s6:#008a17; --s7:#6a4ce2; --s8:#ec4647;
+    --q1:#84b9f3; --q2:#338ced; --q3:#1b64be; --q4:#0e3d7e;
+    --done:#257de0; --part:#9dc8f7; --todo:#efefef;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --surface-1:#191919; --surface-2:#262626; --grid:#333333;
+      --text-primary:#efefef; --text-secondary:#9c9c9c;
+      --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --s5:#e24d8b; --s6:#0aac23; --s7:#9887ef; --s8:#eb6263;
+      --q1:#1757ac; --q2:#338ced; --q3:#84b9f3; --q4:#cce3fd;
+      --done:#338ced; --part:#1757ac; --todo:#383838;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --surface-1:#191919; --surface-2:#262626; --grid:#333333;
+    --text-primary:#efefef; --text-secondary:#9c9c9c;
+    --s1:#338ced; --s2:#e76624; --s3:#00a888; --s4:#d28e05; --s5:#e24d8b; --s6:#0aac23; --s7:#9887ef; --s8:#eb6263;
+    --q1:#1757ac; --q2:#338ced; --q3:#84b9f3; --q4:#cce3fd;
+    --done:#338ced; --part:#1757ac; --todo:#383838;
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--surface-1); color:var(--text-primary);
+         font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:1080px; margin:0 auto; padding:28px 20px 60px; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  h2 { font-size:17px; margin:44px 0 4px; }
+  .sub { color:var(--text-secondary); margin:0 0 14px; font-size:14px; }
+  .card { background:var(--surface-1); border:1px solid var(--grid); border-radius:10px; padding:16px 18px; }
+  .row { display:grid; gap:16px; }
+  .row.two { grid-template-columns:1fr 1fr; }
+  @media (max-width:820px){ .row.two{ grid-template-columns:1fr; } }
+  svg { width:100%; height:auto; display:block; overflow:visible; }
+  svg text { fill:var(--text-primary); font-family:inherit; }
+  svg .mut { fill:var(--text-secondary); }
+  .legend { display:flex; flex-wrap:wrap; gap:6px 16px; margin:10px 0 0; font-size:13px; color:var(--text-primary); }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:6px; vertical-align:-1px; }
+  .note { font-size:13px; color:var(--text-secondary); margin:10px 0 0; }
+  .tag { display:inline-block; font-size:12px; border:1px solid var(--grid); border-radius:999px; padding:0 8px; color:var(--text-secondary); }
+  #tip { position:fixed; pointer-events:none; background:var(--text-primary); color:var(--surface-1);
+         font-size:12.5px; padding:6px 9px; border-radius:6px; max-width:280px; opacity:0; transition:opacity .08s; z-index:9; }
+  details { margin-top:12px; font-size:13px; }
+  summary { cursor:pointer; color:var(--text-secondary); }
+  table { border-collapse:collapse; width:100%; margin-top:8px; }
+  th,td { text-align:left; padding:4px 8px; border-bottom:1px solid var(--grid); font-size:13px; }
+  th { color:var(--text-secondary); font-weight:600; }
+  td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Tiến độ xử lý nguồn dữ liệu</h1>
+  <p class="sub">7 nguồn làm từ 13/12 đến 18/12/2026, cộng FineWeb-2 và FineWiki (chạy cả kho trước đó) vào phần đã process. Ảnh chụp lúc 03:06 ngày 18/12. Token đo bằng tokenizer Qwen3.
+     Con số chỉ để đọc kèm biểu đồ; ước tính được đánh dấu "ước" và lấy từ <code>docs/sources/*.md</code>.</p>
+
+  <h2>1. Token: đã process và còn chờ</h2>
+  <p class="sub">Mỗi nguồn giữ một màu ở mọi biểu đồ. Phần bên phải là phần còn chờ, chủ yếu là HPLT 3.0. Token đã process của FineWeb-2 và FineWiki được đếm lại từ <code>audit.json</code> của từng phần.</p>
+  <div class="card">
+    <div class="row two">
+      <div><svg id="donutDone" viewBox="0 0 360 300" role="img" aria-label="Token đã process theo nguồn"></svg></div>
+      <div><svg id="donutTodo" viewBox="0 0 360 300" role="img" aria-label="Token dự kiến còn chờ theo nguồn"></svg></div>
+    </div>
+    <div class="legend" id="legend1"></div>
+    <div id="shareBar" style="margin-top:16px"></div>
+  </div>
+
+  <h2>2. Mỗi nguồn đang ở bước nào</h2>
+  <p class="sub">Ô đặc là đã xong, ô nhạt là làm dở, ô trống là chưa làm, ô kẻ chéo là đã làm nhưng mất dữ liệu.</p>
+  <div class="card">
+    <svg id="matrix" viewBox="0 0 1000 320" role="img" aria-label="Ma trận tiến độ theo nguồn và bước"></svg>
+    <div class="legend" id="legend2"></div>
+  </div>
+
+  <h2>3. Thời gian dự kiến chạy xong</h2>
+  <p class="sub">Giờ thực (wall-clock) theo từng bước của pipeline, tất cả chỉ là ước lượng trừ hàng HPLT 2.0.</p>
+  <div class="card">
+    <svg id="eta" viewBox="0 0 1000 300" role="img" aria-label="Thời gian dự kiến theo nguồn và bước"></svg>
+    <div class="legend" id="legend3"></div>
+    <p class="note" id="etaNote"></p>
+  </div>
+
+  <h2>4. Tài nguyên máy</h2>
+  <p class="sub">Máy có 256 lõi CPU, 1.007 GB RAM, đĩa <code>/home</code> 4,6 TB. Không có GPU trong luồng này.</p>
+  <div class="row two">
+    <div class="card"><b>Đang dùng lúc này</b>
+      <svg id="usage" viewBox="0 0 480 190" role="img" aria-label="CPU, RAM, đĩa đang dùng"></svg>
+      <p class="note">CPU là trung bình us+sy của <code>vmstat</code> 4 lần lấy mẫu, RAM từ <code>free</code>, đĩa từ <code>df</code>.</p>
+    </div>
+    <div class="card"><b>Tiến trình đang chạy</b>
+      <svg id="procs" viewBox="0 0 480 190" role="img" aria-label="Lõi CPU và RAM theo tiến trình"></svg>
+      <p class="note">Gộp theo nhóm tiến trình lúc chụp.</p>
+    </div>
+  </div>
+  <div class="row two" style="margin-top:16px">
+    <div class="card"><b>RAM đỉnh của bước dedup toàn cục</b>
+      <svg id="ram" viewBox="0 0 480 220" role="img" aria-label="RAM đỉnh dedup toàn cục so với RAM máy"></svg>
+    </div>
+    <div class="card"><b>Đĩa cần cho HPLT 3.0 so với chỗ trống</b>
+      <svg id="disk" viewBox="0 0 480 220" role="img" aria-label="Đĩa cần cho HPLT 3.0 so với đĩa trống"></svg>
+    </div>
+  </div>
+  <p class="note" id="resNote"></p>
+
+  <details><summary>Xem dạng bảng</summary><div id="tables"></div></details>
+</main>
+<div id="tip"></div>
+
+<script>
+/* ---------- Dữ liệu: sửa ở đây ---------- */
+const DATA = {
+  // slot màu giữ cố định theo thực thể (css var --s1..--s7), xếp theo tổng token giảm dần
+  sources: [
+    {k:'hplt3_vi',  name:'HPLT 3.0',   slot:1, done:0,     est:120,  estNote:'ước, sau content, trước dedup toàn cục'},
+    {k:'hplt2_vi',  name:'HPLT 2.0',   slot:2, done:50.23, est:50.23,estNote:'đo thật (1.000 phần); raw ước ~109 tỷ trước dedup toàn cục'},
+    {k:'fineweb2_vi',name:'FineWeb-2', slot:3, done:53.79, est:53.79,estNote:'đếm lại từ audit.json của 256 phần: 53.785.865.338 token; chạy trước 13/12'},
+    {k:'bkai_news', name:'BKAI News',  slot:4, done:7.45,  est:7.45, estNote:'đo thật; raw ước ~12,4 tỷ'},
+    {k:'cbba_toaan',name:'Bản án cbba',slot:5, done:0,     est:4.7,  estNote:'ước, chưa trừ dedup'},
+    {k:'ccnews_vi', name:'CC-News',    slot:6, done:0,     est:4.0,  estNote:'ước từ 1/8 kho'},
+    {k:'tmnam20_news',name:'tmnam20 News',slot:7,done:0.67,est:0.67,estNote:'đo thật; raw ước ~1,5 tỷ'},
+    {k:'finewiki_vi',name:'FineWiki',  slot:8, done:0.46,  est:0.46, estNote:'đếm lại từ audit.json của 32 phần: 458.288.887 token; chạy trước 13/12'},
+    {k:'tcvn_qcvn', name:'TCVN/QCVN',  slot:0, done:0,     est:0.17, estNote:'ước từ mẫu 3.000 văn bản (màu xám vì nguồn thứ 9, bảng màu chỉ có 8 màu)'},
+  ],
+  // trạng thái: d=xong, p=dở, t=chưa, x=mất dữ liệu
+  stages: ['Tải raw','Vòng mẫu','Chạy cả kho','Dedup toàn cục','Giao MinIO'],
+  matrix: {
+    hplt2_vi:     [['d','251 GiB'],['d','7 vòng'],['d','1.000 phần'],['d','340 triệu văn bản'],['d','62 GiB']],
+    bkai_news:    [['d','28,7 GB'],['d','4 vòng'],['d','128 phần'],['d','chung tmnam20'],['d','9,9 GB']],
+    tmnam20_news: [['d','11 GB dùng'],['d','6 vòng'],['d','128 phần'],['d','chung bkai'],['d','0,8 GB']],
+    hplt3_vi:     [['d','234 GB'],['d','11 vòng'],['x','mất 2,5 ngày'],['x','mất'],['p','chỉ có raw']],
+    ccnews_vi:    [['d','6,4 GB'],['d','7 vòng'],['t','chờ soát'],['t','chưa'],['t','chưa']],
+    cbba_toaan:   [['d','4,6 GB'],['d','8 vòng'],['t','chờ duyệt'],['t','chưa'],['t','chưa']],
+    tcvn_qcvn:    [['d','196 MB'],['d','5 vòng'],['t','chưa'],['t','chưa'],['t','chưa']],
+  },
+  // giờ thực theo bước: shards, content, dedup toàn cục, finalize; measured=true là số đo thật
+  eta: [
+    {k:'hplt2_vi',  h:[24.1,2.1,3.0,0.25], measured:true},
+    {k:'hplt3_vi',  h:[57,3,5,0.5],        measured:false},
+    {k:'ccnews_vi', h:[0.4,0.1,3,0.1],     measured:false},
+    {k:'cbba_toaan',h:[0.2,0,3,0.1],       measured:false},
+    {k:'tcvn_qcvn', h:[0.1,0,3,0.1],       measured:false},
+  ],
+  etaStages: ['Chạy các phần (shards)','Stage content','Dedup toàn cục','Finalize'],
+  usage: [ // % của tổng
+    {name:'CPU (256 lõi)',   parts:[{l:'đang dùng',v:18}], total:'~46 lõi'},
+    {name:'RAM (1.007 GB)',  parts:[{l:'tiến trình dùng',v:11.9},{l:'bộ nhớ đệm',v:19.1}], total:'120 GB dùng, 192 GB đệm, 694 GB trống'},
+    {name:'Đĩa /home (4,6 TB)', parts:[{l:'đã dùng',v:82}], total:'3,8 TB dùng, 865 GB trống'},
+  ],
+  procs: [
+    {name:'HPLT 3.0 convert (13 tiến trình)', cores:11.4, gb:1.47},
+    {name:'CC-News chạy mẫu',                 cores:2.95, gb:0.81},
+  ],
+  ram: {machine:1007, free:880, bars:[
+    {name:'Lần 228 triệu văn bản (đo, đứng)', lo:300, hi:300},
+    {name:'HPLT 2.0, 340 triệu (ước, đã chạy xong)', lo:430, hi:430},
+    {name:'HPLT 3.0, ~485 triệu (ước)', lo:500, hi:650},
+  ]},
+  disk: {free:865, parts:[
+    {l:'Interim parquet', v:235},{l:'05_dedup', v:370},{l:'clean.parquet', v:300},{l:'Chỉ mục dedup', v:90}]},
+};
+
+/* ---------- Tiện ích ---------- */
+const NS='http://www.w3.org/2000/svg';
+const $=id=>document.getElementById(id);
+const fmt=(x,d=2)=>x.toLocaleString('vi-VN',{minimumFractionDigits:0,maximumFractionDigits:d});
+const col=s=>s?`var(--s${s})`:'var(--text-secondary)';
+function el(tag,attrs={},parent){const e=document.createElementNS(NS,tag);
+  for(const k in attrs)e.setAttribute(k,attrs[k]); if(parent)parent.appendChild(e); return e;}
+function txt(parent,x,y,s,o={}){const t=el('text',{x,y,'font-size':o.size||13,'text-anchor':o.anchor||'start',
+  'font-weight':o.bold?600:400,class:o.mut?'mut':''},parent);t.textContent=s;return t;}
+const tip=$('tip');
+document.addEventListener('mousemove',e=>{
+  const t=e.target.closest('[data-tip]');
+  if(!t){tip.style.opacity=0;return;}
+  tip.innerHTML=t.getAttribute('data-tip');
+  tip.style.opacity=1;
+  tip.style.left=Math.min(e.clientX+14,innerWidth-300)+'px'; tip.style.top=(e.clientY+14)+'px';
+});
+const byKey=Object.fromEntries(DATA.sources.map(s=>[s.k,s]));
+
+/* ---------- 1. Donut ---------- */
+function donut(svgId, items, title, unit){
+  const svg=$(svgId); const cx=180, cy=150, R=100, r=62; const total=items.reduce((a,b)=>a+b.v,0);
+  let a0=-Math.PI/2;
+  items.forEach(it=>{
+    const a1=a0+it.v/total*2*Math.PI, large=(a1-a0)>Math.PI?1:0;
+    const p=(R_,a)=>[cx+R_*Math.cos(a),cy+R_*Math.sin(a)];
+    const [x0,y0]=p(R,a0),[x1,y1]=p(R,a1),[x2,y2]=p(r,a1),[x3,y3]=p(r,a0);
+    const d=`M${x0},${y0} A${R},${R} 0 ${large} 1 ${x1},${y1} L${x2},${y2} A${r},${r} 0 ${large} 0 ${x3},${y3} Z`;
+    el('path',{d,fill:col(it.slot),stroke:'var(--surface-1)','stroke-width':2,
+      'data-tip':`<b>${it.name}</b><br>${fmt(it.v)} tỷ token (${fmt(it.v/total*100,1)}%)`},svg);
+    // nhãn trực tiếp chỉ cho lát đủ lớn
+    if(it.v/total>0.06){const am=(a0+a1)/2,[lx,ly]=p(R+16,am);
+      txt(svg,lx,ly+4,it.name,{anchor:Math.cos(am)>0?'start':'end',size:12});}
+    a0=a1;
+  });
+  txt(svg,cx,cy-2,fmt(total,1),{anchor:'middle',size:26,bold:true});
+  txt(svg,cx,cy+18,'tỷ token',{anchor:'middle',size:12,mut:true});
+  txt(svg,cx,22,title,{anchor:'middle',size:14,bold:true});
+  txt(svg,cx,286,unit,{anchor:'middle',size:12,mut:true});
+}
+const done=DATA.sources.filter(s=>s.done>0).map(s=>({...s,v:s.done}));
+const todo=DATA.sources.filter(s=>s.done===0).map(s=>({...s,v:s.est}));
+donut('donutDone',done,'Đã process','đo thật, sau dedup toàn cục');
+donut('donutTodo',todo,'Còn chờ process','ước, chưa trừ phần trùng');
+$('legend1').innerHTML=DATA.sources.map(s=>`<span><i style="background:${col(s.slot)}"></i>${s.name}</span>`).join('');
+(function(){ // thanh tiến độ tổng
+  const dn=done.reduce((a,b)=>a+b.v,0), td=todo.reduce((a,b)=>a+b.v,0), all=dn+td;
+  const W=1000,H=44; const wrap=$('shareBar');
+  wrap.innerHTML=`<svg viewBox="0 0 ${W} ${H+26}" role="img" aria-label="Tỷ lệ đã process trên tổng dự kiến"></svg>`;
+  const svg=wrap.firstChild; const w1=W*dn/all;
+  el('rect',{x:0,y:0,width:w1-1,height:H/2,rx:0,fill:'var(--done)','data-tip':`Đã process: ${fmt(dn,1)} tỷ token`},svg);
+  el('rect',{x:w1+1,y:0,width:W-w1-1,height:H/2,fill:'var(--todo)','data-tip':`Còn chờ: ${fmt(td,1)} tỷ token (ước)`},svg);
+  txt(svg,0,H/2+22,`Đã process ${fmt(dn,1)} tỷ`,{size:13});
+  txt(svg,W,H/2+22,`Còn chờ ~${fmt(td,0)} tỷ (ước) · ${fmt(dn/all*100,0)}% đã xong`,{anchor:'end',size:13,mut:true});
+})();
+
+/* ---------- 2. Ma trận tiến độ ---------- */
+(function(){
+  const svg=$('matrix'); const x0=150, cw=170, ch=34, gap=4, y0=34;
+  let defs=el('defs',{},svg);
+  const pat=el('pattern',{id:'hatch',width:8,height:8,patternUnits:'userSpaceOnUse',patternTransform:'rotate(45)'},defs);
+  el('rect',{width:8,height:8,fill:'var(--todo)'},pat); el('rect',{width:3,height:8,fill:'var(--text-secondary)'},pat);
+  DATA.stages.forEach((s,i)=>txt(svg,x0+i*cw+(cw-gap)/2,20,s,{anchor:'middle',size:13,mut:true}));
+  const order=['hplt2_vi','bkai_news','tmnam20_news','hplt3_vi','ccnews_vi','cbba_toaan','tcvn_qcvn'];
+  order.forEach((k,r)=>{
+    const y=y0+r*(ch+gap), s=byKey[k];
+    el('rect',{x:0,y:y+ch/2-5,width:10,height:10,rx:2,fill:col(s.slot)},svg);
+    txt(svg,18,y+ch/2+5,s.name,{size:13});
+    DATA.matrix[k].forEach(([st,label],i)=>{
+      const fill={d:'var(--done)',p:'var(--part)',t:'var(--todo)',x:'url(#hatch)'}[st];
+      const names={d:'xong',p:'làm dở',t:'chưa làm',x:'mất dữ liệu'};
+      el('rect',{x:x0+i*cw,y,width:cw-gap,height:ch,rx:5,fill,
+        'data-tip':`<b>${s.name}</b> · ${DATA.stages[i]}<br>${names[st]}: ${label}`},svg);
+      if(st==='x'){el('rect',{x:x0+i*cw+10,y:y+7,width:cw-gap-20,height:ch-14,rx:3,fill:'var(--surface-1)'},svg);}
+      const light=(st==='d');
+      const t=txt(svg,x0+i*cw+(cw-gap)/2,y+ch/2+4.5,label,{anchor:'middle',size:12.5});
+      if(light) t.setAttribute('style','fill:#fff');
+    });
+  });
+  $('legend2').innerHTML=[['var(--done)','Xong'],['var(--part)','Làm dở'],['var(--todo)','Chưa làm'],
+    ['repeating-linear-gradient(45deg,var(--todo) 0 3px,var(--text-secondary) 3px 5px)','Đã làm nhưng mất dữ liệu']]
+    .map(([c,l])=>`<span><i style="background:${c}"></i>${l}</span>`).join('');
+})();
+
+/* ---------- 3. Thời gian dự kiến ---------- */
+(function(){
+  const svg=$('eta'); const x0=150, W=760, y0=14, bh=30, gap=22;
+  const max=70, sc=v=>v/max*W;
+  const sc4=['var(--q1)','var(--q2)','var(--q3)','var(--q4)'];
+  [0,20,40,60].forEach(t=>{ el('line',{x1:x0+sc(t),x2:x0+sc(t),y1:y0-4,y2:y0+DATA.eta.length*(bh+gap)-gap+4,stroke:'var(--grid)','stroke-width':1},svg);
+    txt(svg,x0+sc(t),y0+DATA.eta.length*(bh+gap)+8,t+' giờ',{anchor:'middle',size:12,mut:true}); });
+  DATA.eta.forEach((e,r)=>{
+    const y=y0+r*(bh+gap), s=byKey[e.k]; let x=x0;
+    el('rect',{x:0,y:y+bh/2-5,width:10,height:10,rx:2,fill:col(s.slot)},svg);
+    txt(svg,18,y+bh/2-1,s.name,{size:13});
+    txt(svg,18,y+bh/2+13,e.measured?'đo thật':'ước',{size:11,mut:true});
+    e.h.forEach((h,i)=>{ if(h<=0)return; const w=sc(h);
+      el('rect',{x:x,y:y,width:Math.max(w-2,2),height:bh,fill:sc4[i],opacity:e.measured?1:0.78,
+        'data-tip':`<b>${s.name}</b> · ${DATA.etaStages[i]}<br>${fmt(h,1)} giờ${e.measured?' (đo thật)':' (ước)'}`},svg);
+      x+=w; });
+    const tot=e.h.reduce((a,b)=>a+b,0);
+    txt(svg,x+6,y+bh/2+5,tot>=24?`≈ ${fmt(tot,0)} giờ (${fmt(tot/24,1)} ngày)`:`≈ ${fmt(tot,1)} giờ`,{size:13,bold:true});
+  });
+  $('legend3').innerHTML=DATA.etaStages.map((l,i)=>`<span><i style="background:${sc4[i]}"></i>${l}</span>`).join('');
+  $('etaNote').innerHTML='<b>HPLT 2.0 đã chạy xong</b> (đo thật, 29,5 giờ). Nó được hiển thị ở đây làm <b>mốc đối chiếu</b> để ước lượng thời gian cho các nguồn còn lại; '+
+    'các con số của HPLT 3.0, CC-News, bản án và TCVN/QCVN đều <b>chỉ là ước lượng</b>, chưa đo. <br>Dedup toàn cục của ba nguồn nhỏ (CC-News, bản án, TCVN/QCVN) nên chạy <b>một lượt chung</b>: khoảng 3 giờ, không phải 9 giờ. '+
+    'HPLT 3.0 phải chạy lại từ đầu vì <code>/var/tmp</code> bị xoá; đã tính 1.500 phần × ~55 phút ÷ 24 tiến trình. '+
+    'Giả định 40 tiến trình song song cho các nguồn nhỏ, dedup 3 giờ lấy từ lần chạy HPLT 2.0.';
+})();
+
+/* ---------- 4. Tài nguyên ---------- */
+(function(){
+  // 4a. đang dùng
+  let svg=$('usage'); const W=300, x0=150;
+  DATA.usage.forEach((u,i)=>{
+    const y=18+i*58; txt(svg,0,y+14,u.name,{size:13});
+    el('rect',{x:x0,y:y,width:W,height:18,fill:'var(--todo)',rx:3},svg);
+    let x=x0; const cs=['var(--done)','var(--part)'];
+    u.parts.forEach((p,j)=>{const w=W*p.v/100;
+      el('rect',{x:x,y:y,width:Math.max(w-1,1),height:18,fill:cs[j],'data-tip':`<b>${u.name}</b><br>${p.l}: ${fmt(p.v,1)}%`},svg); x+=w;});
+    txt(svg,x0,y+36,u.total,{size:12,mut:true});
+    txt(svg,x0+W+8,y+14,fmt(u.parts[0].v,0)+'%',{size:13,bold:true});
+  });
+  // 4b. tiến trình
+  svg=$('procs'); const maxC=16, maxG=2;
+  txt(svg,170,12,'lõi CPU',{size:12,mut:true}); txt(svg,370,12,'RAM (GB)',{size:12,mut:true});
+  DATA.procs.forEach((p,i)=>{
+    const y=26+i*70; txt(svg,0,y+14,p.name.split(' (')[0],{size:13});
+    if(p.name.includes('('))txt(svg,0,y+30,'('+p.name.split(' (')[1],{size:11,mut:true});
+    el('rect',{x:170,y:y,width:p.cores/maxC*170,height:18,fill:'var(--q3)',rx:3,'data-tip':`${p.name}<br>${fmt(p.cores,1)} lõi CPU`},svg);
+    txt(svg,170+p.cores/maxC*170+6,y+14,fmt(p.cores,1),{size:12});
+    el('rect',{x:370,y:y,width:p.gb/maxG*100,height:18,fill:'var(--q2)',rx:3,'data-tip':`${p.name}<br>${fmt(p.gb,2)} GB RAM`},svg);
+    txt(svg,370+p.gb/maxG*100+6,y+14,fmt(p.gb,2),{size:12});
+  });
+  // 4c. RAM dedup
+  svg=$('ram'); const rx0=170, rw=290, m=DATA.ram.machine, sc=v=>v/m*rw;
+  DATA.ram.bars.forEach((b,i)=>{
+    const y=24+i*50; txt(svg,0,y+13,b.name.split(' (')[0],{size:12.5});
+    txt(svg,0,y+28,'('+(b.name.split(' (')[1]||'')+' · '+(b.lo===b.hi?`${b.lo} GB`:`${b.lo}–${b.hi} GB`),{size:11,mut:true});
+    el('rect',{x:rx0,y:y,width:sc(b.lo),height:18,fill:'var(--q3)',rx:3,'data-tip':`${b.name}<br>${b.lo===b.hi?b.lo:b.lo+' đến '+b.hi} GB`},svg);
+    if(b.hi>b.lo) el('rect',{x:rx0+sc(b.lo),y:y,width:sc(b.hi-b.lo),height:18,fill:'var(--q1)',rx:3},svg);
+  });
+  [[m,'RAM máy 1.007 GB'],[DATA.ram.free,'Trống 880 GB']].forEach(([v,l],i)=>{
+    el('line',{x1:rx0+sc(v),x2:rx0+sc(v),y1:8,y2:178,stroke:'var(--text-secondary)','stroke-width':1.5,'stroke-dasharray':'6 4'},svg);
+    txt(svg,rx0+sc(v)+(i?-4:-4),i?196:210,l,{anchor:'end',size:11.5,mut:true});
+  });
+  // 4d. đĩa
+  svg=$('disk'); const dx0=10, dw=460, dmax=1100, dsc=v=>v/dmax*dw;
+  const tot=DATA.disk.parts.reduce((a,b)=>a+b.v,0); let x=dx0;
+  const dc=['var(--q1)','var(--q2)','var(--q3)','var(--q4)'];
+  DATA.disk.parts.forEach((p,i)=>{
+    el('rect',{x:x,y:30,width:Math.max(dsc(p.v)-2,2),height:34,fill:dc[i],'data-tip':`<b>${p.l}</b><br>~${p.v} GB (ước)`},svg);
+    x+=dsc(p.v);
+  });
+  txt(svg,dx0,20,`Cần khoảng ${tot} GB nếu giữ mọi bước (ước)`,{size:13,bold:true});
+  el('line',{x1:dx0+dsc(DATA.disk.free),x2:dx0+dsc(DATA.disk.free),y1:22,y2:100,stroke:'var(--text-secondary)','stroke-width':1.5,'stroke-dasharray':'6 4'},svg);
+  txt(svg,dx0+dsc(DATA.disk.free)-4,114,`Đĩa /home trống ${DATA.disk.free} GB`,{anchor:'end',size:12,mut:true});
+  DATA.disk.parts.forEach((p,i)=>{ const lx=dx0+(i%2)*230, ly=150+Math.floor(i/2)*22;
+    el('rect',{x:lx,y:ly-9,width:10,height:10,rx:2,fill:dc[i]},svg); txt(svg,lx+16,ly,`${p.l} ~${p.v} GB`,{size:12}); });
+  $('resNote').innerHTML='Dedup toàn cục của HPLT 3.0 cần RAM gần mức máy có thể cấp (500–650 GB trên 880 GB trống); '+
+    'đĩa chỉ vừa nếu xoá các bước trung gian ngay khi xong (<code>--drop-intermediate</code>, <code>--free-stages</code>). '+
+    'Số RAM và đĩa của HPLT 2.0/3.0 là ngoại suy từ <code>HPLT2.md</code>, <code>HPLT3.md</code>, chưa đo ở quy mô này.';
+})();
+
+/* ---------- Bảng ---------- */
+$('tables').innerHTML=
+ '<table><tr><th>Nguồn</th><th class="n">Đã process (tỷ token)</th><th class="n">Dự kiến (tỷ token)</th><th>Ghi chú</th></tr>'+
+ DATA.sources.map(s=>`<tr><td>${s.name}</td><td class="n">${fmt(s.done)}</td><td class="n">${fmt(s.est)}</td><td>${s.estNote}</td></tr>`).join('')+'</table>'+
+ '<table><tr><th>Nguồn</th>'+DATA.etaStages.map(s=>`<th class="n">${s} (giờ)</th>`).join('')+'<th>Loại</th></tr>'+
+ DATA.eta.map(e=>`<tr><td>${byKey[e.k].name}</td>${e.h.map(h=>`<td class="n">${fmt(h,1)}</td>`).join('')}<td>${e.measured?'đo thật':'ước'}</td></tr>`).join('')+'</table>';
+</script>
+</body>
+</html>

@@ -26,7 +26,7 @@ from vi_corpus.common.pdf_text import _TCVN3, is_tcvn3, tcvn3_to_unicode
 from vi_corpus.finepdfs.pages import fix_enye, fix_tcvn3, is_vni_page
 from vi_corpus.vjol.reocr import page_defects, page_flags
 
-CLEAN_VERSION = "9"  # 9 = che thêm "số định danh cá nhân", "Căn cư ớc" (chữ tách làm hỏng từ khoá), "Số … , hạng FC"; nối lại ngày / điều SAU khi gộp khoảng trắng (raw có hai dấu cách), thêm ngày viết bằng gạch ngang ("ngày 2 5-02-2013"); 8 = bỏ số hiệu của văn bản luật khỏi meta.so_hieu (so_hieu_raw giữ nguyên), không ghép mảnh sau viết hoa / tên ẩn danh / từ viết tắt ("Thị Ch", "A S", "TAND TP"), che thêm số giấy tờ (GPLX hạng B2, số có dấu chấm, số ở dòng dưới, lần nhắc lại), nối số ngày / năm / số hiệu còn tách, nối dấu nặng tách rời; 7 = nối số điều luật bị tách ("Điều 2 17", "Điều 4 7"); 6 = mảnh sau có dấu câu / chữ dính phía sau ("đ ồng/tháng") vẫn ghép, tách "Nơi nhận:" dính cùng dòng; 5 = đổi đoạn TCVN3 lẫn trong trang Unicode theo từng từ; 4 = ghép số năm / ngày bị tách ("năm 20 21"), RARE_RATIO 3; 3 = thêm bảng tần suất token (configs/cbba/token_freq.json) cho bước ghép chữ tách; dựng lại bảng thì tăng số này  # đổi khi sửa luật ở file này (hoặc anle.clean / anle.pii, được gọi lại ở đây) để ingest chạy lại
+CLEAN_VERSION = "9"  # 9 = không ghép "UBND TP" / "THÀNH PHỐ T", che "Định danh cá nhân số: …"; che thêm "số định danh cá nhân", "Căn cư ớc" (chữ tách làm hỏng từ khoá), "Số … , hạng FC"; nối lại ngày / điều SAU khi gộp khoảng trắng (raw có hai dấu cách), thêm ngày viết bằng gạch ngang ("ngày 2 5-02-2013"); 8 = bỏ số hiệu của văn bản luật khỏi meta.so_hieu (so_hieu_raw giữ nguyên), không ghép mảnh sau viết hoa / tên ẩn danh / từ viết tắt ("Thị Ch", "A S", "TAND TP"), che thêm số giấy tờ (GPLX hạng B2, số có dấu chấm, số ở dòng dưới, lần nhắc lại), nối số ngày / năm / số hiệu còn tách, nối dấu nặng tách rời; 7 = nối số điều luật bị tách ("Điều 2 17", "Điều 4 7"); 6 = mảnh sau có dấu câu / chữ dính phía sau ("đ ồng/tháng") vẫn ghép, tách "Nơi nhận:" dính cùng dòng; 5 = đổi đoạn TCVN3 lẫn trong trang Unicode theo từng từ; 4 = ghép số năm / ngày bị tách ("năm 20 21"), RARE_RATIO 3; 3 = thêm bảng tần suất token (configs/cbba/token_freq.json) cho bước ghép chữ tách; dựng lại bảng thì tăng số này  # đổi khi sửa luật ở file này (hoặc anle.clean / anle.pii, được gọi lại ở đây) để ingest chạy lại
 _PAGE_MARK = re.compile(r"^## Page \d+[ \t]*$", re.MULTILINE)
 _VOWELS = frozenset("aăâeêioôơuưyáàảãạắằẳẵặấầẩẫậéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ")
 _WORD = re.compile(r"[^\W\d_]+")  # chuỗi chỉ gồm chữ cái
@@ -36,7 +36,7 @@ _EDGE = ".,;:()[]\"'“”"
 _TOKEN = re.compile(r"([^\w]*)([^\W\d_]+)(.*)", re.DOTALL)  # (dấu đầu, dãy chữ cái đầu tiên, phần còn lại) của một token
 _TONE_GAP = re.compile(r"(\w) ([\u0300-\u036f])")  # dấu nặng / sắc... bị tách khỏi nguyên âm bằng một dấu cách ("viê ̣c")
 _ID_MORE = re.compile(
-    r"(?i)((?:CMND|CCCD|CMT|căn cư ?ớc(?: công dân)?|căn cước(?: công dân)?|(?:số|mã) định danh(?: cá nhân)?|chứng minh (?:nhân dân|thư)|hộ chiếu|giấy phép lái xe|GPLX)(?:\bhạng\s+[A-E]\d?\b|[^\d]){0,60}?)"
+    r"(?i)((?:CMND|CCCD|CMT|căn cư ?ớc(?: công dân)?|căn cước(?: công dân)?|(?:(?:số|mã) )?định danh(?: các? nhân)?(?: số)?|chứng minh (?:nhân dân|thư)|hộ chiếu|giấy phép lái xe|GPLX)(?:\bhạng\s+[A-E]\d?\b|\b[A-E]\d\b|[^\d]){0,60}?)"
     r"(?<![\d.])(\d{3}[. ]\d{3}[. ]\d{3}(?:[. ]\d{3})?|\d{9}|\d{12})(?![\d]|[.,]\d)(?! ?(?:đồng|VNĐ|VND|đ\b))")  # số giấy tờ mà luật chung chưa che (hạng B2, dấu chấm, dòng dưới)
 _ID_HANG = re.compile(r"(?i)(\bsố\s+)(?<![\d.])(\d{9}|\d{12})(?!\d)(?=\s*,\s*hạng\s+[A-F]\d?\b)")  # giấy phép lái xe: "Số 310153018455, hạng FC" (từ khoá nằm xa số)
 _ID_AFTER_TAG = re.compile(r"(\[SỐ GIẤY TỜ\][^\d\n]{0,40}?)(?<![\d.])(\d{9}|\d{12})(?!\d)")  # lần nhắc lại sau thẻ đã che
@@ -91,6 +91,8 @@ def _mergeable(prev: str, tok: str, vocab: frozenset[str], freq: dict[str, int] 
         return False  # chữ hoa đơn lẻ: tên ẩn danh ("ông C", "A S", "Thị T"); "THẨ M" (tiêu đề hoa) vẫn ghép
     if tok[0].isupper() and not (prev.isupper() and tok.isupper() and len(prev) >= 3):
         return False  # mảnh tách thật luôn viết thường ("Thị Ch", "bà Ng" là tên / từ đúng)
+    if tok[0].isupper() and (not (_VOWELS & set(prev.lower())) or not _bad(prev, vocab)):
+        return False  # hai mảnh hoa: mảnh trước phải là đoạn dở của âm tiết ("THẨ M"); từ viết tắt ("UBND TP") hoặc âm tiết trọn vẹn ("THÀNH PHỐ T") thì giữ
     if low not in vocab and not tok.islower():
         return False  # từ ghép chỉ có trong bảng tần suất (nhiễm từ chính văn bản dính chữ: "tandtp") thì mảnh sau phải viết thường
     return True
@@ -118,13 +120,13 @@ def join_split_letters(line: str, vocab: frozenset[str], freq: dict[str, int] | 
 
 
 _SPLIT_DATE = [
-    (re.compile(r"((?<!\w)năm |/)(19|20) (\d{2})(?=[/\s,.;:)\-]|$)"), r"\1\2\3"),  # "năm 20 21", "/20 21"
-    (re.compile(r"((?<!\w)năm |/)(19|20)(\d) (\d)(?=[/\s,.;:)\-]|$)"), r"\1\2\3\4"),  # "năm 201 8", "/202 2"
+    (re.compile(r"((?<!\w)[Nn]ăm |/)(19|20) (\d{2})(?=[/\s,.;:)\-]|$)"), r"\1\2\3"),  # "năm 20 21", "/20 21"
+    (re.compile(r"((?<!\w)[Nn]ăm |/)(19|20)(\d) (\d)(?=[/\s,.;:)\-]|$)"), r"\1\2\3\4"),  # "năm 201 8", "/202 2"
     (re.compile(r"\b([Nn]gày|tháng) ([0-3]) (\d)(?= (?:tháng|năm)\b)"), r"\1 \2\3"),  # "ngày 0 6 tháng", "tháng 1 1 năm"
     (re.compile(r"\b([Nn]gày) ([0-3]) (\d)(?=/\d)"), r"\1 \2\3"),  # "ngày 3 0/12/2016"
     (re.compile(r"(/\d{1,2}/)([12]) ([09]\d{2})\b"), r"\1\2\3"),  # "30/12/2 016"
     (re.compile(r"(/)([12]) ([09]\d{2})\b"), r"\1\2\3"),  # "326/2 016"
-    (re.compile(r"\b(năm) ([12]) ([09]\d{2})\b"), r"\1 \2\3"),  # "năm 2 018"
+    (re.compile(r"\b([Nn]ăm) ([12]) ([09]\d{2})\b"), r"\1 \2\3"),  # "năm 2 018"
     (re.compile(r"\b([Nn]gày) ([0-3]) (\d)(?=\s?-\s?\d)"), r"\1 \2\3"),  # "ngày 2 5-02-2013"
     (re.compile(r"\b(tháng) ([0-3]) (\d)(?= (?:\(|ngày\b))"), r"\1 \2\3"),  # "16 tuổi 01 tháng 1 4 ngày"
     (re.compile(r"\b([0-3]) (\d)(?= tuổi\b)"), r"\1\2"),  # "1 3 tuổi"

@@ -102,10 +102,10 @@ def test_ingest_meta_va_chia_phan(tmp_path):
 
 
 def test_ho_so_uu_tien_va_van_tay_rieng():
-    """Hồ sơ lấy hết + min_words 60; ưu tiên 8 (trên bkai_news, dưới fineweb2_vi); khoá vân tay riêng chỉ có khi ccnews_vi có trong mix."""
+    """Hồ sơ lấy hết + min_words 60; ưu tiên 12 (dưới mọi nguồn đã giao); khoá vân tay riêng chỉ có khi ccnews_vi có trong mix."""
     profile = PROFILES["ccnews_vi"]
     assert profile.take_all and profile.web_checks and profile.min_words == 60
-    assert SOURCE_PRIORITY["fineweb2_vi"] < SOURCE_PRIORITY["ccnews_vi"] < SOURCE_PRIORITY["bkai_news"]
+    assert SOURCE_PRIORITY["ccnews_vi"] > max(SOURCE_PRIORITY[k] for k in ("fineweb2_vi", "bkai_news", "tmnam20_news", "hplt2_vi"))  # dưới mọi nguồn đã giao: không đổi verdict của chúng
     assert "ccnews_clean" in stage_params("ingest", RunConfig(mix={"ccnews_vi": TAKE_ALL}))
     assert "ccnews_clean" not in stage_params("ingest", RunConfig(mix={"fineweb2_vi": TAKE_ALL}))
 
@@ -175,7 +175,7 @@ def test_toa_soan_bi_chan_chi_giu_tieu_de():
     assert "kubet66.com" in blocked_publishers() and "vnexpress.net" not in blocked_publishers()
     assert clean_ccnews("Soi kèo đêm nay. " * 40, "kubet66.com", "Soi kèo Barcelona vs Inter Milan") == "Soi kèo Barcelona vs Inter Milan"
     assert "Giá xăng" in clean_ccnews("Giá xăng giảm mạnh từ chiều nay trên toàn quốc.", "vnexpress.net", None)
-    assert len(clean_fingerprint()) == 4 and clean_fingerprint()[3]
+    assert len(clean_fingerprint()) == 5 and clean_fingerprint()[3]
 
 
 def test_vov_soha_tags_phunu_khoang_trang_va_ranh_gioi_khuon():
@@ -206,3 +206,34 @@ def test_luat_vong_soat_2():
     assert clean_ccnews(than, "dantri.com.vn", "Tổng hợp tin tức, video hình ảnh về bóng đá") == "Tổng hợp tin tức, video hình ảnh về bóng đá"
     pn = clean_ccnews(than + " (*) Thông tin trong bài chỉ mang tính chất chiêm nghiệm, tham khảo", "phunuvagiadinh.vn", "Tin gia đình hôm nay")
     assert "chiêm nghiệm" not in pn
+
+
+def test_luat_vong_sua_cuoi():
+    """Che thông tin cá nhân, đuôi phunu.nld, vnexpress, vov nhiều sapô, lời mời vietnamnet biến thể."""
+    from vi_corpus.ccnews.clean import clean_ccnews
+
+    than = " ".join(["Đội tuyển đã thi đấu rất nỗ lực trong trận đấu tối qua trên sân nhà."] * 3)
+    out = clean_ccnews(than + " Liên hệ: abc.def@gmail.com hoặc 0912 345 678 để biết thêm.", "baomoi.com", "Tin bóng đá tối nay")
+    assert "abc.def@gmail.com" not in out and "0912 345 678" not in out and "thi đấu rất nỗ lực" in out
+    pn = clean_ccnews("Menu một Menu hai Menu ba Tiêu đề bài viết phụ nữ hôm nay " + than + " TỪ KHÓA CÁC TIN KHÁC Một tin Viết bình luận CHUYÊN TRANG PHỤ NỮ 03.01.2021 | 03:26 PM sapô", "phunu.nld.com.vn", "Tiêu đề bài viết phụ nữ hôm nay")
+    assert pn.startswith("Tiêu đề bài viết") and "CÁC TIN KHÁC" not in pn and "Menu" not in pn
+    vx = clean_ccnews(than + " © Copyright 1997 VnExpress, All rights reserved ® VnExpress giữ bản quyền nội dung trên website này.", "vnexpress.net", "Tin trong nước hôm nay")
+    assert "Copyright" not in vx
+    vov = clean_ccnews(than + " VOV.VN - " + "Sapô một bài khác rất dài. " * 5 + "VOV.VN - Sapô hai của bài khác nữa.", "vov.vn", "Tin vov hôm nay")
+    assert "Sapô" not in vov
+
+
+def test_vong_soat_3():
+    """vov giữ thân bài sau hai sapô; homify chỉ chặn trang quảng cáo; luật "·" chỉ cho kenh14."""
+    from vi_corpus.ccnews.clean import clean_ccnews
+
+    body = " ".join(["Tiến Linh ghi cú đúp giúp đội tuyển thắng đậm trong trận chung kết lượt đi."] * 6)
+    s = "VOV.VN - Sapô của bài viết nói về trận chung kết.\nVOV.VN - Sapô lặp lại của bài viết nói về trận chung kết.\n" + body
+    assert "Tiến Linh ghi cú đúp" in clean_ccnews(s, "vov.vn", "Tiêu đề trận chung kết")
+    t = "Ý tưởng thiết kế đầu giường: 5 điểm quan trọng | homify"
+    assert "Ý tưởng" in clean_ccnews(body, "homify.vn", t) and len(clean_ccnews(body, "homify.vn", t)) > len(t) + 20
+    spam = "Nha Cai Fun88: Bể tự hoại in HCm | homify"
+    assert clean_ccnews(body, "homify.vn", spam) == "Nha Cai Fun88: Bể tự hoại in HCm | homify"
+    lst = body + " · Chọn vào tab Details để xem thêm các thông tin chi tiết của sản phẩm."
+    assert "Chọn vào tab" in clean_ccnews(lst, "plo.vn", "Tin công nghệ hôm nay")
+    assert "Chọn vào tab" not in clean_ccnews(lst, "kenh14.vn", "Tin công nghệ hôm nay")

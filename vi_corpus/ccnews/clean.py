@@ -16,9 +16,10 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
+from vi_corpus.hplt2 import pii
 from vi_corpus.ccnews.templates import TEMPLATES_VERSION, strip_templates, templates_digest
 
-CLEAN_VERSION = "13"  # đổi luật thì nâng số này (vào vân tay stage ingest của riêng ccnews_vi, cùng TEMPLATES_VERSION và băm file khuôn)
+CLEAN_VERSION = "15"  # đổi luật thì nâng số này (vào vân tay stage ingest của riêng ccnews_vi, cùng TEMPLATES_VERSION và băm file khuôn)
 TITLE_MIN = 10  # tiêu đề ngắn hơn ngần này ký tự thì không ghép
 
 # Đuôi tên báo / chuyên mục ở cuối tiêu đề ("... - VnExpress", "... | Bóng Đá"): chỉ bỏ khi khớp danh sách này (đọc từ ~2,4 triệu tiêu đề, 2026-12-17).
@@ -44,6 +45,11 @@ _TAIL_CUT = (
     re.compile(r"\s+(?:Theo [^.]{2,40}?\s+)?Đọc thêm về\s*:.*\Z", re.S),  # soha: "theo <Báo> Đọc thêm về: <tiêu đề bài khác>"
     re.compile(r"\s*Đường dây nóng\s*:.{0,200}?Soha\s+Tags.*\Z", re.S),  # soha: hotline + Tags
     re.compile(r"\s*Đường dây nóng\s*:\s*[\d .()-]{8,20}\s+Soha\b[^.!?]{0,80}\Z"),  # soha: hotline + tên tác giả, không có Tags
+    re.compile(r"\s*(?:Liên hệ Tòa soạn\s+Thông tin Tòa soạn\s+)?(?:©\s*)?Copyright 1997 VnExpress\b.*\Z", re.S),  # vnexpress: chân trang bản quyền
+    re.compile(r"\s*(?:Email:\s*)?toasoan@nld\.com\.vn\b.{0,800}\Z", re.S),  # nld: chân trang toà soạn
+    re.compile(r"\s+(?:TỪ KHÓA\s+)?CÁC TIN KHÁC\s.*\Z", re.S),  # phunu.nld: khối "các tin khác" + bình luận + sapô bài khác + chân trang
+    re.compile(r"\s+(?:Viết|Gửi) bình luận\s+(?:CHUYÊN TRANG|[A-ZÀ-Ỵ ]{6,30}\s\d\d\.\d\d\.\d{4}).*\Z", re.S),  # phunu.nld: nút bình luận + danh sách sapô bài khác
+    re.compile(r"\s+[A-ZÀ-Ỵ ]{3,30}\s\d\d\.\d\d\.\d{4} \| \d\d:\d\d [AP]M\s.*\Z", re.S),  # phunu.nld: "<CHUYÊN MỤC> dd.mm.yyyy | hh:mm AM <sapô bài khác>" ở cuối
     re.compile(r"\s+Tags\s*:.{0,400}?Bạn đọc phản hồi\b.*\Z", re.S),  # thanhnien: Tags + khối bình luận độc giả (kèm email)
     re.compile(r"(?<=[.!?…”\"])\s+(?:Video News|Cái Gì Đang Hot\?|ShowLive|Showbiz|Xã hội|Thế giới|Thể thao|Pháp luật|Đời sống|Sức khỏe|Học đường|Quốc tế|Thị trường|Kinh doanh|Giải trí|Star|Sport) · .{0,1500}\Z", re.S),  # kenh14: "<Chuyên mục> · <sapô bài khác>" dính cuối bài
     re.compile(r"\s*\*?\s*\(?\*?\)?\s*(?:Bài viết|Thông tin(?: trong bài viết)?|Thông tin mang tính)\s*\Z"),  # phunuvagiadinh: mẩu dở "*Bài viết" còn lại sau khi khuôn học được đã cắt phần cuối ghi chú
@@ -52,7 +58,8 @@ _TAIL_CUT = (
     re.compile(r"\s*(?:Các tin khác\s+Chủ đề được quan tâm|(?:Copyright\s*©|©\s*Copyright)\s*20\d\d.{0,60}?VCCorp|Ban biên tập CafeF|Tầng 17, 19, 20, 21 Tòa nhà Center Building).*\Z", re.S),  # cafef / kenh14: chân trang VCCorp
     re.compile(r"(?<=[.!?…”\"])\s+[^.!?…]{0,140}?\bMục [\wÀ-ỹ -]{2,25} (?:xin )?giới thiệu\b.*\Z", re.S),  # zingnews: quảng cáo tủ sách "Mục Thế giới giới thiệu cuốn ..." (cả tiêu đề của nó)
 )
-_VN_INVITE = re.compile(r"(?:Trân trọng mời|Mời|Hãy chia sẻ)[^.!?]{0,200}?Ban Ô tô xe máy theo email:\s*\S+@vietnamnet\.vn\.\s*Các nội dung phù hợp sẽ được đăng tải\.\s*Xin (?:trân trọng )?cảm ơn!?\s*")  # vietnamnet: lời mời gửi tin xen giữa bài
+_K14_BULLET = re.compile(r"(?<=[.!?…”\"])\s+·\s.{0,1500}\Z", re.S)  # kenh14: "· <sapô bài khác>" không có nhãn chuyên mục, dính cuối bài (chỉ áp cho kenh14.vn: báo khác dùng "·" làm gạch đầu dòng thật)
+_VN_INVITE = re.compile(r"(?:Trân trọng mời|Mời|Hãy chia sẻ)[^.!?]{0,200}?Ban Ô tô xe máy(?:,| theo) email:\s*\S+@vietnamnet\.vn\.\s*Các nội dung phù hợp sẽ được đăng tải\.\s*Xin (?:trân trọng )?cảm ơn!?\s*")  # vietnamnet: lời mời gửi tin xen giữa bài
 _RELATED = re.compile(r"\s*(?:Xem thêm\s*:\s*)?(?:Tin liên quan|Tin cùng chuyên mục)\s*(?=\S)")  # "Tin liên quan <tiêu đề> <tiêu đề> ..." ở cuối bài: tiêu đề không có dấu chấm câu
 _LONG_SPACE = re.compile(r"\s{15,}")
 _SENTENCE_END = re.compile(r"[.!?…][”\"')]?\s+[A-ZÀ-Ỵ]")
@@ -139,6 +146,7 @@ def drop_repeated_sentences(text: str) -> str:
 
 # Trang chủ / trang tổng hợp tiêu đề (không phải bài): thân bài chỉ là danh sách tiêu đề. Đo trên 1/4 kho (1.133.895 bài): 4.470 + 2.979 + 1.617 bài ≈ 0,8% số bài.
 # Chỉ giữ tiêu đề (ngắn hơn min_words) để stage quality loại với mã too_short; không xoá im lặng để mọi lần loại đều có mã lý do.
+_SPAM_TITLE = re.compile(r".:\s[^|:]+\sin\s[^|:]+\|\s*homify\s*$")  # homify.vn: hồ sơ doanh nghiệp quảng cáo nhà cái / forex ("X: Bể tự hoại in HCm | homify"), khác bài biên tập
 _TAG_PAGE_TITLE = re.compile(r"\s*(?:Tổng hợp tin tức, video hình ảnh về|Tin tức sự kiện, hình ảnh mới nhất về)\b")  # dantri: trang thẻ ghép sapô nhiều bài, không phải bài báo
 PORTAL_TITLES = frozenset({
     "Tin nhanh VnExpress - Đọc báo, tin tức online 24h",
@@ -167,14 +175,20 @@ def clean_ccnews(text: str, publisher: str | None = None, title: str | None = No
         publisher: Cột `publisher` (tên miền), chọn bộ khuôn.
         title:     Cột `title`.
     """
-    if (title or "").strip() in PORTAL_TITLES or _TAG_PAGE_TITLE.match(title or "") or (publisher or "").lower() in blocked_publishers():
+    if (title or "").strip() in PORTAL_TITLES or _TAG_PAGE_TITLE.match(title or "") or _SPAM_TITLE.search(title or "") or (publisher or "").lower() in blocked_publishers():
         return clean_title(title)
     text = _LONG_SPACE.sub(" ", text or "")  # chuỗi khoảng trắng rất dài làm các regex \s* chạy bậc hai; chữ thật không đổi
     body = strip_templates(text, publisher)
-    if "Ban Ô tô xe máy theo email" in body:
+    if (publisher or "").lower() == "phunu.nld.com.vn":  # đầu trang là menu tiêu đề dài; bỏ tới chỗ tiêu đề bài xuất hiện (nếu có trong 1.500 ký tự đầu)
+        t = clean_title(title)
+        if len(t) >= TITLE_MIN and 0 < (i := body.find(t)) < 1500:
+            body = body[i:]
+    if "Ban Ô tô xe máy" in body:
         body = _VN_INVITE.sub("", body)
     for rx in _TAIL_CUT:
         body = rx.sub("", body)
+    if (publisher or "").lower() == "kenh14.vn":
+        body = _K14_BULLET.sub("", body)
     for m in _RELATED.finditer(body):  # khối tiêu đề liên quan nằm cuối bài
         rest = body[m.end():]
         if len(rest) <= RELATED_TAIL_MAX and not _SENTENCE_END.search(rest):
@@ -198,8 +212,8 @@ def clean_ccnews(text: str, publisher: str | None = None, title: str | None = No
     if head and body.startswith(head) and (m := _BYLINE.match(body[len(head):])):  # bỏ "Tác giả, Theo X Chia sẻ" xen giữa tiêu đề và thân bài
         body = f"{head}\n\n{body[len(head) + m.end():]}"
     if len(head) >= TITLE_MIN and body and not _key(body).startswith(_key(head)[:60]):
-        return f"{head}\n\n{body}"
-    return body
+        body = f"{head}\n\n{body}"
+    return pii.mask(body)  # che email / số điện thoại / số giấy tờ (chủ dự án chốt 2026-12-18), luật của hplt2_vi
 
 
 BLOCKLIST_PATH = Path(__file__).resolve().parents[2] / "configs" / "ccnews" / "publisher_blocklist.json"
@@ -221,4 +235,4 @@ def blocklist_digest() -> str:
 
 def clean_fingerprint() -> list[str]:
     """Phần của vân tay stage ingest riêng cho ccnews_vi: phiên bản luật, phiên bản thuật toán khuôn, băm file khuôn."""
-    return [CLEAN_VERSION, TEMPLATES_VERSION, templates_digest(), blocklist_digest()]
+    return [CLEAN_VERSION, TEMPLATES_VERSION, templates_digest(), blocklist_digest(), pii.version()]

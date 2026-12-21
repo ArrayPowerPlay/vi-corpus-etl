@@ -148,7 +148,7 @@ PROFILES["tmnam20_news"] = SourceProfile(web_checks=True, cross_line_clean=False
 
 # ccnews_vi (CCN-01): tin của ~340 báo (CC-NEWS), chữ báo thật; rác của trang bỏ ở adapter bằng khuôn học theo báo (vi_corpus/ccnews/clean.py). Hồ sơ như bkai_news
 # (min_words 60, nodiac_hard 0,05). fuzzy_min_words 320 như tmnam20_news: bản tin dựng theo khuôn (giá vàng, kết quả xổ số, tỷ giá) chỉ khác số, dễ gộp nhầm.
-PROFILES["ccnews_vi"] = SourceProfile(web_checks=True, cross_line_clean=False, take_all=True, min_words=60, nodiac_hard=0.05, fuzzy_min_words=320)
+PROFILES["ccnews_vi"] = SourceProfile(web_checks=True, cross_line_clean=False, take_all=True, min_words=60, nodiac_hard=0.05)  # fuzzy_min_words KHÔNG đặt (2026-12-18, chủ dự án yêu cầu xử lý bài ngắn lặp): đo 5.707 bài 60-320 từ, 17 cặp MinHash >= 0,8, đọc 16 cặp đều là cùng một tin chép qua các báo, không có tin dựng khuôn bị gộp nhầm
 
 # hplt2_vi (HPLT 2.0 cleaned): web chung như fineweb2_vi nên cùng hồ sơ. min_words để mặc định (bộ cleaned đã bỏ bài rất ngắn).
 # junk_min_share 0,05 (đọc mẫu vòng 1): 29 / 32 đoạn math_font_junk có dưới 5% chữ Thái / Ả Rập / Ấn Độ, gồm bài Wikipedia, bài Phật học trích chữ gốc.
@@ -197,7 +197,7 @@ SOURCE_PRIORITY: dict[str, int] = {"vjol": 0, "sea_pile_v2": 1, "sea_lion_pile_v
                                    "bkai_news": 9,
                                    "tmnam20_news": 10,  # TM-01 (chủ dự án duyệt 2026-12-12): dưới bkai_news; trùng thì giữ bản nguồn khác  # BKAI-01 (chủ dự án duyệt 2026-12-11): dưới mọi nguồn đã giao, chừa 8 cho CC-NEWS; trùng thì giữ bản nguồn khác  # NS-06: thấp nhất, trùng bản tự trích thì giữ bản tự trích (thiết kế ghi 4 nhưng 4, 5 đã dùng cho legacy / tulieuvankien)
                                    "hplt2_vi": 11,  # Claude chọn, chờ duyệt: thấp nhất nên không đổi verdict của nguồn đã giao
-                                   "cbba_toaan": 12,  # Claude chọn, chờ duyệt (CB-03): thấp nhất; trùng với anle thì giữ bản anle (chữ tự trích từ PDF gốc, không có lỗi tách dấu của ViLA); không đổi verdict nguồn đã giao
+                                   "cbba_toaan": 14,  # Claude chọn, chờ duyệt (CB-03; đổi 12 -> 14 vì hplt3_vi ở nhánh hplt3_vi và ccnews_vi đều 12, medical_vi 13): thấp nhất, không trùng nguồn nào; trùng với anle thì giữ bản anle (chữ tự trích từ PDF gốc, không có lỗi tách dấu của ViLA); không đổi verdict nguồn đã giao
                                    "medical_vi": 13}  # Claude chọn, chờ duyệt (2026-12-16): dưới cả hplt3_vi (12, nhánh khác) nên không đổi verdict của nguồn nào đã giao; bài y tế trùng web thì giữ bản web (có URL)
 DEFAULT_PRIORITY = 3
 
