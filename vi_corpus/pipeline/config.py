@@ -207,8 +207,8 @@ SOURCE_PRIORITY: dict[str, int] = {"vjol": 0, "sea_pile_v2": 1, "sea_lion_pile_v
                                    "hplt2_vi": 11,  # Claude chọn, chờ duyệt: thấp nhất nên không đổi verdict của nguồn đã giao
                                    "cbba_toaan": 14,  # Claude chọn, chờ duyệt (CB-03; đổi 12 -> 14 vì hplt3_vi ở nhánh hplt3_vi và ccnews_vi đều 12, medical_vi 13): thấp nhất, không trùng nguồn nào; trùng với anle thì giữ bản anle (chữ tự trích từ PDF gốc, không có lỗi tách dấu của ViLA); không đổi verdict nguồn đã giao
                                    "medical_vi": 13,  # Claude chọn, chờ duyệt (2026-12-16): dưới cả hplt3_vi (12, nhánh khác) nên không đổi verdict của nguồn nào đã giao; bài y tế trùng web thì giữ bản web (có URL)
-                                   "tcvn_qcvn": 12,  # TV-03 Claude chọn, chờ duyệt (NS-122): thấp nhất; phần lớn không trùng nguồn nào; QCVN in kèm Thông tư thì giữ bản phap_luat
-                                   "hplt3_vi": 12}  # Claude chọn, chờ duyệt: dưới hplt2_vi nên không đổi verdict của lần chạy hplt2_vi
+                                   "tcvn_qcvn": 16,  # TV-03 Claude chọn, chờ duyệt (NS-122): thấp nhất; phần lớn không trùng nguồn nào; QCVN in kèm Thông tư thì giữ bản phap_luat
+                                   "hplt3_vi": 15}  # Claude chọn, chờ duyệt: dưới hplt2_vi nên không đổi verdict của lần chạy hplt2_vi
 DEFAULT_PRIORITY = 3
 
 DEFAULT_TOKENIZER = "hf:Qwen/Qwen3-0.6B"  # tokenizer chính thức để đếm KPI và cắt đoạn (D-01, R-35)
