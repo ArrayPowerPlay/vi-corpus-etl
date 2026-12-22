@@ -1,6 +1,6 @@
 # Bản án công bố (`cbba_toaan`): chiến lược và nhật ký chạy pipeline
 
-> Trạng thái 2026-12-21: **code xong, chạy cả kho 128 phần xong đến dedup vòng 1 (2026-12-18, NS-117 chủ dự án duyệt); dedup toàn cục (`dedup_global_scale_seq.py`) chết hai lần ngay sau băng LSH 16/16 nên chưa có verdict, chưa finalize, chưa giao MinIO.** Việc còn lại và lệnh chạy lại: `docs/project/TIEN_DO_CHUYEN_SERVER_GPU_2026-12-21.md` mục 3. Các mục "*Claude chọn, chờ duyệt*" vẫn chờ chủ dự án.
+> Trạng thái 2026-12-21: **chạy cả kho xong và giao MinIO** (NS-117). Dedup toàn cục `dedup_global_scale_seq.py --interleave --no-thp` xong lần thứ 3 (2026-12-21 20:10, 5,75 giờ từ lúc xếp ưu tiên): 342.071.073 văn bản của 2.731 file kho, 46,8 triệu trùng y hệt + 48,4 triệu trùng mờ; trong đó 66.615 bản án `cbba_toaan` bị loại, **không có bản `anle` nào bị loại** (bản `anle` thắng khi trùng). Finalize 128 phần: 3.920.953 đoạn vào, **3.716.569 đoạn giữ** (191.269 trùng, 13.115 chất lượng), **3,909 tỷ token Qwen3**, 2,6 GB parquet. Verdict: `data/processed/dedup_global_scale_cbba/`. Hai lần chết 2026-12-18 (SIGKILL ngay sau băng 16, không traceback): nghi hết RAM ở bước tính độ giống 303,8 triệu cặp ứng viên (gather một lần ~2 x 155 GB trên 167 GB ma trận chữ ký); đã sửa tính theo khối trong `vi_corpus/pipeline/dedup_scale.py` (kết quả không đổi), lần 3 đỉnh RSS ~460 GB. Các mục "*Claude chọn*" ở mục 2 vẫn chờ chủ dự án duyệt.
 
 ## 1. Dữ liệu
 
@@ -68,3 +68,10 @@ Chưa sửa (ghi nhận; số đo của subagent soát lần 3 trên 4.800 bản
 2. Chạy cả kho: `make pipeline-cpu ROOT=data SOURCES=cbba_toaan SHARDS=128`; ước ~14 giờ CPU (33 ms/bản án) làm sạch, dùng SHARDS=128 (mỗi phần ~12.000 bản án, RAM đỉnh mẫu 6.000 bản án là 2,8 GB, đo lại RSS khi chạy); dedup vòng 2 ở quy mô 1,5 triệu bản án / ~3,9 triệu đoạn (2,5 đoạn mỗi bản án, ~4 tỷ token) chỉ thêm một phần nhỏ so với 228 triệu tài liệu đã xử lý, dùng `scripts/dedup_global_scale_seq.py`.
 3. So verdict sau dedup toàn cục với bản đã giao (`compare_verdicts.py`): nguồn khác không được đổi.
 4. Giao MinIO `raw/cbba_toaan/` và `processed/cbba_toaan/cpu/` sau khi chủ dự án hỏi "ok hết chưa". Không đẩy HF (NS-70).
+
+
+## 6. Kết quả chạy cả kho (2026-12-21)
+
+- Lệnh finalize: `make pipeline-cpu ROOT=data SOURCES=cbba_toaan SHARDS=128 JOBS=32 STEP=finalize VERDICT=$PWD/data/processed/dedup_global_scale_cbba`; `STEP=summary` cho số tổng. Miễn content (`CODE_EXEMPT`), không chạy bước content.
+- Giao MinIO: `raw/cbba_toaan/` đã có sẵn, khớp kích thước 16 parquet + README; `processed/cbba_toaan/cpu/train-xxxxx-of-00128.parquet` (xuất bằng `scripts/hf/export_pipeline.py`, 128 file). Không đẩy HF (NS-70).
+- Lưu ý: lượt dedup toàn cục này KHÔNG chứa `tcvn_qcvn` (chỉ mục tcvn bị ghi lại lúc khởi động), nên verdict này không dùng cho tcvn.

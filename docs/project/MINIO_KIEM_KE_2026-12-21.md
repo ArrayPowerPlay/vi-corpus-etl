@@ -67,11 +67,63 @@ Cỡ MinIO đo bằng `rclone size` (byte -> GiB). "Local" = còn trong `/home/j
 
 ## 3. Đã đẩy (xem log nền ở mục 5; số liệu so kích thước ở mục 4)
 
-TRẠNG THÁI CẬP NHẬT CUỐI BÁO CÁO: xem mục 4.
+Tại thời điểm viết (03:19 UTC 2026-12-21), đã xong (rc=0, chưa chạy `minio_verify_gpu.sh`): `interim/giao_trinh/{giao_trinh_ocr_cache,giao_trinh_text,processed_tables}`, 3 thư mục `trial/`, runs của cbba_toaan + tcvn_qcvn, state của cbba_toaan + tcvn_qcvn, dedup_index nhỏ (đang chạy tới cbba_toaan). Runs của bkai/tmnam20/sea/fineweb2/medical báo rc=1 chỉ vì file `.html` bị MinIO từ chối. Còn chạy nền: HPLT 3.0 converted (luồng A, ~31/177 GiB), HPLT 3.0 runs + state (luồng B, tới phần ~244/590), luồng C (dedup_index nhỏ, verdicts, ccnews, misc, aux). Phải chạy `minio_verify_gpu.sh` sau khi cả 3 luồng in `ALLDONE`.
 
 ## 4. Kết quả đẩy và so kích thước
 
-(điền sau khi `minio_verify_gpu.sh` chạy xong; xem `/home/jovyan/dinh/minio_verify_gpu.log`)
+Kết quả `rclone check --one-way --size-only` (local -> MinIO), chạy tự động bởi `minio_supervisor.sh`; chi tiết `/home/jovyan/dinh/minio_verify_gpu.log`. Cột "lệch" > 0 thường do file `.html` (MinIO từ chối) hoặc file chưa lên, xem log.
+
+| đích | khớp | lệch/thiếu |
+|---|---|---|
+| /home/jovyan/old-volume/hplt3/interim/hplt3_vi -> interim/hplt3_vi/converted | 12 | 0 |
+| /home/jovyan/old-volume/hplt3/processed/pipeline_runs -> interim/hplt3_vi | 1183 | 0 |
+| /home/jovyan/old-volume/hplt3/state -> state_backup/hplt3_vi/state | 1148 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/data/interim/giao_trinh_ocr_cache -> interim/giao_trinh/giao_trinh_ocr_cache | 351 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/data/interim/giao_trinh_text -> interim/giao_trinh/giao_trinh_text | 766 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/data/processed/giao_trinh -> interim/giao_trinh/processed_tables | 3 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/data/processed/pipeline_runs -> interim/cbba_toaan | 256 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/data/processed/pipeline_runs -> interim/tcvn_qcvn | 16 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/data/processed/pipeline_runs -> interim/medical_vi | 0 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/data/processed/pipeline_runs -> interim/bkai_news | 0 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/data/processed/pipeline_runs -> interim/tmnam20_news | 0 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/data/processed/pipeline_runs -> interim/fineweb2_vi | 0 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/data/processed/pipeline_runs -> interim/sea_pile_v2 | 0 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/data/processed/pipeline_runs -> interim/sea_lion_pile_v1 | 0 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/data/processed/pipeline_runs -> interim/sea_instruct_2602 | 0 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/data/state -> state_backup/cbba_toaan/state | 128 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/data/state -> state_backup/tcvn_qcvn/state | 8 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/data/state/dedup_index/anle -> state_backup/dedup_index/anle | 2 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/data/state/dedup_index/cbba_toaan -> state_backup/dedup_index/cbba_toaan | 128 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/data/state/dedup_index/finepdfs_edu_vi -> state_backup/dedup_index/finepdfs_edu_vi | 136 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/data/state/dedup_index/finepdfs_vi -> state_backup/dedup_index/finepdfs_vi | 131 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/data/state/dedup_index/finewiki_vi -> state_backup/dedup_index/finewiki_vi | 32 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/data/state/dedup_index/giao_trinh -> state_backup/dedup_index/giao_trinh | 6 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/data/state/dedup_index/medical_vi -> state_backup/dedup_index/medical_vi | 16 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/data/state/dedup_index/phap_luat -> state_backup/dedup_index/phap_luat | 68 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/data/state/dedup_index/phap_luat_legacy -> state_backup/dedup_index/phap_luat_legacy | 68 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/data/state/dedup_index/sea_instruct_2602 -> state_backup/dedup_index/sea_instruct_2602 | 131 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/data/state/dedup_index/stbook -> state_backup/dedup_index/stbook | 17 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/data/state/dedup_index/tcvn_qcvn -> state_backup/dedup_index/tcvn_qcvn | 8 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/data/state/dedup_index/tmnam20_news -> state_backup/dedup_index/tmnam20_news | 128 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/data/state/dedup_index/tulieuvankien -> state_backup/dedup_index/tulieuvankien | 4 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/data/state/dedup_index/vista -> state_backup/dedup_index/vista | 128 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/data/state/dedup_index/vjol -> state_backup/dedup_index/vjol | 139 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/data/processed/dedup_global -> state_backup/processed/dedup_global | 2 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/data/processed/dedup_global_scale_hplt2 -> state_backup/processed/dedup_global_scale_hplt2 | 2588 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/data/processed/dedup_global_scale_medical -> state_backup/processed/dedup_global_scale_medical | 2604 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/data/processed/dedup_global_scale_news_seq -> state_backup/processed/dedup_global_scale_news_seq | 1588 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/data/ccnews_xdedup -> state_backup/ccnews_xdedup | 1581 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/data/ccnews_run/state -> state_backup/ccnews_vi/state | 131 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/trial/gtbs_full_cpu_20261209 -> interim/giao_trinh_bo_sung/trial/gtbs_full_cpu_20261209 | 1794 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/trial/gtbs_sample_20261209 -> interim/giao_trinh_bo_sung/trial/gtbs_sample_20261209 | 171 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/trial/gtbs_sample_q35_20261210 -> interim/giao_trinh_bo_sung/trial/gtbs_sample_q35_20261210 | 120 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/data/backup -> state_backup/_misc/backup | 2926 | 0 |
+| /home/jovyan/dinh/vi-corpus-etl/data/removed -> state_backup/_misc/removed | 1415 | 0 |
+| dedup_index bkai_news | 128 | 0 |
+| dedup_index fineweb2_vi | 256 | 0 |
+| dedup_index sea_pile_v2 | 130 | 0 |
+| dedup_index sea_lion_pile_v1 | 130 | 0 |
+| dedup_index hplt2_vi | 1000 | 0 |
 
 ## 5. Lệnh nền
 
@@ -79,15 +131,16 @@ TRẠNG THÁI CẬP NHẬT CUỐI BÁO CÁO: xem mục 4.
 - Luồng A: `./minio_push_gpu.sh hplt3_converted` log `/home/jovyan/dinh/push_hplt3_a.log`
 - Luồng B: `./minio_push_gpu.sh hplt3_misc hplt3_runs hplt3_state` log `/home/jovyan/dinh/push_hplt3_b.log`
 - Luồng C: `./minio_push_gpu.sh gtinterim trial gtproc runsmeta state_new dedup_index_small verdicts misc ccnews aux` log `/home/jovyan/dinh/push_c.log`
+- Luồng E: `./minio_push_gpu2.sh dedup_index_big` log `/home/jovyan/dinh/push_e_dedupbig.log`; `./minio_push_gpu2.sh hplt2_check` đã chạy xong.
 - Nếu container khởi động lại: chạy lại đúng các lệnh trên (nền bằng `setsid nohup ... &`), sau đó `./minio_verify_gpu.sh > minio_verify_gpu.log`.
 - Lưu ý rclone: lệnh `runsmeta` có `--include` rồi `--exclude "*.html"` nên file `.html` vẫn bị thử và MinIO từ chối (báo `sizes differ ... vs 0`, rc=1); không tạo object nào, parquet/json vẫn lên đủ. Đã kiểm trên `interim/tmnam20_news/...` và `interim/hplt3_vi/...`.
 - File thử `interim/_aux/_test_audit/audit.json` (1 KB) là của tôi khi thử; không xoá được theo quy tắc, có thể bỏ qua.
 
 ## 6. Chưa đẩy, cần hỏi chủ dự án
 
-1. **`state/dedup_index/` của các nguồn lớn** (cần nếu server mới dedup nguồn mới với kho đã giao): hplt2_vi 58,6 GB, sea_lion_pile_v1 55,7 GB, fineweb2_vi 35,8 GB, sea_pile_v2 32,1 GB, bkai_news 8,9 GB (tổng ~191 GB). Đã đẩy các chỉ mục dưới 1,2 GB. Có đẩy nốt không?
-2. **`data/scratch/*_review`** (mẫu đọc kiểm, dựng lại được): hplt3_vi_review 8,2 GB, hplt2_vi_review 3,2 GB, medical_review 1,0, tcvn_review 1,0, cbba_review 1,0, ccnews_review 1,0, fineweb2_review 0,4, finepdfs_rest_review, finewiki_review. Đã đẩy `tcvn_dl`, `cbba_anle_dedup`, `anle_ref`.
-3. **`interim/hplt2_vi` trên MinIO vs `pipeline_runs/hplt2_vi_full_s*` local (112,7 GB)**: chưa so từng file; cần `rclone check` nếu muốn chắc.
+1. (ĐÃ DUYỆT, đang đẩy) `state/dedup_index/` của 5 nguồn lớn: hplt2_vi 58,6 GB, sea_lion_pile_v1 55,7 GB, fineweb2_vi 35,8 GB, sea_pile_v2 32,1 GB, bkai_news 8,9 GB (~191 GB) vào `state_backup/dedup_index/<nguồn>/`, luồng E: `./minio_push_gpu2.sh dedup_index_big`, log `push_e_dedupbig.log`. Các nguồn nhỏ (dưới 1,2 GB) đã đẩy ở luồng C.
+2. (ĐÃ DUYỆT: bỏ qua, không đẩy) **`data/scratch/*_review`** (mẫu đọc kiểm, dựng lại được): hplt3_vi_review 8,2 GB, hplt2_vi_review 3,2 GB, medical_review 1,0, tcvn_review 1,0, cbba_review 1,0, ccnews_review 1,0, fineweb2_review 0,4, finepdfs_rest_review, finewiki_review. Đã đẩy `tcvn_dl`, `cbba_anle_dedup`, `anle_ref`.
+3. (XONG) `interim/hplt2_vi` vs `pipeline_runs/hplt2_vi_full_s*` local: so từng file, không có file nào lệch cỡ. 1000/1000 `manifest.json` khớp; 3000 file chỉ có ở local: `audit.json` (đã đẩy bổ sung 1000 file), `clean.parquet` (112 GB, KHÔNG đẩy vì đã có đúng nội dung giao ở `processed/hplt2_vi/cpu/train-*-of-01000.parquet`, 1000 file; MinIO interim giữ `05_dedup`/`05b_content`), `report.html` (MinIO từ chối .html). Danh sách: `/home/jovyan/dinh/hplt2_check_combined.txt`.
 4. Worktree: `-hplt3`, `-medical`, `-tcvn`, `-tu` không có thư mục `data/` có dữ liệu (tu: `data/logs` rỗng); `-tu` có `vi-corpus-etl-tu.zip` 38 MB + 2 PNG (artefact code, không đẩy); `-tcvn` có `.venv`. File chưa commit chỉ là code (nhánh tu có ~15 file sửa, xem `git status` trong worktree); chưa commit thì server mới sẽ không có code đó.
 5. `cbba_toaan`, `tcvn_qcvn` mới chạy tới dedup (`05_dedup.parquet`), **chưa có `clean.parquet` / chưa giao `processed/<nguồn>/cpu/`**; HPLT 3.0 mới 558/1500 phần xong dedup (590 thư mục chạy, một số dở). Server mới phải chạy tiếp: dedup toàn cục, finalize, content.
 6. Dữ liệu ngoài dự án (chỉ báo, không đẩy): `old-volume/data` (download_model, pretrained, vnpt_verl), `old-volume/dat` (uv-cache, uv-python, vivrc), `old-volume/vlm` (AICity, megatron-swift...), `verl-training`, `villm-service`, `kaniko-test`, `venv`; `/tmp`, `/var/tmp` không có dữ liệu dự án.

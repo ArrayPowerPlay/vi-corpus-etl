@@ -45,3 +45,12 @@ Cách chạy: `make pipeline-cpu ROOT=data/ccnews_run SOURCES=ccnews_vi SHARDS=6
 
 ## 6. Chưa làm
 Chạy cả kho, dedup toàn cục (nên dùng `scripts/dedup_global_scale_seq.py --interleave --no-thp` nếu quy mô lớn), kiểm contamination, đẩy MinIO (raw + processed/ccnews_vi/cpu/), HF (không đẩy khi chưa được bảo, NS-70).
+
+## Dedup chéo với SEA (đo 2026-12-21; ĐÃ GIAO 2026-12-22, chủ dự án duyệt)
+
+- Chỉ mục dùng: `ccnews_vi` (64 file) + `sea_instruct_2602` / `sea_pile_v2` / `sea_lion_pile_v1` (mỗi nguồn 128 file `*_full_s*`), toàn symlink trong `data/ccnews_sea_xdedup/state/dedup_index/`, 162.593.495 dòng kho, 151.922.039 chữ ký sống; KHÔNG gồm các nguồn tin (đã dedup ở lần giao trước).
+- Lệnh: `uv run --no-sync python scripts/dedup_global_scale_seq.py --data-root data/ccnews_sea_xdedup --out data/processed/dedup_global_scale_ccnews_sea --workers 16 --interleave --no-thp` (đo thật: RSS đỉnh ~200 GB, tổng ~2 giờ 20 phút, LSH 16 băng ~6 phút mỗi băng).
+- Verdict cuối của ccnews = verdict cũ (`data/ccnews_xdedup/verdict`) HOẶC verdict mới (gộp, `data/ccnews_sea_final/verdict_merged`); finalize lại trong root riêng `data/ccnews_sea_final` (bản giao 2026-12-18 và MinIO không bị đụng).
+- Kết quả: 2.254.122 -> 2.139.540 đoạn (-114.582, -5,1%), 1.673.179.717 -> 1.577.301.432 token (-95,9 triệu, -5,7%). Toàn bộ là trùng mờ (fuzzy); bản giữ thuộc `sea_pile_v2` / `sea_lion_pile_v1`. Đọc 5 cặp: 4 cặp là cùng bài (SEA là đoạn cắt của bài ccnews), 1 cặp (Xuân Trường, Gangwon) 300 ký tự đầu hai bên khác nhau.
+- **Bản giao hiện hành (2026-12-22)**: MinIO `datacrawl/processed/ccnews_vi/cpu/` 64 file `train-xxxxx-of-00064.parquet`, 2.139.540 đoạn / 1.577.301.432 token Qwen3, 2.277.718.998 byte; ghi đè bản 2026-12-18 (2.254.122 đoạn); đã so từng byte với file xuất (`rclone check --download`: 0 khác). Không đẩy HF.
+- **Đã dọn local 2026-12-22**: `data/ccnews_run` (trừ `state/dedup_index`), `data/ccnews_xdedup`, `data/ccnews_sea_xdedup`, `data/ccnews_sea_final`, mẫu SEA trong `data/scratch`; các đường dẫn này nhắc ở trên không còn. Còn giữ: `data/raw/ccnews_vi`; chỉ mục dedup `data/ccnews_run/state/dedup_index/ccnews_vi` (bản duy nhất, KHÔNG nằm trong `data/state`, dedup toàn cục sau này muốn gồm ccnews_vi phải nối vào); verdict gộp `data/processed/dedup_global_scale_ccnews_merged`; verdict ccnews+SEA `data/processed/dedup_global_scale_ccnews_sea`.

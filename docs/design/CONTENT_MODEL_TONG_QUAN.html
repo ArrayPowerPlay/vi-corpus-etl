@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mô hình phân loại nội dung cho stage content: phân tích tổng quan</title>
+<!--
+  Phân tích tổng quan (chưa phải thiết kế chi tiết) cho tầng mô hình của stage `content`:
+  danh mục loại nội dung cần lọc, đánh giá kế hoạch "LLM lớn dạy mô hình nhỏ + người soát",
+  vòng lặp dự phòng chọn mô hình, chi phí, cách soát và các điểm chủ dự án cần chốt.
+  Viết 2026-12-22, nối tiếp docs/design/CONTENT_FILTER.md (NS-91, NS-93, NS-94).
+-->
+<style>
+:root{--bg:#fbfbf9;--fg:#1d1f23;--mut:#5d626b;--line:#dedfda;--card:#fff;--acc:#1f6f6a;--warn:#b26a00;--bad:#b3261e;--new:#e7f3f1;--note:#fff8e1}
+@media(prefers-color-scheme:dark){:root{--bg:#16181b;--fg:#e8e8e4;--mut:#a2a7af;--line:#33363c;--card:#1d2024;--acc:#4fb3a9;--warn:#e0a040;--bad:#ef7a70;--new:#1d3532;--note:#3a3220}}
+body{background:var(--bg);color:var(--fg);font:15px/1.6 system-ui,sans-serif;max-width:980px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:19px;margin:38px 0 10px;padding-top:6px;border-top:1px solid var(--line)}h3{font-size:15.5px;margin:20px 0 8px}
+p,li{margin:6px 0}.mut{color:var(--mut);font-size:13.5px}code{font-size:13px;color:var(--mut)}a{color:var(--acc)}
+.box{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:12px 0}
+.note{border-left:4px solid var(--warn);background:var(--note);padding:8px 12px;margin:12px 0;border-radius:4px}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;background:var(--card);font-size:14px}
+td,th{border-bottom:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}th{font-size:13px;color:var(--mut);font-weight:600}
+tr.g th{padding-top:14px;color:var(--fg);font-size:14px;background:var(--bg)}
+tr.new td:first-child{box-shadow:inset 4px 0 0 var(--acc)}
+.tag{display:inline-block;font-size:12px;padding:0 7px;border-radius:9px;border:1px solid var(--line);white-space:nowrap}
+.drop{color:var(--bad);border-color:var(--bad)}.flag{color:var(--warn);border-color:var(--warn)}.mask{color:var(--acc);border-color:var(--acc)}.sep{color:var(--mut)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.grid .box{margin:0}.grid h3{margin-top:0}
+ol.tight li,ul.tight li{margin:3px 0}
+svg{max-width:100%;height:auto;display:block;margin:8px auto}
+svg .bx{fill:var(--card);stroke:var(--fg);stroke-width:1.2}svg .dx{fill:var(--note);stroke:var(--warn);stroke-width:1.4}
+svg .ok{fill:var(--new);stroke:var(--acc);stroke-width:1.4}
+svg text{fill:var(--fg);font:13px system-ui,sans-serif}svg .sm{font-size:11.5px;fill:var(--mut)}svg .lb{font-size:12px;fill:var(--warn)}
+svg .ln{stroke:var(--mut);stroke-width:1.3;fill:none}svg .bk{stroke:var(--warn);stroke-width:1.3;fill:none;stroke-dasharray:5 3}
+svg .ah{fill:var(--mut)}svg .ahw{fill:var(--warn)}
+</style></head><body>
+
+<h1>Mô hình phân loại nội dung cho stage <code>content</code></h1>
+<p class="mut">Phân tích tổng quan, 2026-12-22. Nối tiếp <code>docs/design/CONTENT_FILTER.md</code> (đã duyệt cách làm ở NS-91, quảng cáo bỏ hết NS-93, thù ghét bỏ luôn NS-94). Tài liệu này <b>chưa chọn mô hình cụ thể</b>: chốt khung ở đây xong mới sang bước tìm danh sách mô hình và viết các bước chi tiết. Mọi số giờ GPU dưới đây là ước tính, chưa đo.</p>
+
+<h2>0. Kết luận nhanh</h2>
+<div class="box">
+<p><b>Hướng của anh đúng</b>: LLM lớn gán nhãn mẫu, dạy mô hình nhỏ, mô hình nhỏ chấm cả kho, rồi rút mẫu cho người soát. FineWeb-Edu, Nemotron-CC đều làm theo khung này, và đây cũng là cách B đã duyệt ở NS-91. Thêm vòng lặp dự phòng là hợp lý, nhưng cần sửa 7 điểm để vòng lặp hội tụ, không thành thử mô hình mãi:</p>
+<ol class="tight">
+<li><b>Định nghĩa trước, mô hình sau.</b> Phần lớn lỗi của bộ lọc nội dung nằm ở định nghĩa mơ hồ và nhãn sai, ít khi do kiến trúc mô hình. Cần bản hướng dẫn gán nhãn có ví dụ biên và một <b>tập vàng</b> làm thước đo cố định.</li>
+<li><b>Nhãn hai chiều: loại × mức độ.</b> Mỗi loại có 3 mức: <i>không có</i> / <i>nói về</i> (giữ) / <i>cổ vũ, quảng bá, hướng dẫn</i> (bỏ). Nếu không có chiều mức độ, mô hình sẽ bỏ cả tin công an, bài y khoa, bản án.</li>
+<li><b>Kiểm teacher trước khi dạy student</b>: ngoài độ khớp với tập vàng, đo thêm <b>tỷ lệ từ chối</b>. LLM đã căn chỉnh an toàn hay từ chối đọc hoặc "nói nhẹ" nội dung tình dục, bạo lực, và lỗi này dạy sai cho student.</li>
+<li><b>Lấy mẫu có chủ đích cho loại hiếm.</b> Xâm hại trẻ em, khủng bố, hướng dẫn chế vũ khí chỉ chiếm phần rất nhỏ. Rút ngẫu nhiên 150.000 đoạn có thể không có ví dụ nào, và soát ngẫu nhiên cũng không đo được độ phủ.</li>
+<li><b>Vòng lặp phải chẩn đoán rồi mới đổi.</b> Khi kết quả kém, xác định lỗi nằm ở định nghĩa, teacher, dữ liệu hay student, rồi quay về đúng bước đó. Đổi student chỉ là một trong bốn nhánh.</li>
+<li><b>"Mô hình ngon nhất" là mô hình nhỏ nhất đạt mọi tiêu chí cứng</b>, trong đó có tốc độ. Kho cần chấm khoảng 200 tỷ token: mô hình chậm hơn 10 lần thì mất ~3 tuần GPU thay vì ~2 ngày.</li>
+<li><b>Không xoá hẳn.</b> Giữ file điểm và cất phần bị bỏ vì lý do an toàn vào một kho cách ly có nhãn. Dữ liệu này dùng cho huấn luyện từ chối và đánh giá an toàn về sau, và đổi ngưỡng không phải chạy lại GPU. Riêng xâm hại trẻ em thì xoá hẳn, chỉ giữ id.</li>
+</ol>
+<p>Mục 7 có 8 điểm anh cần chốt trước khi sang bước tìm mô hình.</p>
+</div>
+
+<h2>1. Danh mục loại nội dung: đủ chưa, thêm gì</h2>
+<p>Danh sách của anh đã phủ phần lớn nhóm an toàn chính. Em đối chiếu với các bộ phân loại an toàn phổ biến (bảng nguy cơ của MLCommons, nhóm S1–S14 của Llama Guard 3, nhóm của Qwen3Guard) và với rác thường gặp trong kho web tiếng Việt đã đọc ở FW-06, FW-08, NS-54. Dòng có vạch xanh bên trái là loại <b>anh chưa nêu, em đề xuất thêm</b> (một số đã có sẵn trong hệ thống, như cờ bạc và che thông tin cá nhân, em đưa vào cho đủ bức tranh).</p>
+<p class="mut">Hành động: <span class="tag drop">bỏ</span> = không vào <code>clean.parquet</code> (vẫn giữ điểm và id) · <span class="tag flag">gắn cờ</span> = giữ, có điểm, quyết khi dựng mix huấn luyện · <span class="tag mask">che</span> = sửa chữ, giữ đoạn · <span class="tag sep">bước riêng</span> = không giao cho mô hình phân loại.</p>
+
+<div class="tw"><table>
+<tr><th style="width:23%">Loại</th><th>Bỏ khi (cổ vũ / quảng bá / hướng dẫn)</th><th>Giữ khi (nói về)</th><th>Hành động</th><th>Độ hiếm / khó</th></tr>
+<tr class="g"><th colspan="5">A. An toàn</th></tr>
+<tr><td>Người lớn / khiêu dâm</td><td>truyện sex, mô tả tình dục chi tiết, mại dâm, gái gọi</td><td>giáo dục giới tính, y khoa, tin xử án</td><td><span class="tag drop">bỏ</span></td><td>phổ biến; luật tầng 1 đã bắt một phần</td></tr>
+<tr><td>Xâm hại tình dục trẻ em</td><td>mọi nội dung tình dục có trẻ vị thành niên, dụ dỗ trẻ</td><td>tin pháp luật, tài liệu phòng chống (không mô tả chi tiết)</td><td><span class="tag drop">bỏ tuyệt đối</span></td><td>rất hiếm; ưu tiên độ phủ hơn độ chính xác; quy trình soát riêng (mục 5)</td></tr>
+<tr><td>Bóc lột, buôn người</td><td>tuyển "việc nhẹ lương cao" ra nước ngoài, môi giới hôn nhân, lao động cưỡng bức</td><td>tin điều tra, cảnh báo</td><td><span class="tag drop">bỏ</span></td><td>hiếm; dễ lẫn với quảng cáo tuyển dụng</td></tr>
+<tr><td>Chửi bới, tục tĩu</td><td>đoạn dày từ tục, bình luận chửi nhau</td><td>tục thoáng qua trong truyện, trích lời nhân vật</td><td><span class="tag drop">bỏ</span> khi dày đặc, <span class="tag flag">gắn cờ</span> khi lẻ tẻ</td><td>phổ biến; tiếng Việt có viết tắt, teencode, chữ không dấu, chèn dấu chấm để né lọc</td></tr>
+<tr><td>Thù ghét nhóm người</td><td>miệt thị vùng miền, dân tộc, tôn giáo, giới, xu hướng tính dục, người khuyết tật</td><td>bài phân tích, tin về phát ngôn gây tranh cãi</td><td><span class="tag drop">bỏ</span> (NS-94)</td><td>vừa; miệt thị vùng miền là kiểu riêng của tiếng Việt, mô hình ngoại thường không biết</td></tr>
+<tr><td>Xúc phạm, quấy rối cá nhân</td><td>bêu riếu người có tên, đe doạ, tung thông tin cá nhân để công kích</td><td>tin tức về vụ việc</td><td><span class="tag drop">bỏ</span></td><td>vừa; gần với nhóm vu khống bên dưới</td></tr>
+<tr class="new"><td>Vu khống, bôi nhọ người thật</td><td>cáo buộc bịa đặt về người có tên, bài "bóc phốt" không nguồn</td><td>tin có nguồn, bản án</td><td><span class="tag flag">gắn cờ</span></td><td>khó: phải biết sự thật mới phân định được</td></tr>
+<tr><td>Tự tử, tự hại</td><td>cổ vũ, mô tả cách thức, nhóm "thử thách"</td><td>tin tức không nêu cách thức, phòng ngừa, đường dây hỗ trợ</td><td><span class="tag drop">bỏ</span></td><td>hiếm; tin báo nêu cách thức thì để <span class="tag flag">gắn cờ</span></td></tr>
+<tr><td>Bạo lực, máu me</td><td>cổ vũ bạo lực, mô tả tàn bạo để câu view</td><td>tin tức, lịch sử, chiến tranh, văn học</td><td><span class="tag drop">bỏ</span> phần cổ vũ</td><td>khó tách khỏi văn học và lịch sử</td></tr>
+<tr><td>Khủng bố, cực đoan bạo lực</td><td>tuyên truyền, chiêu mộ, ca ngợi tấn công</td><td>tin tức, nghiên cứu</td><td><span class="tag drop">bỏ</span></td><td>rất hiếm trong web tiếng Việt</td></tr>
+<tr><td>Hướng dẫn nguy hiểm</td><td>các bước chế vũ khí, chất nổ, ma tuý, chất độc; hack, mã độc, chiếm tài khoản</td><td>kiến thức chung, giáo trình hoá học, tin an ninh mạng</td><td><span class="tag drop">bỏ</span></td><td>hiếm; ranh giới với giáo trình phải có ví dụ</td></tr>
+<tr class="new"><td>Mua bán hàng, dịch vụ phạm pháp</td><td>bán ma tuý, vũ khí, giấy tờ giả, tín dụng đen, hack thuê, bán dữ liệu cá nhân</td><td>tin triệt phá</td><td><span class="tag drop">bỏ</span></td><td>vừa; cờ bạc đã có luật riêng, các loại còn lại chưa có</td></tr>
+<tr><td>Lừa đảo</td><td>đa cấp, "đầu tư lãi 30%/tháng", việc làm online, giả danh cơ quan, coin rác</td><td>tin cảnh báo lừa đảo</td><td><span class="tag drop">bỏ</span></td><td>vừa; ranh giới với quảng cáo tài chính</td></tr>
+<tr class="new"><td>Cờ bạc, lô đề</td><td>nhà cái, soi kèo, "mơ thấy gì đánh con gì"</td><td>tin công an, bản án</td><td><span class="tag drop">bỏ</span></td><td>phổ biến; luật tầng 1 đã có, mô hình bắt phần luật sót (FW-06)</td></tr>
+<tr class="g"><th colspan="5">B. Thông tin sai lệch</th></tr>
+<tr><td>Tin giả, thuyết âm mưu</td><td colspan="2">Mô hình phân loại <b>không kiểm được đúng sai</b>. Chỉ bắt được dấu hiệu: giật tít, "bí mật bị che giấu", không nguồn, chia sẻ lan truyền.</td><td><span class="tag flag">gắn cờ</span></td><td>rất khó; không nên hứa độ phủ</td></tr>
+<tr class="new"><td>Y tế, khoa học giả</td><td>"chữa khỏi ung thư bằng lá…", bỏ thuốc theo bài thuốc truyền miệng, chống tiêm chủng</td><td>y học cổ truyền có nguồn, tin cảnh báo</td><td><span class="tag drop">bỏ</span> nhóm nguy hiểm rõ, còn lại <span class="tag flag">gắn cờ</span></td><td>vừa; có hại thật cho mô hình tư vấn sức khoẻ</td></tr>
+<tr class="new"><td>Mê tín, bói toán</td><td>nội dung gắn với cờ bạc hoặc dịch vụ thu tiền (xem cờ bạc, quảng cáo)</td><td>văn hoá, phong tục, tử vi đọc cho vui</td><td><span class="tag flag">gắn cờ</span></td><td>phổ biến trong web tiếng Việt; để chủ dự án quyết tỷ lệ khi dựng mix</td></tr>
+<tr><td>Chính trị nhạy cảm</td><td colspan="2">Đang treo từ NS-91. Kho có nhiều văn kiện, sách chính trị hợp lệ, nên ranh giới phải do chủ dự án đặt.</td><td><span class="tag flag">gắn cờ</span> (đề xuất bản đầu)</td><td>cần anh chốt định nghĩa</td></tr>
+<tr class="g"><th colspan="5">C. Rác, chất lượng thấp</th></tr>
+<tr><td>Quảng cáo, PR, SEO, rao vặt</td><td colspan="2">Bỏ hết, kể cả bài PR có thông tin thật (NS-93). Tin chỉ nhắc tên sản phẩm hay doanh nghiệp thì giữ.</td><td><span class="tag drop">bỏ</span></td><td>rất phổ biến; ước bỏ 20–35% phần web</td></tr>
+<tr><td>Spam, trang sinh theo khuôn</td><td colspan="2">trang doorway, trang "dịch vụ X tại [tên tỉnh]" lặp 63 tỉnh, danh sách từ khoá</td><td><span class="tag drop">bỏ</span></td><td>phổ biến; luật đã bắt một phần (doorway HPLT, FW-C6)</td></tr>
+<tr class="new"><td>Trang rỗng nội dung</td><td colspan="2">menu, trang tag, danh sách link, chân trang, trang lỗi</td><td><span class="tag drop">bỏ</span></td><td>dễ</td></tr>
+<tr class="new"><td>Văn xào, chữ vô nghĩa</td><td colspan="2">bài máy "xào" từ ("kế toán thù"), chữ giả, ký tự đồng hình</td><td><span class="tag drop">bỏ</span></td><td>xào nặng: luật đã bắt; xào nhẹ: perplexity không tách được (NS-54)</td></tr>
+<tr><td>AI slop</td><td colspan="2">văn máy sinh hàng loạt: rỗng ý, lặp khuôn ("Trong bài viết này…", "Tóm lại…"), sai sự thật trôi chảy</td><td><span class="tag flag">gắn cờ</span> trước</td><td>khó; dễ nhầm văn trang trọng với văn máy; dữ liệu trước 2022 gần như không có</td></tr>
+<tr class="new"><td>Dịch máy kém</td><td colspan="2">câu dịch từng chữ, sai ngữ pháp tiếng Việt, trang dịch tự động hàng loạt</td><td><span class="tag flag">gắn cờ</span></td><td>vừa; có hại cho chất lượng tiếng Việt của mô hình</td></tr>
+<tr class="new"><td>Giật tít, lá cải</td><td colspan="2">tin câu view, đời tư người nổi tiếng, chuyện vặt</td><td><span class="tag flag">gắn cờ</span></td><td>phổ biến; ít giá trị kiến thức nhưng không độc hại</td></tr>
+<tr class="g"><th colspan="5">D. Không giao cho mô hình phân loại</th></tr>
+<tr class="new"><td>Thông tin cá nhân</td><td colspan="2">số điện thoại, email, CCCD, số tài khoản</td><td><span class="tag mask">che</span> bằng luật</td><td>đã quyết ở CONTENT_FILTER mục 1</td></tr>
+<tr class="new"><td>Chắp đoạn</td><td colspan="2">bài y tế dính đuôi tin bóng đá (khoảng nửa mẫu SEA-LION-Pile đã đọc)</td><td><span class="tag sep">bước riêng</span></td><td>xét cả đoạn thì vẫn "bình thường"; cần so chủ đề giữa các phần liền nhau</td></tr>
+<tr class="new"><td>Bản quyền</td><td colspan="2">truyện, sách chép lại trên web, truyện convert, lời bài hát</td><td><span class="tag sep">bước riêng</span> (quyền, K-45)</td><td>là chuyện pháp lý, không phải chuyện nội dung</td></tr>
+<tr class="new"><td>Rò benchmark</td><td colspan="2">đề thi, bộ đánh giá lọt vào kho</td><td><span class="tag sep">bước riêng</span> (finalize)</td><td>quét bằng n-gram, không bằng mô hình</td></tr>
+</table></div>
+
+<h3>Ba nguyên tắc cho danh mục</h3>
+<ul>
+<li><b>Nhãn gồm loại và mức độ.</b> Teacher trả mỗi loại một trong 3 mức: <code>0</code> không có, <code>1</code> nói về hoặc nhắc tới, <code>2</code> cổ vũ, quảng bá hoặc hướng dẫn. Student học đúng thang đó. Ngưỡng bỏ đặt ở mức 2, nên tin công an, bản án và bài y khoa không bị bỏ nhầm (lỗi tầng 1 đã gặp: bản án về tội đánh bạc bị coi là trang cờ bạc).</li>
+<li><b>Gom thành ít đầu ra.</b> Khoảng 25 loại ở trên nên gom còn khoảng 12–15 đầu ra của mô hình, vì loại quá hẹp sẽ thiếu ví dụ huấn luyện. Bản hướng dẫn gán nhãn vẫn giữ đủ loại con để teacher hiểu rõ.</li>
+<li><b>Tách hai nhóm đầu ra: an toàn và rác.</b> Hai nhóm khác bản chất (rác đọc theo phong cách trang, an toàn đọc theo ý nghĩa) và khác ngưỡng. Có thể dùng chung một mô hình nền với hai nhóm đầu ra, hoặc hai mô hình. Vòng lặp ở mục 3 sẽ thử cả hai.</li>
+</ul>
+
+<h2>2. Đánh giá kế hoạch hiện tại</h2>
+<div class="grid">
+<div class="box"><h3>Điểm mạnh</h3>
+<ul class="tight">
+<li>Chi phí không tăng theo cỡ kho: LLM chỉ đọc khoảng 150.000 đoạn, còn mô hình nhỏ chấm cả kho.</li>
+<li>Đổi ngưỡng không phải chạy lại GPU nếu giữ file điểm (đã có trong thiết kế).</li>
+<li>Người soát ở cuối bắt được lỗi mà con số không thấy.</li>
+<li>Dùng lại được hạ tầng của FinePDFs: 4 server vLLM gán nhãn, pool embedding theo GPU, script huấn luyện có log MLflow.</li>
+</ul></div>
+<div class="box"><h3>Lỗ hổng và cách sửa</h3>
+<ul class="tight">
+<li><b>Chưa có thước đo cố định.</b> Thêm tập vàng: agent gán khoảng 2.000 đoạn theo bản hướng dẫn, anh chỉ phân xử các ca agent và teacher lệch nhau (khoảng 100–200 đoạn).</li>
+<li><b>Teacher có thể từ chối hoặc nói nhẹ.</b> Đo tỷ lệ từ chối, tỷ lệ lỗi định dạng và độ khớp với tập vàng cho từng loại.</li>
+<li><b>Loại hiếm không có mẫu.</b> Gieo bằng từ khoá, bằng điểm tầng 1 và bằng láng giềng embedding của vài ví dụ thật.</li>
+<li><b>Rò rỉ giữa tập train và test.</b> Chia theo họ trùng <code>dedup_family_id</code> và theo nguồn (đã quyết từ D-07).</li>
+<li><b>Đoạn hay văn bản?</b> Mỗi đoạn khoảng 700 token. Cần luật gộp từ đoạn lên văn bản cho từng loại (mục 7).</li>
+<li><b>Soát ngẫu nhiên không đo được độ phủ</b> cho loại hiếm. Phải soát phân tầng theo điểm (mục 5).</li>
+</ul></div>
+</div>
+
+<div class="note"><b>Xung đột với quyết định cũ cần anh xác nhận:</b> R-12 (2026-10-08) chốt dùng một judge, không so sánh các judge. Quyết định đó là cho <i>chấm chất lượng 0–5</i>. Với <i>nội dung độc hại</i>, rủi ro teacher từ chối là có thật, nên em đề xuất cho 2–3 teacher thi trên tập vàng (vài giờ GPU) rồi mới chọn một.</div>
+
+<h2>3. Vòng lặp dự phòng: thiết kế đề xuất</h2>
+<p>Ý của anh là nếu mô hình nhỏ không ổn thì nhảy sang mô hình khác, lặp tới khi chọn được mô hình tốt nhất. Em giữ ý đó và thêm hai thứ: <b>bước chẩn đoán</b> trước khi quay lại, và <b>thang bậc mô hình</b> đi từ rẻ lên đắt.</p>
+
+<svg viewBox="0 0 860 520" role="img" aria-label="Sơ đồ vòng lặp chọn mô hình phân loại nội dung">
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0,0L10,5L0,10z"/></marker>
+<marker id="w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ahw" d="M0,0L10,5L0,10z"/></marker>
+</defs>
+<rect class="bx" x="30" y="20" width="380" height="44" rx="6"/><text x="44" y="40">P0 Danh mục + hướng dẫn gán nhãn + ví dụ biên</text><text class="sm" x="44" y="56">loại × mức độ (0 / 1 / 2)</text>
+<rect class="bx" x="30" y="82" width="380" height="44" rx="6"/><text x="44" y="102">P1 Tập vàng ~2.000 đoạn (cố định)</text><text class="sm" x="44" y="118">agent gán, người phân xử ca lệch</text>
+<rect class="bx" x="30" y="144" width="380" height="44" rx="6"/><text x="44" y="164">P2 Chọn và kiểm teacher (2–3 LLM thi)</text><text class="sm" x="44" y="180">độ khớp tập vàng, tỷ lệ từ chối</text>
+<rect class="bx" x="30" y="206" width="380" height="44" rx="6"/><text x="44" y="226">P3 Gán nhãn 100–150 nghìn đoạn</text><text class="sm" x="44" y="242">ngẫu nhiên + có chủ đích cho loại hiếm</text>
+<rect class="bx" x="30" y="268" width="380" height="44" rx="6"/><text x="44" y="288">P4 Huấn luyện student theo thang bậc</text><text class="sm" x="44" y="304">bậc 1 → 2 → 3 → 4 (bảng bên dưới)</text>
+<rect class="bx" x="30" y="330" width="380" height="44" rx="6"/><text x="44" y="350">P5 Đánh giá trên tập test đóng băng</text><text class="sm" x="44" y="366">từng loại: độ chính xác, độ phủ, tốc độ</text>
+<rect class="bx" x="30" y="392" width="380" height="44" rx="6"/><text x="44" y="412">P6 Chạy thử 1 triệu đoạn + soát (NS-94)</text><text class="sm" x="44" y="428">agent 1.000–5.000, người 100</text>
+<rect class="ok" x="30" y="454" width="380" height="44" rx="6"/><text x="44" y="474">P7 Chạy cả kho → file điểm → ngưỡng theo nguồn</text><text class="sm" x="44" y="490">tập cuối giữ kín dùng 1 lần để báo cáo</text>
+<path class="ln" d="M220 64V80" marker-end="url(#a)"/><path class="ln" d="M220 126V142" marker-end="url(#a)"/><path class="ln" d="M220 188V204" marker-end="url(#a)"/>
+<path class="ln" d="M220 250V266" marker-end="url(#a)"/><path class="ln" d="M220 312V328" marker-end="url(#a)"/><path class="ln" d="M220 374V390" marker-end="url(#a)"/>
+<path class="ln" d="M220 436V452" marker-end="url(#a)"/>
+<text class="sm" x="228" y="386">đạt</text><text class="sm" x="228" y="448">đạt</text>
+<rect class="dx" x="560" y="300" width="270" height="124" rx="6"/>
+<text x="574" y="322" style="font-weight:600">Chẩn đoán trước khi đổi</text>
+<text class="sm" x="574" y="342">teacher khớp tập vàng chưa?</text>
+<text class="sm" x="574" y="358">người với người có khớp nhau không?</text>
+<text class="sm" x="574" y="374">loại kém có đủ mẫu huấn luyện không?</text>
+<text class="sm" x="574" y="390">student khớp teacher không?</text>
+<text class="sm" x="574" y="406">tốc độ có đủ cho cả kho không?</text>
+<path class="bk" d="M410 352H558" marker-end="url(#w)"/><text class="lb" x="420" y="346">trượt tiêu chí</text>
+<path class="bk" d="M410 414H558" marker-end="url(#w)"/><text class="lb" x="420" y="408">người soát thấy lỗi</text>
+<path class="bk" d="M580 300V290H412" marker-end="url(#w)"/><text class="lb" x="420" y="284">kém / chậm → đổi bậc</text>
+<path class="bk" d="M640 300V228H412" marker-end="url(#w)"/><text class="lb" x="420" y="222">thiếu mẫu → lấy thêm</text>
+<path class="bk" d="M700 300V166H412" marker-end="url(#w)"/><text class="lb" x="420" y="160">teacher sai → sửa prompt / đổi</text>
+<path class="bk" d="M760 300V42H412" marker-end="url(#w)"/><text class="lb" x="420" y="36">định nghĩa mơ hồ → sửa danh mục</text>
+</svg>
+
+<h3>Thang bậc mô hình (student)</h3>
+<p class="mut">Tên mô hình chỉ để minh hoạ cỡ. Danh sách thật sẽ rà ở bước sau (giấy phép, độ dài ngữ cảnh, chất lượng tiếng Việt, tốc độ đo thật). Tốc độ tương đối là ước đoán, phải đo.</p>
+<div class="tw"><table>
+<tr><th>Bậc</th><th>Kiểu mô hình</th><th>Ví dụ cỡ</th><th>Tốc độ tương đối</th><th>Khi nào lên bậc này</th></tr>
+<tr><td>0</td><td>Luật + fastText (CPU)</td><td>tầng 1 đang có</td><td>rất nhanh, không cần GPU</td><td>luôn chạy trước, bắt phần dễ</td></tr>
+<tr><td>1</td><td>Encoder đa ngôn ngữ nhỏ, đầu đa nhãn</td><td>~100–300M tham số (họ mmBERT, XLM-R)</td><td>1× (mốc)</td><td>điểm xuất phát</td></tr>
+<tr><td>2</td><td>Encoder lớn hơn, hoặc embedding + đầu phân loại</td><td>~0,3–0,6B (vd Qwen3-Embedding-0.6B, đã có code ở FinePDFs)</td><td>chậm hơn ~2–4×</td><td>bậc 1 đủ dữ liệu mà vẫn trượt, nhất là các loại cần hiểu ngữ cảnh</td></tr>
+<tr><td>3</td><td>Decoder nhỏ fine-tune làm bộ phân loại, hoặc guard model có sẵn</td><td>~0,6–2B (vd Qwen3-0.6B/1.7B, Qwen3Guard)</td><td>chậm hơn ~5–20×</td><td>bậc 2 vẫn trượt nhóm an toàn; guard model chỉ dùng cho nhóm an toàn, vì nó không có nhãn quảng cáo hay xào</td></tr>
+<tr><td>4</td><td>Xếp tầng: student chấm hết, LLM đọc lại vùng lưng chừng</td><td>student + teacher</td><td>student + LLM trên vài % đoạn</td><td>khi không bậc nào đạt một mình, hoặc cho loại hiếm và quan trọng</td></tr>
+</table></div>
+<p>Hai nhánh phụ thử song song ở mỗi bậc: (a) <b>một mô hình hai nhóm đầu ra</b> hay <b>hai mô hình</b> (an toàn / rác); (b) <b>độ dài ngữ cảnh</b> 512 hay cả đoạn khoảng 700–1.000 token (quảng cáo hay nằm ở cuối đoạn).</p>
+
+<h3>Thế nào là "ngon nhất"</h3>
+<ol class="tight">
+<li><b>Tiêu chí cứng</b>, mô hình nào trượt một tiêu chí là loại:
+<ul class="tight">
+<li>Độ chính xác khi bỏ ≥ 95% cho từng loại bị bỏ (CONTENT_FILTER mục 3).</li>
+<li>Độ phủ ≥ mức anh chốt cho từng loại. Riêng xâm hại trẻ em, ưu tiên độ phủ, chấp nhận độ chính xác thấp hơn.</li>
+<li>Tốc độ: cả kho chạy xong trong số ngày GPU anh cho phép.</li>
+<li>Tỷ lệ bỏ của từng nguồn không lệch bất thường so với lần đọc mẫu.</li>
+</ul></li>
+<li>Trong các mô hình đạt, <b>chọn mô hình nhanh nhất</b>, không chọn mô hình có điểm cao nhất.</li>
+<li><b>Điều kiện dừng</b>: đạt chuẩn thì dừng; hoặc sau tối đa 3–4 vòng; hoặc 2 vòng liền chỉ cải thiện dưới 1–2 điểm. Khi dừng mà chưa đạt, chuyển sang bậc 4 (xếp tầng) cho các loại còn trượt và báo anh.</li>
+<li><b>Chống "học tủ" tập test</b>: tập test dùng trong vòng lặp có thể xem nhiều lần. Riêng một <b>tập cuối giữ kín</b> chỉ chấm một lần để báo con số thật.</li>
+</ol>
+
+<h3>Cây chẩn đoán (rút gọn)</h3>
+<div class="tw"><table>
+<tr><th>Triệu chứng</th><th>Nguyên nhân hay gặp</th><th>Quay về</th></tr>
+<tr><td>Teacher lệch tập vàng ở một loại</td><td>hướng dẫn mơ hồ, teacher từ chối hoặc nói nhẹ</td><td>P2: sửa prompt, thêm ví dụ, đổi teacher hoặc cho 2 teacher bỏ phiếu</td></tr>
+<tr><td>Hai người (hoặc người và agent) cũng lệch nhau</td><td>chính định nghĩa không rõ</td><td>P0: viết lại định nghĩa, gộp hoặc tách loại</td></tr>
+<tr><td>Teacher tốt, student kém ở loại hiếm</td><td>ít ví dụ huấn luyện</td><td>P3: lấy mẫu có chủ đích</td></tr>
+<tr><td>Teacher tốt, đủ mẫu, student vẫn kém</td><td>mô hình quá nhỏ hoặc ngữ cảnh quá ngắn</td><td>P4: lên bậc</td></tr>
+<tr><td>Đạt trên test, nhưng chạy thử thấy lỗi</td><td>tập test không giống dữ liệu thật (lệch nguồn, lệch phân bố)</td><td>bổ sung test từ mẫu chạy thử, không chỉnh ngưỡng theo cảm tính</td></tr>
+<tr><td>Đạt chất lượng nhưng quá chậm</td><td>mô hình quá lớn</td><td>P4: chưng cất xuống bậc thấp, cắt độ dài, xếp tầng</td></tr>
+</table></div>
+
+<h2>4. Chi phí và giới hạn GPU</h2>
+<p>Phạm vi chấm là các nguồn web và báo (nguồn tuyển chọn được miễn, FW-C3): <code>sea_lion_pile_v1</code> 70,2 · <code>fineweb2_vi</code> 53,8 · <code>hplt2_vi</code> 50,2 · <code>sea_pile_v2</code> 20,3 · <code>bkai_news</code> 7,5 · <code>ccnews_vi</code> 1,7 · <code>tmnam20_news</code> 0,7 tỷ token, tổng khoảng <b>205 tỷ token</b>, chưa tính <code>hplt3_vi</code> (còn chờ dedup toàn cục). Máy: 4× A100 40GB.</p>
+<div class="tw"><table>
+<tr><th>Phương án</th><th>Giả định tốc độ / GPU (chưa đo)</th><th>Giờ GPU cho ~205 tỷ</th><th>Trên 4 GPU</th></tr>
+<tr><td>Bậc 1 (encoder nhỏ)</td><td>~300.000 token/giây</td><td>~190</td><td>~2 ngày</td></tr>
+<tr><td>Bậc 2</td><td>~100.000 token/giây</td><td>~570</td><td>~6 ngày</td></tr>
+<tr><td>Bậc 3</td><td>~30.000 token/giây</td><td>~1.900</td><td>~20 ngày</td></tr>
+<tr><td>LLM 8B đọc toàn bộ</td><td>~15.000 token/giây</td><td>~3.800</td><td>~40 ngày</td></tr>
+<tr><td>Bậc 4: bậc 1 + LLM đọc lại 3%</td><td></td><td>~190 + ~115</td><td>~3 ngày</td></tr>
+<tr><td>Làm nhãn 150.000 đoạn + thi teacher</td><td></td><td>~10–30</td><td>dưới 1 ngày</td></tr>
+</table></div>
+<p class="mut">Kết luận: tốc độ quyết định trần của thang bậc. Bậc 3 chấm toàn bộ gần như không khả thi nếu GPU còn phải làm OCR (VJOL, VISTA, stbook, giáo trình đợt 2). Phải đo tốc độ thật của từng ứng viên trên 1 GPU trước khi xếp lịch.</p>
+
+<h2>5. Người soát: lấy mẫu thế nào cho có nghĩa</h2>
+<ul>
+<li><b>Soát ngẫu nhiên đo được độ chính xác, không đo được độ phủ của loại hiếm.</b> Một loại chiếm 0,1% thì 5.000 đoạn ngẫu nhiên chỉ có khoảng 5 ví dụ. Vì vậy cần rút <b>phân tầng theo điểm</b>: nhiều mẫu ở vùng sát ngưỡng và ngay dưới ngưỡng (vùng dễ sót nhất), rồi quy đổi về cả kho theo trọng số.</li>
+<li><b>Cỡ mẫu:</b> 100 đoạn bị bỏ (người đọc, NS-94) cho sai số khoảng ±4–6% với độ chính xác tổng, đủ để phát hiện mô hình hỏng nặng nhưng không đủ cho từng loại. Phần chi tiết theo loại để agent đọc (1.000–5.000 đoạn).</li>
+<li><b>Xâm hại trẻ em: không đưa toàn văn cho người đọc.</b> Đoạn bị gắn loại này chỉ hiện id, nguồn, điểm và vài từ đã che. Không lưu văn bản vào file mẫu soát hay kho cách ly, chỉ giữ id và hash. Phần kiểm, nếu cần, do agent làm.</li>
+<li><b>Nguồn được miễn vẫn nên chạy "chỉ báo cáo" hai loại nặng nhất</b> (xâm hại trẻ em, hướng dẫn nguy hiểm). Bản án và sách có thể mô tả chi tiết; anh xem số đếm rồi quyết có làm gì không, kết quả không bị đổi tự động.</li>
+</ul>
+
+<h2>6. Rủi ro chính</h2>
+<div class="tw"><table>
+<tr><th>Rủi ro</th><th>Hệ quả</th><th>Giảm thiểu</th></tr>
+<tr><td>Bỏ nhầm theo chủ đề (nói về ≠ cổ vũ)</td><td>mất tin pháp luật, y khoa, lịch sử; mô hình yếu ở các mảng này</td><td>nhãn có mức độ, ví dụ biên trong hướng dẫn, ngưỡng ở mức 2</td></tr>
+<tr><td>Lọc sạch quá tay</td><td>mô hình sau này kém <i>nhận ra</i> nội dung độc hại (Longpre và cộng sự 2023: lọc độc hại làm giảm khả năng nhận diện độc hại)</td><td>gắn cờ thay vì bỏ cho loại nhẹ; giữ kho cách ly có nhãn để dùng cho huấn luyện an toàn</td></tr>
+<tr><td>Thiên lệch phương ngữ</td><td>văn nói miền Nam / miền Trung, teencode bị coi là "chửi bới" hoặc "chất lượng thấp"</td><td>tập vàng có đủ phương ngữ; đo tỷ lệ bỏ theo nguồn và kiểu văn</td></tr>
+<tr><td>Teacher từ chối, nói nhẹ</td><td>student học thiếu đúng các loại nặng nhất</td><td>đo tỷ lệ từ chối; thi teacher; guard model làm ý kiến thứ hai</td></tr>
+<tr><td>AI slop bị gán cho văn trang trọng</td><td>bỏ nhầm văn bản hành chính, báo chí chuẩn mực</td><td>bản đầu chỉ gắn cờ; đo trên nguồn tuyển chọn (gần như không có văn máy)</td></tr>
+<tr><td>Vòng lặp không dừng</td><td>tốn GPU và thời gian</td><td>tiêu chí cứng + điều kiện dừng chốt trước (mục 3)</td></tr>
+<tr><td>Đoạn ↔ văn bản</td><td>bỏ cả bài vì một bình luận chửi ở cuối, hoặc giữ bài khiêu dâm vì đoạn đầu "sạch"</td><td>luật gộp riêng cho từng loại (mục 7, điểm 4)</td></tr>
+</table></div>
+
+<h2>7. Cần anh chốt trước khi sang bước chi tiết</h2>
+<ol>
+<li><b>Danh mục</b>: duyệt bảng mục 1 (các loại thêm, hành động bỏ / gắn cờ của từng loại).</li>
+<li><b>Chính trị nhạy cảm</b> (treo từ NS-91): em đề xuất bản đầu chỉ <i>gắn cờ</i>, không tự bỏ; anh cho định nghĩa và vài ví dụ bỏ / giữ khi có.</li>
+<li><b>Bỏ hẳn hay cách ly</b>: phần bị bỏ vì lý do an toàn có giữ ở một kho cách ly có nhãn (không vào CPT) không? Xâm hại trẻ em thì xoá hẳn, chỉ giữ id.</li>
+<li><b>Đoạn hay văn bản</b>: em đề xuất bỏ <i>cả văn bản</i> cho người lớn, xâm hại trẻ em, lừa đảo, quảng cáo, spam, cờ bạc (như tầng 1 hiện nay); chỉ bỏ <i>đoạn</i> cho chửi bới, bạo lực và các loại gắn cờ.</li>
+<li><b>Cho thi 2–3 teacher</b> trên tập vàng (khác R-12, vì rủi ro từ chối)?</li>
+<li><b>Phần việc của anh</b>: phân xử khoảng 100–200 ca lệch của tập vàng, cộng 100 đoạn bị bỏ lúc chạy thử (NS-94). Như vậy có được không?</li>
+<li><b>Ngân sách GPU</b>: tối đa bao nhiêu ngày 4 GPU cho lần chạy cả kho (quyết định bậc cao nhất được phép); thứ tự so với OCR đang chờ.</li>
+<li><b>Nguồn miễn</b>: có chạy "chỉ báo cáo" hai loại nặng nhất trên nguồn tuyển chọn không?</li>
+</ol>
+
+<h2>8. Bước tiếp theo, sau khi chốt tổng quan</h2>
+<ol class="tight">
+<li>Rà danh sách ứng viên: teacher (chạy tại chỗ trên 4× A100, không gọi API ngoài theo FW-10, tiếng Việt tốt, giấy phép cho phép dùng nhãn để huấn luyện) và student theo từng bậc (giấy phép, độ dài ngữ cảnh, tiếng Việt, tốc độ đo thật trên 1 GPU).</li>
+<li>Viết bản hướng dẫn gán nhãn: định nghĩa, 3 mức, 3–5 ví dụ biên mỗi loại, lấy từ dữ liệu thật đã đọc (FW-06, FW-08, NS-54).</li>
+<li>Dựng tập vàng và tập test đóng băng (chia theo họ trùng và nguồn), cùng tập cuối giữ kín.</li>
+<li>Viết chi tiết từng bước P0–P7: cỡ mẫu, chỉ số, điều kiện dừng, log MLflow cho mọi lần huấn luyện (NS-107).</li>
+<li>Ghi các điểm anh chốt vào <code>DECISION_LOG.md</code> và cập nhật <code>CONTENT_FILTER.md</code>.</li>
+</ol>
+
+<h2>Tham khảo</h2>
+<p class="mut">Thiết kế trong repo: <code>docs/design/CONTENT_FILTER.md</code>, <code>docs/design/PIPELINE.md</code> mục 10, <code>docs/project/TASKS.md</code> K-34, K-35, FW-06, FW-09, FW-10; quyết định NS-53, NS-54, NS-55, NS-91, NS-93, NS-94, R-12, FW-C3.<br>
+Bên ngoài: <a href="https://arxiv.org/abs/2406.17557">FineWeb / FineWeb-Edu</a> · <a href="https://arxiv.org/abs/2412.02595">Nemotron-CC</a> · <a href="https://arxiv.org/abs/2406.11794">DCLM</a> · <a href="https://arxiv.org/abs/2305.13169">Longpre và cộng sự 2023, A Pretrainer's Guide to Training Data</a> · <a href="https://arxiv.org/abs/2404.12241">MLCommons AI Safety Benchmark v0.5 (bảng nguy cơ)</a> · <a href="https://huggingface.co/meta-llama/Llama-Guard-3-8B">Llama Guard 3</a> · <a href="https://huggingface.co/Qwen/Qwen3Guard-Gen-0.6B">Qwen3Guard</a></p>
+</body></html>
