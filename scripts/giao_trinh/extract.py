@@ -31,6 +31,7 @@ sys.path[0] = str(Path(__file__).resolve().parents[2])
 from vi_corpus.common.ocr_cli import add_cascade_args, build_getter  # noqa: E402
 from vi_corpus.common.registry import SOURCES  # noqa: E402
 from vi_corpus.common.state import acquire_run_lock, setup_logging  # noqa: E402
+from vi_corpus.common.batch_extract import file_sha256  # noqa: E402
 from vi_corpus.giao_trinh.extract import run_extract, status  # noqa: E402
 from vi_corpus.giao_trinh.records import OUT_PATH, export_parquet, iter_records  # noqa: E402
 from vi_corpus.ocr_bakeoff.cascade import EngineUnavailable, ServerDown  # noqa: E402
@@ -44,6 +45,27 @@ def export(spec, data_root: Path) -> int:
     n = export_parquet(iter_records(spec, data_root), out)
     log.info("Đã xuất %d bản ghi ra %s", n, out)
     return n
+
+
+def read_force_list(path: Path, root: Path) -> frozenset[str]:
+    """
+    Đọc danh sách file phải OCR lại cả bài: mỗi dòng một sha256 (64 ký tự hex) hoặc đường dẫn tương đối so với `root`; dòng trống / bắt đầu "#" bị bỏ.
+
+    Raises:
+        SystemExit: một đường dẫn trong danh sách không tồn tại (ghi sai thì dừng sớm, không âm thầm bỏ qua).
+    """
+    out = set()
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if len(line) == 64 and all(c in "0123456789abcdef" for c in line):
+            out.add(line)
+        elif (root / line).is_file():
+            out.add(file_sha256(root / line))
+        else:
+            raise SystemExit(f"--force-ocr-list: không thấy file {root / line}")
+    return frozenset(out)
 
 
 def format_status(s: dict) -> str:
@@ -78,6 +100,9 @@ def main() -> int:
     parser.add_argument("--no-export", action="store_true", help="Không xuất Parquet ở cuối (dùng khi nhiều tiến trình chạy cùng lúc).")
     parser.add_argument("--export-only", action="store_true", help="Chỉ xuất Parquet từ checkpoint hiện có rồi thoát.")
     parser.add_argument("--status", action="store_true", help="Chỉ in tiến độ rồi thoát.")
+    parser.add_argument("--force-ocr-list", type=Path, default=None,
+                        help="File danh sách tài liệu phải OCR lại cả bài (mỗi dòng sha256 hoặc đường dẫn tương đối so với --root); "
+                             "chỉ áp cho file chưa có checkpoint cùng phiên bản.")
     add_cascade_args(parser)
     args = parser.parse_args()
     spec = SOURCES["giao_trinh"]
@@ -101,7 +126,8 @@ def main() -> int:
         parser.error(str(e))
     try:
         failed = run_extract(root, args.data_root, getter, ocr_enabled=not args.no_ocr, limit_files=args.limit_files,
-                             retry_skipped=args.retry_skipped, multi_process=args.multi_process, syllables=args.syllables)
+                             retry_skipped=args.retry_skipped, multi_process=args.multi_process, syllables=args.syllables,
+                             force_ocr=read_force_list(args.force_ocr_list, root) if args.force_ocr_list else frozenset())
     except (ServerDown, EngineUnavailable) as exc:
         # exc_info: ghi cả chuỗi nguyên nhân, nếu không log chỉ còn dòng bọc ngoài
         log.error("%s. Dừng cả lượt (không loại trang âm thầm); sửa server / môi trường rồi chạy lại đúng lệnh cũ.", exc, exc_info=True)

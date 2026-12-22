@@ -7,7 +7,9 @@ Hai bước cho mỗi trang:
    không đọc được dấu tiếng Việt (đã thử: "đánh du bưc ngot"), nên chỉ dùng phần detect.
 
 Lớp PageOcr cần nhóm thư viện `ocr`: `uv sync --group ocr` (các hàm còn lại thì không). Lần chạy đầu tự tải trọng số mô hình
-(~600 MB). Các khung được cắt rộng thêm PADDING px: nếu cắt sát, VietOCR hay bịa thêm chữ
+(~600 MB). Khi vocr.vn không tải được (chứng chỉ SSL hết hạn, 2026-12-09) thì đặt sẵn base.yml, vgg-transformer.yml và
+vgg_transformer.pth vào thư mục VIETOCR_DIR (mặc định <VI_CORPUS_MODEL_DIR hoặc ~/.cache/vi_corpus>/vietocr), xem
+scripts/stage_vietocr.py; có đủ file ở đó thì không tải gì từ mạng. Các khung được cắt rộng thêm PADDING px: nếu cắt sát, VietOCR hay bịa thêm chữ
 ở đầu/cuối dòng.
 """
 
@@ -25,6 +27,38 @@ from PIL import Image
 PADDING = 6
 DET_MODEL = "PP-OCRv5_mobile_det"
 REC_MODEL = "vgg_transformer"
+REC_FILES = ("base.yml", "vgg-transformer.yml", "vgg_transformer.pth")  # cấu hình gốc, cấu hình mô hình, trọng số
+
+
+def vietocr_dir() -> Path:
+    """Thư mục đặt sẵn cấu hình + trọng số VietOCR: VIETOCR_DIR, hoặc <VI_CORPUS_MODEL_DIR hoặc ~/.cache/vi_corpus>/vietocr."""
+    if os.environ.get("VIETOCR_DIR"):
+        return Path(os.environ["VIETOCR_DIR"])
+    return Path(os.environ.get("VI_CORPUS_MODEL_DIR") or Path.home() / ".cache" / "vi_corpus") / "vietocr"
+
+
+def load_rec_config():
+    """
+    Nạp cấu hình VietOCR: ưu tiên bản đặt sẵn trong vietocr_dir(), thiếu file thì tải từ vocr.vn như thư viện gốc.
+
+    Returns:
+        (cfg, local): cfg là vietocr Cfg; local = True khi dùng bản đặt sẵn (trọng số đã nằm ở cfg["weights"]).
+    """
+    import yaml
+    from vietocr.tool.config import Cfg
+
+    d = vietocr_dir()
+    if all((d / f).is_file() for f in REC_FILES):
+        if not zipfile.is_zipfile(d / REC_FILES[2]):
+            raise RuntimeError(f"File trọng số {d / REC_FILES[2]} bị hỏng (không phải file torch hợp lệ)")
+        cfg = {}
+        for name in REC_FILES[:2]:
+            with open(d / name, encoding="utf-8") as f:
+                cfg.update(yaml.safe_load(f))
+        cfg = Cfg(cfg)
+        cfg["weights"] = str(d / REC_FILES[2])
+        return cfg, True
+    return Cfg.load_config_from_name(REC_MODEL), False
 
 
 def group_lines(boxes: list[tuple[int, int, int, int]]) -> list[list[tuple[int, int, int, int]]]:
@@ -125,7 +159,6 @@ class PageOcr:
             Image.ANTIALIAS = Image.LANCZOS
         import paddle
         from paddleocr import TextDetection
-        from vietocr.tool.config import Cfg
         from vietocr.tool.predictor import Predictor
 
         if device == "cuda" and paddle.device.is_compiled_with_cuda():
@@ -133,11 +166,12 @@ class PageOcr:
         else:
             # oneDNN của paddle 3.3 lỗi với mô hình này (NotImplementedError ConvertPirAttribute...).
             self.det = TextDetection(model_name=DET_MODEL, device="cpu", enable_mkldnn=False)
-        cfg = Cfg.load_config_from_name(REC_MODEL)
+        cfg, local = load_rec_config()
         cfg["device"] = device
         # Nhiều actor cùng nạp mô hình: tải trọng số một lần có khoá (xem ensure_rec_weights), và bỏ trọng số
         # ImageNet của VGG (sẽ bị load_state_dict ghi đè) để khỏi tải thừa vgg19_bn về cache dùng chung.
-        cfg["weights"] = ensure_rec_weights(cfg["weights"])
+        if not local:
+            cfg["weights"] = ensure_rec_weights(cfg["weights"])
         cfg["cnn"]["pretrained"] = False
         self.rec = Predictor(cfg)
 

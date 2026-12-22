@@ -5,6 +5,8 @@ Mỗi trang đi theo đường rẻ nhất còn cho ra text:
     "text"      : PDF có sẵn lớp chữ Unicode, lấy thẳng.
     "tcvn3"     : PDF gõ bằng font cũ TCVN3 (.VnTime, ...), lớp chữ ra dạng "§iÖn tö";
                   đổi sang Unicode ("Điện tử"). Nhận diện theo cả tài liệu.
+    "vni"       : lớp chữ mã VNI ("cuûa daân") đổi sang Unicode bằng hàm repair_layer của extract_pdf (giáo trình, GB-12), thay cho OCR;
+                  thêm "vni_words" (số từ đã đổi) và "garbled_text" (lớp chữ gốc, giữ để kiểm tra).
     "ocr"       : trang scan (gần như không có chữ nhưng có ảnh), OCR bằng vi_corpus.common.ocr.
     "ocr_vlm"   : trang scan OCR bằng chuỗi engine VLM (vi_corpus.common.ocr_cascade): thêm "tier" (engine được chọn) và
                   "status" ("ok" | "blank" | "flagged"); trang flagged có text rỗng, văn bản bị loại nằm ở "rejected_text".
@@ -30,8 +32,10 @@ Ngoài trích text, file này có clean_pages: làm sạch text theo trang (bỏ
 ghép dòng thành đoạn) để dùng khi ghép các trang thành một văn bản.
 """
 
+import inspect
 import logging
 import re
+import time
 from collections.abc import Callable, Iterable, Sequence
 
 import pymupdf
@@ -251,13 +255,39 @@ def hidden_scan_pages(doc, texts: Sequence[str], layer: Sequence[str | None], ru
     return out
 
 
+CACHE_SAVE_PAGES = 32     # ghi cache OCR xuống đĩa sau mỗi chừng này trang mới ...
+CACHE_SAVE_SECONDS = 60.0  # ... hoặc sau chừng này giây, cái nào tới trước (GB-13)
+
+
+def _cache_writer(ocr_cache, miss: list[int], reasons: dict) -> Callable[[int, dict], None]:
+    """
+    Hàm on_page cho CascadePageOcr.ocr_pages: ghi mục trang vào cache ngay khi xong và lưu xuống đĩa định kỳ (GB-13, 2026-12-10).
+
+    Trước đây cache chỉ được lưu khi OCR xong cả lô trang của một PDF, nên dừng lượt chạy giữa một cuốn 1.000 trang là mất trắng cả cuốn.
+    `miss` = chỉ số trang trong PDF theo thứ tự lô (on_page nhận chỉ số trong lô), `reasons` = trang vẽ lại cả trang.
+    """
+    state = {"n": 0, "t": time.monotonic()}
+
+    def on_page(j: int, entry: dict) -> None:
+        """Ghi trang thứ j của lô vào cache; đủ CACHE_SAVE_PAGES trang hoặc CACHE_SAVE_SECONDS giây thì lưu xuống đĩa."""
+        i = miss[j]
+        ocr_cache.put(i, i in reasons, entry)
+        state["n"] += 1
+        if state["n"] >= CACHE_SAVE_PAGES or time.monotonic() - state["t"] >= CACHE_SAVE_SECONDS:
+            ocr_cache.save()
+            state["n"], state["t"] = 0, time.monotonic()
+
+    return on_page
+
+
 def extract_pdf(path, get_ocr: Callable[[], object | None], detect_garbled: bool = False,
                 garbled_vocab: frozenset[str] | None = None, garbled_th: Thresholds = DEFAULT_THRESHOLDS,
                 garbled_unaccented: frozenset[str] | None = None, ocr_cache=None,
                 ocr_all_producers: Sequence[tuple[str, str]] = (), rescue_empty: bool = False,
                 ocr_all_groups: Sequence[tuple[str, str]] = (),
                 ocr_all_if: Callable[[Sequence[str | None]], str | None] | None = None,
-                hidden_scan: Sequence[tuple[int, float]] = ()) -> list[dict]:
+                hidden_scan: Sequence[tuple[int, float]] = (),
+                repair_layer: Callable[[str], tuple[str, int]] | None = None) -> list[dict]:
     """
     Trích text từng trang của một PDF.
 
@@ -283,6 +313,9 @@ def extract_pdf(path, get_ocr: Callable[[], object | None], detect_garbled: bool
                  method "empty" kèm reason REASON_BLANK (J-33 B). Mặc định tắt, giáo trình chạy y như trước.
         hidden_scan: Các cặp (max_chars, min_cov) của hidden_scan_pages (GT-08): trang chữ khớp một cặp thì OCR vẽ lại cả trang (lý do REASON_HIDDEN_SCAN,
                  trừ khi trang đã có lý do lỗi font). Rỗng (mặc định) = tắt; VJOL / VISTA chạy y như trước.
+        repair_layer: Hàm sửa lớp chữ một trang -> (text đã sửa, số chỗ sửa), vd đổi VNI sang Unicode (giáo trình, GB-12). Chỉ dùng khi detect_garbled bật:
+                 trang có chỗ sửa mà bản sửa không còn tín hiệu chữ hỏng thì giữ bản sửa (method "vni", không OCR) và bộ dò cả bài xét trên bản sửa;
+                 còn tín hiệu thì trang giữ lớp chữ gốc (bộ dò quyết như cũ). None (mặc định) = tắt.
 
     Returns:
         Danh sách {"text": ..., "method": ...} theo thứ tự trang (method xem đầu file). Trang lỗi font có thêm "reason",
@@ -331,6 +364,14 @@ def extract_pdf(path, get_ocr: Callable[[], object | None], detect_garbled: bool
             scan_idx.append(i)
             layer.append(None)
         reasons: dict[int, str] = {}  # trang chữ bị lỗi font -> lý do (J-10), cũng đi OCR như trang scan
+        if detect_garbled and repair_layer is not None:  # GB-12: sửa được (VNI) thì không OCR
+            for i, text in enumerate(layer):
+                if text is None or tcvn3:
+                    continue
+                fixed, n = repair_layer(text)
+                if n and not page_signals(fixed, garbled_th, garbled_vocab, garbled_unaccented):
+                    pages[i] = {"text": fixed, "method": "vni", "vni_words": n, "garbled_text": text}
+                    layer[i] = fixed
         if detect_garbled:
             reasons = {i: r for i, r in enumerate(plan_garbled(layer, garbled_th, vocab=garbled_vocab, unaccented=garbled_unaccented)) if r}
             whole_doc: str | None = None
@@ -357,6 +398,8 @@ def extract_pdf(path, get_ocr: Callable[[], object | None], detect_garbled: bool
             if miss and ocr is not None:
                 if hasattr(ocr, "ocr_pages"):  # OCR nhận cả lô trang để gửi song song (CascadePageOcr)
                     kwargs = {"render": [i in reasons for i in miss]} if reasons else {}
+                    if ocr_cache is not None and "on_page" in inspect.signature(ocr.ocr_pages).parameters:
+                        kwargs["on_page"] = _cache_writer(ocr_cache, miss, reasons)
                     results = ocr.ocr_pages([doc[i] for i in miss], **kwargs)
                 else:
                     results = [{"text": ocr.page_text(page_image(doc[i], render=i in reasons)), "method": "ocr"} for i in miss]

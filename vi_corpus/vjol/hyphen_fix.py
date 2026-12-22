@@ -84,6 +84,43 @@ _BARE_HYPHEN = re.compile(rf"(?<![\w-]){_LETTERS}{{1,3}}- ?ơ")
 MIN_DOC_HITS = 2  # dạng có khoảng trắng chỉ sửa khi cả bài có ít nhất ngần ấy chỗ sửa được (tránh sửa nhầm cách viết thật lẻ tẻ)
 
 
+# GB-11 (giáo trình, 2026-12-10): ký hiệu mục liệt kê "a- ", "b- ", "c- Tháo bơm", "C-Ưa mặn", "d- Van trên ống hút" bị coi nhầm là "ư" mất ("cư Tháo bơm").
+_LIST_ORDER = "abcdđeghiklmnopqrstuvxy"  # thứ tự chữ đánh mục kiểu Việt (không có f, j, w, z)
+_LINE_MARKER = re.compile(rf"(?m)^[ \t|(•*]*({_LETTERS})- ")  # dòng mở đầu bằng một chữ cái + "- "
+LIST_WINDOW = 300  # số ký tự quanh chỗ khớp để tìm ký hiệu mục liền trước / liền sau trong bảng chữ cái
+
+
+def _list_marker(m: re.Match, vocab: frozenset[str]) -> bool:
+    """
+    True nếu chỗ khớp "x-..." / "x- ..." là ký hiệu mục liệt kê (một chữ cái) chứ không phải "ư" bị mất (GB-11): (1) phần sau viết hoa chữ đầu mà không toàn chữ hoa
+    ("c- Tháo", "C-Ưa", "Điểm d- Khoản"; "N-ỚC" toàn chữ hoa vẫn sửa); (2) ngay sau là chữ số ("L-A2bu"); (3) dạng có khoảng trắng ở đầu dòng mà phần sau tự nó là âm tiết
+    thật ("d- uống" đầu dòng), hoặc trong LIST_WINDOW ký tự quanh đó có ký hiệu mục là chữ liền trước / liền sau trong bảng chữ cái ("b- ..." rồi "c- ...").
+    """
+    lead, tail = m.group(1), m.group(2)
+    if len(lead) != 1:
+        return False
+    if tail[0].isupper() and not tail.isupper():
+        return True
+    text = m.string
+    if m.end() < len(text) and text[m.end()].isdigit():
+        return True
+    spaced = text[m.start() + 1:m.start() + 3] == "- "
+    if not spaced:
+        return False
+    window_start = max(0, m.start() - LIST_WINDOW)
+    window = text[window_start:m.end() + LIST_WINDOW]
+    line_start = text.rfind("\n", 0, m.start()) + 1
+    if not text[line_start:m.start()].strip(" \t|(•*") and _valid(tail, vocab):
+        # đầu dòng: chỉ là ký hiệu mục khi có dòng khác gần đó cũng mở đầu bằng một chữ cái + "-" ("d- uống" / "b- ăn"); "t- liệu" đầu dòng do ngắt dòng vẫn sửa
+        others = [x for x in _LINE_MARKER.finditer(window) if x.start(1) != m.start() - window_start]
+        if others:
+            return True
+    low = lead.lower()
+    i = _LIST_ORDER.find(low)
+    near = [_LIST_ORDER[j] for j in (i - 1, i + 1) if i >= 0 and 0 <= j < len(_LIST_ORDER)]
+    return any(re.search(rf"(?<![\w-]){re.escape(c)}- ", window, re.IGNORECASE) for c in near)
+
+
 def _is_initial(lead: str, spaced: bool, tail: str = "") -> bool:
     """
     True nếu `lead` là phụ âm đầu hợp lệ. Dạng có khoảng trắng nhận chữ thường, chữ viết hoa chữ đầu ("V- ơng", "Đ- ờng", "Kh- ") và dạng toàn chữ hoa khi phần sau cũng toàn chữ hoa
@@ -150,7 +187,7 @@ def _restore_glued(m: re.Match, vocab: frozenset[str]) -> str | None:
     thử bỏ "-" ("t-ướng" -> "tướng").
     """
     lead, tail = m.group(1), m.group(2)
-    if not _is_initial(lead, spaced=False):
+    if not _is_initial(lead, spaced=False) or _list_marker(m, vocab):
         return None
     fixed = lead + _upper_u(tail) + tail
     if _valid(fixed, vocab):
@@ -165,7 +202,7 @@ def _restore_spaced(m: re.Match, vocab: frozenset[str]) -> str | None:
     ("hướng"); (2) phần sau bắt đầu bằng ư-họ thì bỏ "- " ("được"); (3) ghép liền với "ư" ("mưu"); (4) giữ khoảng trắng khi "tư" và "liệu" đều là âm tiết thật (phần sau >= 2 chữ hoặc có dấu; đầu viết hoa phải từ hai chữ trở lên và phần sau phải có dấu: "Xa N- ở" không đổi).
     """
     lead, tail = m.group(1), m.group(2)
-    if not _is_initial(lead, spaced=True, tail=tail):
+    if not _is_initial(lead, spaced=True, tail=tail) or _list_marker(m, vocab):
         return None
     u = _upper_u(tail)
     merged = lead + u + tail
@@ -295,6 +332,14 @@ def restore_u_in_text(text: str, vocab: frozenset[str], spaced: bool = True, sta
     text = _GLUED.sub(repl(_restore_glued), text)
     text = _SPLIT.sub(repl(_restore_split), text)
     return text, n
+
+
+def font_hyphen_hits(pages: list[str]) -> int:
+    """
+    Số chỗ mang dấu hiệu chắc chắn của lỗi font vẽ "ư" thành "-": phụ âm đầu + "-" (có thể cách một khoảng) + "ơ" có dấu thanh ("n-ớc", "tr-ờng", "Đ-ợc", "h- ớng").
+    Sách kỹ thuật / tiếng Anh không có dạng này, nên dùng làm cổng bật bộ sửa cho nguồn nhiều loại tài liệu (giáo trình, GB-11).
+    """
+    return len(_TONED_HYPHEN.findall(unicodedata.normalize("NFC", "\n".join(pages))))
 
 
 def has_tone_evidence(pages: list[str]) -> bool:

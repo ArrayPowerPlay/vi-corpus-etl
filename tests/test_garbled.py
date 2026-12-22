@@ -546,3 +546,37 @@ def test_tin_hieu_script_mac_dinh_tat_va_bat_khi_dat_nguong():
     assert "script" in g.page_signals(mangled, g.DEFAULT_THRESHOLDS._replace(script=0.01))
     assert "script" not in g.page_signals(GOOD_VI * 3, g.DEFAULT_THRESHOLDS._replace(script=0.01))
     assert "script" not in g.page_signals("Tên riêng Ӌ và Ӕ trong một câu tiếng Việt khá dài. " * 2, g.DEFAULT_THRESHOLDS._replace(script=0.01))  # chỉ 4 chữ, dưới script_min_count
+
+
+def test_tin_hieu_spaced_bat_chu_gian_tung_ky_tu_nhung_khong_bat_cong_thuc():
+    """GB-11: lớp chữ giãn từng ký tự bị bắt khi bật ngưỡng; trang công thức nhiều biến một chữ cái và văn bản thường thì không; mặc định TẮT."""
+    spaced = " ".join("tồn tại vĩnh viễn vô hạn vô tận thế giới quan duy vật cũng thừa nhận sự tồn tại của các hiện tượng tinh thần " * 3)
+    formula = "x y z ρ ω α β = + − ( ) i u dx C t L R j E U a b c " * 8
+    normal = "Thế giới quan duy vật cũng thừa nhận sự tồn tại của các hiện tượng tinh thần, song quan niệm mọi biểu hiện. " * 8
+    on = g.DEFAULT_THRESHOLDS._replace(spaced=0.5)
+    assert g.spaced_letter_ratio(spaced)[0] > 0.9
+    assert "spaced" in g.page_signals(spaced, on)
+    assert "spaced" not in g.page_signals(spaced)  # mặc định TẮT (VJOL / VISTA không đổi hành vi)
+    assert "spaced" not in g.page_signals(formula, on)
+    assert "spaced" not in g.page_signals(normal, on)
+    assert "spaced" not in g.page_signals("t ồ n t ạ i", on)  # quá ít token, không kết luận
+
+
+def test_giao_trinh_bat_spaced_va_force_ocr_list(tmp_path):
+    """Ngưỡng giáo trình bật tín hiệu spaced; read_force_list nhận sha256 và đường dẫn tương đối, báo lỗi khi đường dẫn sai."""
+    from vi_corpus.giao_trinh.extract import GIAO_TRINH_THRESHOLDS
+    sys.path.insert(0, str(REPO / "scripts" / "giao_trinh"))
+    try:
+        import extract as cli
+    finally:
+        sys.path.pop(0)
+    assert GIAO_TRINH_THRESHOLDS.spaced == 0.5
+    (tmp_path / "a").mkdir()
+    (tmp_path / "a" / "x.pdf").write_bytes(b"%PDF-1.4 test")
+    lst = tmp_path / "list.txt"
+    lst.write_text("# chú thích\n" + "0" * 64 + "\n\na/x.pdf\n", encoding="utf-8")
+    got = cli.read_force_list(lst, tmp_path)
+    assert "0" * 64 in got and len(got) == 2
+    lst.write_text("a/khong_co.pdf\n", encoding="utf-8")
+    with pytest.raises(SystemExit):
+        cli.read_force_list(lst, tmp_path)

@@ -9,6 +9,8 @@ A. Trong một văn bản (nguồn có SourceProfile.in_doc_line_clean; hội th
    Văn bản có code hoặc bảng (has_code_or_table) được MIỄN mục A (C-07): trong code dòng "}" / "end" lặp là cú pháp,
    trong bảng ô số đứng một dòng hay ô giống nhau liền nhau là dữ liệu, xoá thì hỏng nội dung. Văn bản được miễn chỉ
    còn bị bỏ dòng nhãn số trang chắc chắn ("Trang 12", "- 12 -"), không bỏ số trơn.
+   Văn bản pháp luật (repeat_exempt: meta "doc_type" thuộc REPEAT_EXEMPT_DOC_TYPES, GB-12) cũng được miễn như vậy: dòng "a) Có tổ chức;"
+   lặp ở nhiều điều luật là nội dung, không phải tiêu đề chạy.
 B. Tiêu đề / chân trang sách: đã làm ở vi_corpus.common.pdf_text.clean_pages lúc ingest (không lặp lại ở đây).
 C. Liên văn bản (chỉ nguồn có SourceProfile.cross_line_clean, tức nguồn web): lượt 1 đếm mỗi dòng xuất hiện ở bao nhiêu
    văn bản của cùng nguồn, lượt 2 xoá dòng xuất hiện ở >= max(cross_line_min_docs, cross_line_min_frac x số văn bản)
@@ -22,15 +24,17 @@ dòng bị xoá nhiều nhất của từng nguồn để báo cáo đọc lại
 """
 
 import hashlib
+import json
 import math
 import re
 from collections import Counter
 
 from vi_corpus.pipeline.config import RunConfig
 
-LINES_VERSION = "6"  # 2 = miễn mục A cho văn bản có code / bảng (C-07); 3 = nhận diện code / bảng chặt hơn;
+LINES_VERSION = "7"  # 2 = miễn mục A cho văn bản có code / bảng (C-07); 3 = nhận diện code / bảng chặt hơn;
 # 4 = mục C không bỏ thụt lề dòng đầu (C-09); 5 = in_doc_line_clean, miễn dòng dẫn ":", top_removed theo nguồn (F-01);
-# 6 = keep_table_cells: miễn dòng ngắn lặp nằm cạnh dòng ngắn khác (ô bảng VJOL, J-33 G)
+# 6 = keep_table_cells: miễn dòng ngắn lặp nằm cạnh dòng ngắn khác (ô bảng VJOL, J-33 G); 7 = văn bản pháp luật (repeat_exempt) miễn mục A như code / bảng (GB-12)
+REPEAT_EXEMPT_DOC_TYPES = frozenset({"legal"})  # GB-12: loại tài liệu (meta "doc_type") không qua kiểm tra lặp (mục A ở đây, mã lặp ở stage quality)
 CELL_MAX_WORDS = 6  # keep_table_cells: dòng lặp và dòng kề nó phải có không quá ngần này từ thì mới coi là ô bảng
 TOP_REMOVED = 30  # số dòng bị xoá nhiều nhất của mỗi nguồn ghi vào thống kê
 _PAGE_NUMBER = re.compile(r"^(?:[-–—]\s*)?(?:(?:trang|page|tr\.)\s*)?\d{1,4}(?:\s*/\s*\d{1,4})?(?:\s*[-–—])?$",
@@ -128,6 +132,17 @@ def _has_cell_table(lines: list[str]) -> bool:
 def has_code(text: str) -> bool:
     """Văn bản có khối code không (xem _has_code_block); normalize dùng để giữ thụt lề (C-09)."""
     return _has_code_block(text.split("\n"))
+
+
+def repeat_exempt(row: dict) -> bool:
+    """True nếu bản ghi có meta "doc_type" thuộc REPEAT_EXEMPT_DOC_TYPES (văn bản pháp luật, GB-12); meta là chuỗi JSON hoặc dict, thiếu / hỏng thì False."""
+    meta = row.get("meta")
+    if isinstance(meta, str):
+        try:
+            meta = json.loads(meta)
+        except ValueError:
+            return False
+    return isinstance(meta, dict) and meta.get("doc_type") in REPEAT_EXEMPT_DOC_TYPES
 
 
 def has_code_or_table(text: str) -> bool:
@@ -261,7 +276,7 @@ def clean_rows(rows: list[dict], cfg: RunConfig) -> tuple[list[dict], dict]:
                 protected.add(id(row))
             by_source.setdefault(key, []).append(row)
             continue
-        if has_code_or_table(text):  # C-07: miễn mục A, chỉ bỏ nhãn số trang chắc chắn
+        if has_code_or_table(text) or repeat_exempt(row):  # C-07, GB-12: miễn mục A, chỉ bỏ nhãn số trang chắc chắn
             st["in_doc_exempt_docs"] += 1
             protected.add(id(row))
             new, removed = strip_page_labels(text)

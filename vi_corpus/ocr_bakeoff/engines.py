@@ -22,6 +22,7 @@ import json
 import logging
 import os
 import platform
+import signal
 import subprocess
 import tempfile
 import threading
@@ -67,6 +68,21 @@ class BaselineEngine:
             return {"raw": self.ocr.page_text(im.convert("RGB")), "finish_reason": None}
 
 
+def strip_think(raw: str) -> str:
+    """
+    Bỏ khối suy nghĩ <think>...</think> khỏi đầu ra của mô hình có chế độ suy nghĩ (Qwen3.5, GB-14).
+
+    Engine Qwen3.5 tắt suy nghĩ bằng chat_template_kwargs.enable_thinking=false nên bình thường không có khối này; vẫn bỏ phòng khi server
+    bỏ qua tham số. Có "</think>" thì giữ phần sau lần cuối; mở "<think>" mà không đóng (suy nghĩ chạy tới hết max_tokens) thì không có bản chép
+    nào, trả "" để bộ kiểm trang báo rỗng / cắt cụt.
+    """
+    if "</think>" in raw:
+        return raw.rsplit("</think>", 1)[1].lstrip("\n")
+    if raw.lstrip().startswith("<think>"):
+        return ""
+    return raw
+
+
 class OpenAIEngine:
     """Mô hình thị giác - ngôn ngữ gọi qua API chat completions tương thích OpenAI (vLLM)."""
 
@@ -107,7 +123,7 @@ class OpenAIEngine:
         body = r.json()
         choice = body["choices"][0]
         usage = body.get("usage") or {}
-        return {"raw": choice["message"].get("content") or "", "finish_reason": choice.get("finish_reason"),
+        return {"raw": strip_think(choice["message"].get("content") or ""), "finish_reason": choice.get("finish_reason"),
                 "prompt_tokens": usage.get("prompt_tokens"), "completion_tokens": usage.get("completion_tokens")}
 
 
@@ -207,15 +223,31 @@ def start_server(cfg: dict, run_dir: Path, gpu: str | None, vllm_bin: str | None
     return subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, env=env, start_new_session=True)
 
 
+def _signal_group(proc: subprocess.Popen, sig: int) -> None:
+    """Gửi tín hiệu cho cả nhóm tiến trình của server (bỏ qua nếu nhóm đã tắt hết)."""
+    try:
+        os.killpg(proc.pid, sig)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+
 def stop_server(proc: subprocess.Popen) -> None:
-    """Tắt server (SIGTERM, sau 60 s thì SIGKILL)."""
+    """
+    Tắt server và mọi tiến trình con của nó (SIGTERM cả nhóm, sau 60 s thì SIGKILL cả nhóm).
+
+    Server được dựng với start_new_session=True nên có nhóm tiến trình riêng (pgid = pid). vLLM chạy mô hình trong
+    tiến trình con `VLLM::EngineCore`; nếu chỉ giết tiến trình API thì EngineCore mồ côi vẫn giữ bộ nhớ GPU
+    (gặp 2026-12-16: server Qwen3.5-9B quá hạn chờ, 4 EngineCore giữ ~21 GB mỗi GPU sau khi lượt chạy đã thoát).
+    """
     if proc.poll() is None:
-        proc.terminate()
+        _signal_group(proc, signal.SIGTERM)
         try:
             proc.wait(60)
         except subprocess.TimeoutExpired:
-            proc.kill()
+            _signal_group(proc, signal.SIGKILL)
             proc.wait()
+    # API server có thể đã thoát mà EngineCore còn sống: dọn nốt cả nhóm.
+    _signal_group(proc, signal.SIGKILL)
 
 
 def _gpu_info() -> str | None:

@@ -18,6 +18,9 @@ ETL xây **corpus tiếng Việt cho LLM** từ nhiều nguồn, có truy vết 
 | (gốc) | `README.md` | file này: hướng dẫn chạy từng phần + mục lục |
 | `project/` | [`DECISION_LOG.md`](project/DECISION_LOG.md) | mọi quyết định của chủ dự án theo phiên (ngày, quyết định, lý do, trạng thái) |
 | | [`PROGRESS.md`](project/PROGRESS.md) | tiến độ so với bảng Milestone W1–W8 |
+| | [`GIAO_TRINH_REPORT_20261211.html`](project/GIAO_TRINH_REPORT_20261211.html) | báo cáo tuần 05–11/12 về hai nguồn giáo trình: lọc slide GT-19, OCR nguồn bổ sung, token, độ phủ VMLU (HTML) |
+| | [`GIAO_TRINH_VMLU_OCR_REPORT_20261218.html`](project/GIAO_TRINH_VMLU_OCR_REPORT_20261218.html) | báo cáo 18/12: dữ liệu giáo trình đã thu thập (gốc, v1, v2), độ phủ 39 môn VMLU (bỏ tiểu học / THCS / THPT), token hiện có và dự kiến sau OCR, giờ GPU còn cần (HTML) |
+| | [`GIAO_TRINH_VMLU_CRAWL_PLAN_20261218.html`](project/GIAO_TRINH_VMLU_CRAWL_PLAN_20261218.html) | kế hoạch thu thập thêm giáo trình cho các môn VMLU còn yếu / thiếu: khoảng thiếu theo môn (tính cả phần chờ OCR), gắn nhãn nguồn đã có, Drive v3, luanvan_vnu, HUST, VOER, lịch và GPU (HTML) |
 | | [`ROADMAP.md`](project/ROADMAP.md) | lộ trình theo tuần + thứ tự triển khai code |
 | | [`TASKS.md`](project/TASKS.md) | việc cần chốt (K), cần đo (E), cần code (L) cho pipeline CPT + SFT |
 | | [`SERVER_TASK.md`](project/SERVER_TASK.md) | việc phải chạy trên GPU server, lệnh + cách đọc kết quả (S-0 … S-29) |
@@ -26,6 +29,7 @@ ETL xây **corpus tiếng Việt cho LLM** từ nhiều nguồn, có truy vết 
 | `sources/` | [`SOURCES.md`](sources/SOURCES.md) | danh mục nguồn đã chọn (owner, license, domain, trạng thái) |
 | | [`SOURCE_CANDIDATES.md`](sources/SOURCE_CANDIDATES.md) | khảo sát nguồn ứng viên + kiểm chất lượng trên mẫu |
 | | [`GIAO_TRINH.md`](sources/GIAO_TRINH.md), [`VISTA.md`](sources/VISTA.md), [`LUAN_AN.md`](sources/LUAN_AN.md) | chiến lược / kế hoạch xử lý từng nguồn |
+| | [`GIAO_TRINH_VMLU_COVERAGE.md`](sources/GIAO_TRINH_VMLU_COVERAGE.md) | độ phủ 58 môn (danh mục VMLU) của hai nguồn giáo trình, môn thiếu / yếu, kế hoạch bổ sung |
 | | [`PERMISSION_EMAILS.md`](sources/PERMISSION_EMAILS.md) | thư xin phép dữ liệu (bản nháp, chờ duyệt) |
 | | [`VJOL_PIPELINE.html`](sources/VJOL_PIPELINE.html) | trang giải thích pipeline VJOL (mở bằng trình duyệt) |
 | `training/` | [`SUGGESTION_v2.md`](training/SUGGESTION_v2.md) | đề xuất pipeline CPT + SFT đầy đủ (bản hiện hành, chưa phải quyết định) |

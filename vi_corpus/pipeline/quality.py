@@ -41,14 +41,17 @@ from vi_corpus.common.garbled import (DEFAULT_THRESHOLDS, GARBLED_HARD_RATIO, GA
 from vi_corpus.common.references import reference_share
 from vi_corpus.pipeline.config import RunConfig, SourceProfile
 from vi_corpus.pipeline.language import UNDETERMINED, is_mixed, vi_diacritic_ratio
+from vi_corpus.pipeline.lines import repeat_exempt
 from vi_corpus.pipeline.spans import math_share, strip_math_code
 
-QUALITY_VERSION = "8"  # 2 = thêm low_lang_score, mixed_language, low_diacritic; 3 = dup_line bỏ dòng không có chữ
+QUALITY_VERSION = "9"  # 2 = thêm low_lang_score, mixed_language, low_diacritic; 3 = dup_line bỏ dòng không có chữ
 # cái (F-01), số đo hình dạng trên văn xuôi, miễn cho văn bản toàn công thức / code (F-03), lang_unknown (F-07);
 # 4 = thêm số đo garbled và mã cứng garbled_font (J-10); 5 = private_use_chars, math_font_junk, lost_diacritics, reversed_text,
 # odd_words, reference_list (J-22, J-23); 6 = J-25: lost_letters (font mất ư / ơ), reference_list nhận theo mẫu đầu dòng, từ lạ đếm theo tạp chí,
 # perplexity (high_perplexity), danh sách từ không dấu sinh từ dữ liệu; 7 = J-28: lost_diacritics bỏ đường dẫn / văn bản tiếng Anh và tính mỗi từ tối đa 3 lần,
 # lost_letters không khớp "C- section"; 8 = J-42 (1c), (5): thêm bốn số đo gibberish / tone_shift / dropped_letters / joined_words (mã loại cứng chỉ bật khi đặt ngưỡng ở HARD_DETECTOR_THRESHOLDS)
+# 9 = GB-12: văn bản pháp luật (lines.repeat_exempt) miễn REPEAT_CODES; vòng lặp thật (rep_trigram_raw >= RAW_REPEAT_HARD) vẫn bị repeated_ngrams
+REPEAT_CODES = frozenset({"repetitive", "repeated_ngrams", "dup_lines_some", "duplicate_lines"})  # mã lặp được miễn cho văn bản pháp luật (GB-12)
 MIN_VI_DIACRITIC = 0.05  # tiếng Việt có dấu bình thường ~0,2-0,3 chữ có dấu / chữ cái
 # F-03, ngưỡng khởi điểm chưa đo: văn xuôi < MATH_PROSE_WORDS từ và math_share >= MATH_SHARE_MIN thì miễn MATH_EXEMPT
 MATH_PROSE_WORDS = 20
@@ -171,11 +174,12 @@ def is_math_only(m: dict) -> bool:
 
 
 def score_metrics(m: dict, lang: str | None, profile: SourceProfile, lang_score: float | None = None,
-                  lang_mix: str | None = None) -> tuple[float, list[str]]:
+                  lang_mix: str | None = None, repeat_ok: bool = False) -> tuple[float, list[str]]:
     """
     Chấm điểm 0-100 và trả về reason code từ số đo thô, theo hồ sơ của nguồn.
 
     lang_score / lang_mix (từ stage language) là tuỳ chọn: thiếu thì bỏ qua các mã ngôn ngữ low_lang_score, mixed_language.
+    repeat_ok (văn bản pháp luật, GB-12): không gắn REPEAT_CODES, trừ repeated_ngrams của vòng lặp thật (rep_trigram_raw >= RAW_REPEAT_HARD).
 
     Returns:
         (điểm, danh sách reason code). Có ít nhất một mã trong HARD_REASONS thì bản ghi bị band D bất kể điểm.
@@ -194,9 +198,9 @@ def score_metrics(m: dict, lang: str | None, profile: SourceProfile, lang_score:
         reasons.append("low_alpha")
     if m["replacement"] > 0.005:
         reasons.append("replacement_chars")
-    if m["rep_trigram"] > 0.5 or m.get("rep_trigram_raw", 0.0) >= RAW_REPEAT_HARD:
+    if (m["rep_trigram"] > 0.5 and not repeat_ok) or m.get("rep_trigram_raw", 0.0) >= RAW_REPEAT_HARD:
         reasons.append("repeated_ngrams")
-    if m["dup_line"] > 0.5:
+    if m["dup_line"] > 0.5 and not repeat_ok:
         reasons.append("duplicate_lines")
     if m.get("garbled", 0.0) >= GARBLED_HARD_RATIO:
         reasons.append("garbled_font")
@@ -218,8 +222,8 @@ def score_metrics(m: dict, lang: str | None, profile: SourceProfile, lang_score:
         reasons.append("odd_words")
 
     soft = [  # (điều kiện, mã, điểm trừ)
-        (m["rep_trigram"] > 0.3, "repetitive", 20),
-        (m["dup_line"] > 0.25, "dup_lines_some", 15),
+        (m["rep_trigram"] > 0.3 and not repeat_ok, "repetitive", 20),
+        (m["dup_line"] > 0.25 and not repeat_ok, "dup_lines_some", 15),
         (m["digit"] > 0.3, "digit_heavy", 15),
         (m["symbol"] > 0.35, "symbol_heavy", 15),
         (m["upper"] > 0.5, "mostly_upper", 15),
@@ -318,7 +322,7 @@ def annotate_quality(rows: list[dict], cfg: RunConfig) -> list[dict]:
     for row in rows:
         m = compute_metrics(row["text"] or "", vocab, unaccented)
         score, codes = score_metrics(m, row["language"], cfg.profile(row["source_key"]), row.get("lang_score"),
-                                     row.get("lang_mix"))
+                                     row.get("lang_mix"), repeat_ok=repeat_exempt(row))
         row["quality_metrics"] = json.dumps({k: round(v, 4) for k, v in m.items()})
         row["quality_score"] = round(score, 1)
         row["quality_band"] = band_of(score)
@@ -394,7 +398,8 @@ def annotate_odd_words(rows: list[dict], cfg: RunConfig) -> dict:
         rate = sum(df[(r["source_key"], w)] < need for w in cands) / n
         m = json.loads(r["quality_metrics"])
         m["odd_word"] = round(rate, 4)
-        score, codes = score_metrics(m, r["language"], cfg.profile(r["source_key"]), r.get("lang_score"), r.get("lang_mix"))
+        score, codes = score_metrics(m, r["language"], cfg.profile(r["source_key"]), r.get("lang_score"), r.get("lang_mix"),
+                                     repeat_ok=repeat_exempt(r))
         r["quality_metrics"] = json.dumps(m)
         r["quality_score"], r["quality_band"], r["reason_codes"] = round(score, 1), band_of(score), codes
         checked += 1
@@ -430,7 +435,8 @@ def annotate_perplexity(rows: list[dict], cfg: RunConfig, scorer=None) -> dict:
             continue
         m = json.loads(r["quality_metrics"])
         m["perplexity"] = round(ppl, 2)
-        score, codes = score_metrics(m, r["language"], cfg.profile(r["source_key"]), r.get("lang_score"), r.get("lang_mix"))
+        score, codes = score_metrics(m, r["language"], cfg.profile(r["source_key"]), r.get("lang_score"), r.get("lang_mix"),
+                                     repeat_ok=repeat_exempt(r))
         r["quality_metrics"] = json.dumps(m)
         r["quality_score"], r["quality_band"], r["reason_codes"] = round(score, 1), band_of(score), codes
         seen.append(ppl)

@@ -734,3 +734,24 @@ def test_mo_phong_chuoi_engine_va_bang_trang_bo_sot(tmp_path):
     path = mod.write_missed_html(tmp_path, ["a_first", "b_retry"], res, 5)
     text = path.read_text(encoding="utf-8")
     assert "A7" in text and "A2" not in text and text.count("<details") == 1
+
+
+def test_guard_coi_loi_bao_trang_trang_tieng_anh_la_rong():
+    """GB-16: Qwen3.5-9B viết "The image provided is completely blank ..." cho trang trắng; bộ kiểm coi như trang rỗng."""
+    from vi_corpus.ocr_bakeoff.guard import guard_page
+
+    notes = [
+        "The image provided is completely blank. There is no visible text, content, or any other elements to transcribe. "
+        "Therefore, the transcription is:\n\n\nNo content found.",
+        "The image provided is completely blank, with no visible text, graphics, or any other content. Therefore, there is "
+        "nothing to transcribe.\n\nIf you intended to upload a different image containing text, please re-upload it, and I "
+        "will be happy to assist you.",
+        "[No content found]",
+        "(no content)",
+    ]
+    for t in notes:
+        assert guard_page({"raw": t, "text": t, "finish_reason": "stop"}) == ["empty"], t
+    # Chữ thật nhắc tới "blank" hay "no content" không bị coi là rỗng
+    for t in ["Trang này để trống có chủ ý.", "No content found in the database means the query returned nothing. " * 10,
+              "The image is blank in the middle but the caption reads: Hình 1-4 Data view"]:
+        assert "empty" not in guard_page({"raw": t, "text": t, "finish_reason": "stop"}), t

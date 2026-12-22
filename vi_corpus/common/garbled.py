@@ -34,6 +34,10 @@ tối đa MỘT dấu thanh (huyền, sắc, ngã, hỏi, nặng) trên mỗi â
 - Tín hiệu thứ mười "oddchar" (GT-15): ký tự không thuộc "từ điển ký tự" của văn bản thường: vùng riêng (PUA) còn lại sau khi đổi font Symbol, chữ
   Ả Rập / Ấn Độ / Thái (rác của font toán, "ௗ௠ ௉"), ký tự chưa gán mã, U+FFFD. Chủ yếu ở trang công thức mà lớp chữ đã vỡ (OCR ra LaTeX đọc được);
   một loại đạt Thresholds.oddchar ký tự thì trang bị nghi. Mặc định TẮT (oddchar = 0); giáo trình đặt 5.
+- Tín hiệu thứ mười một "spaced" (GB-11): lớp chữ giãn từng ký tự ("t ồ n t ạ i v ĩ n h v iễ n", OCR đời cũ ghi mỗi chữ cái một ô): mọi tín hiệu đếm
+  từ đều bỏ sót vì "từ" chỉ còn một chữ cái. Số đo là min(tỷ lệ token một chữ cái, 4 x tỷ lệ token là một chữ Latinh có dấu): vế thứ hai loại trang
+  công thức (biến x, y, ρ, ω đứng riêng) vì công thức hiếm có chữ Latinh có dấu đứng một mình. Mặc định TẮT (spaced > 1); giáo trình đặt 0,5
+  (đo trên 79.221 trang lớp chữ của giáo trình: 74 trang / 10 file vượt, đều là trang công thức vỡ font; sách giãn chữ của mẫu bổ sung: 115 / 115 trang).
 - single_letter_ratio: tín hiệu thứ hai (chữ bị mất kiểu "đ u"), chỉ để đo (scripts/vjol/check_garbled.py), chưa dùng để quyết.
 Ngưỡng chỉnh bằng số liệu của scripts/vjol/check_garbled.py (J-13: trang 5%, cấp bài 30%, cứng ở quality 8%).
 """
@@ -55,7 +59,7 @@ GARBLED_HARD_RATIO = 0.08
 GARBLED_MIN_WORDS = 10
 GARBLED_DOC_SHARE = 0.30
 FOREIGN_LETTERS = frozenset("ñöïøåæÑÖÏØÅÆ")  # chữ cái Latin-1 không có trong tiếng Việt; trong chữ VNI chúng thay cho ư, ị, ờ, ả ...
-SIGNALS = ("tone", "case", "foreign", "unknown", "nodiac", "hyphen", "control", "script", "oov", "oddchar")  # tên các tín hiệu, theo thứ tự page_signals trả về
+SIGNALS = ("tone", "case", "foreign", "unknown", "nodiac", "hyphen", "control", "script", "oov", "oddchar", "spaced")  # tên các tín hiệu, theo thứ tự page_signals trả về
 
 
 class Thresholds(NamedTuple):
@@ -81,6 +85,8 @@ class Thresholds(NamedTuple):
     oov: float = 2.0  # tỷ lệ từ có dấu ngoài tập âm tiết trên trang tiếng Việt (GT-15); > 1 = TẮT, giáo trình đặt 0,03
     oov_min_words: int = 30  # số từ Latinh tối thiểu để xét tín hiệu oov
     oddchar: int = 0  # số ký tự lạ tối thiểu của một loại (PUA / chữ rác font toán / chưa gán mã / U+FFFD) (GT-15); 0 = TẮT, giáo trình đặt 5
+    spaced: float = 2.0  # số đo chữ giãn từng ký tự (spaced_letter_ratio, GB-11); > 1 = TẮT, giáo trình đặt 0,5
+    spaced_min_tokens: int = 100  # số token có chữ cái tối thiểu để xét tín hiệu spaced (trang ngắn, bảng biểu không kết luận)
 
 
 DEFAULT_THRESHOLDS = Thresholds()
@@ -201,6 +207,21 @@ def single_letter_ratio(text: str) -> float:
     """
     runs = _LETTERS.findall(unicodedata.normalize("NFC", text))
     return sum(len(r) == 1 for r in runs) / len(runs) if runs else 0.0
+
+
+def spaced_letter_ratio(text: str) -> tuple[float, int]:
+    """
+    Số đo chữ giãn từng ký tự (tín hiệu "spaced", GB-11): (min(tỷ lệ token một chữ cái, 4 x tỷ lệ token là một chữ Latinh có dấu), số token có chữ cái).
+
+    Token tách theo khoảng trắng, chỉ tính token có ít nhất một chữ cái. "t ồ n t ạ i" cho cả hai tỷ lệ cao; trang công thức ("x y ρ ω") có nhiều token một
+    chữ cái nhưng hầu như không có chữ Latinh có dấu đứng riêng nên vế thứ hai giữ số đo thấp.
+    """
+    toks = [t for t in unicodedata.normalize("NFC", text).split() if any(c.isalpha() for c in t)]
+    if not toks:
+        return 0.0, 0
+    single = [t for t in toks if len(t) == 1]
+    accented = sum(not t.isascii() and unicodedata.name(t, "").startswith("LATIN") for t in single)
+    return min(len(single) / len(toks), 4 * accented / len(toks)), len(toks)
 
 
 def case_mix_ratio(text: str) -> tuple[float, int]:
@@ -375,16 +396,17 @@ def vi_oov_rate(text: str, vocab: frozenset[str]) -> tuple[float, int]:
 
 def page_measures(text: str, vocab: frozenset[str] | None = None, unaccented: frozenset[str] | None = None) -> dict:
     """
-    Số đo thô của mười tín hiệu cho một trang: {"tone" | "case" | "foreign" | "unknown" | "nodiac" | "hyphen" | "control" | "script" | "oov" | "oddchar": (tỷ lệ, số mẫu[, số chữ cái lạ / số chỗ lỗi])}; "unknown" và "oov" là None khi không có vocab.
+    Số đo thô của mười một tín hiệu cho một trang: {"tone" | "case" | "foreign" | "unknown" | "nodiac" | "hyphen" | "control" | "script" | "oov" | "oddchar" | "spaced": (tỷ lệ, số mẫu[, số chữ cái lạ / số chỗ lỗi])}; "unknown" và "oov" là None khi không có vocab.
 
     Số mẫu là số từ (tone), số từ >= 4 chữ cái (case), số chữ cái (foreign, kèm số chữ cái lạ ở phần tử thứ ba), số từ Latinh (unknown, nodiac,
-    hyphen; hyphen kèm số chỗ lỗi ở phần tử thứ ba; control: (tỷ lệ, số ký tự điều khiển); script: (tỷ lệ, số chữ cái, số chữ cái Kirin / Armenia); oov: vi_oov_rate; oddchar: odd_char_counts). Tách khỏi page_signals để script đo tính một lần rồi thử nhiều ngưỡng.
+    hyphen; hyphen kèm số chỗ lỗi ở phần tử thứ ba; control: (tỷ lệ, số ký tự điều khiển); script: (tỷ lệ, số chữ cái, số chữ cái Kirin / Armenia); oov: vi_oov_rate; oddchar: odd_char_counts; spaced: spaced_letter_ratio). Tách khỏi page_signals để script đo tính một lần rồi thử nhiều ngưỡng.
     `unaccented`: danh sách từ không dấu (None = UNACCENTED_WORDS).
     """
     return {"tone": garbled_ratio(text), "case": case_mix_ratio(text), "foreign": foreign_letter_ratio(text),
             "unknown": unknown_syllable_rate(text, vocab) if vocab is not None else None, "nodiac": unaccented_ratio(text, unaccented),
             "hyphen": hyphen_lost(text), "control": control_char_ratio(text), "script": script_letter_ratio(text),
-            "oov": vi_oov_rate(text, vocab) if vocab is not None else None, "oddchar": odd_char_counts(text)}
+            "oov": vi_oov_rate(text, vocab) if vocab is not None else None, "oddchar": odd_char_counts(text),
+            "spaced": spaced_letter_ratio(text)}
 
 
 def signals_from_measures(m: dict, th: Thresholds = DEFAULT_THRESHOLDS) -> list[str]:
@@ -410,6 +432,8 @@ def signals_from_measures(m: dict, th: Thresholds = DEFAULT_THRESHOLDS) -> list[
         out.append("oov")
     if th.oddchar > 0 and m.get("oddchar") is not None and m["oddchar"][0] >= th.oddchar:
         out.append("oddchar")
+    if m.get("spaced") is not None and m["spaced"][1] >= th.spaced_min_tokens and m["spaced"][0] >= th.spaced:
+        out.append("spaced")
     return out
 
 

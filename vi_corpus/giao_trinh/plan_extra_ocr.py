@@ -28,7 +28,7 @@ from vi_corpus.giao_trinh.extract import (GIAO_TRINH_THRESHOLDS, GIAO_TRINH_THRE
 logger = logging.getLogger(__name__)
 
 OUT_DIR = "processed/giao_trinh_extra_ocr"
-LAYER_METHODS = ("text", "tcvn3")
+LAYER_METHODS = ("text", "tcvn3", "vni")  # "vni": lớp chữ VNI đã đổi sang Unicode (GB-12)
 LAYER_REASONS = GARBLED_REASONS | {REASON_HIDDEN_SCAN, REASON_FORCED}  # trang đi OCR mà vẫn có lớp chữ (garbled_text) trong checkpoint
 PAGES_PER_SEC_4GPU = 0.85  # tốc độ đo được ở lượt OCR GPU của giáo trình (GT-09: 49.223 trang / ~16 giờ trên 4 GPU)
 

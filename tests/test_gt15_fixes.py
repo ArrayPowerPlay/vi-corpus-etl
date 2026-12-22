@@ -45,7 +45,7 @@ def test_tin_hieu_moi_tat_o_nguong_mac_dinh_bat_o_giao_trinh():
         assert sig not in page_signals(text, GIAO_TRINH_THRESHOLDS_G3, VOCAB)
         assert sig in page_signals(text, GIAO_TRINH_THRESHOLDS, VOCAB)
     assert page_signals(GOOD, GIAO_TRINH_THRESHOLDS, VOCAB) == []
-    assert EXTRACT_VERSION == "g4"
+    assert EXTRACT_VERSION == "g5"
     m = page_measures(GOOD, None)
     assert m["oov"] is None and "oov" not in signals_from_measures(m, GIAO_TRINH_THRESHOLDS)
 

@@ -261,5 +261,58 @@
       ],
       "repetition_penalty": 1.1
     }
+  },
+  "qwen35_9b_mt4k": {
+    "type": "openai",
+    "output": "markdown",
+    "model": "Qwen/Qwen3.5-9B",
+    "serve": [
+      "vllm",
+      "serve",
+      "Qwen/Qwen3.5-9B",
+      "--port",
+      "8018",
+      "--max-model-len",
+      "32768",
+      "--gpu-memory-utilization",
+      "0.9"
+    ],
+    "base_url": "http://127.0.0.1:8018/v1",
+    "prompt": "Nhiệm vụ: chép lại TOÀN BỘ chữ có trên ảnh trang sách này, đúng như bản in.\nQuy tắc bắt buộc:\n1. Chép nguyên văn, giữ nguyên ngôn ngữ gốc của trang. TUYỆT ĐỐI KHÔNG dịch sang ngôn ngữ khác (kể cả tiếng Anh), không tóm tắt, không giải thích, không thêm lời bình, không bịa nội dung không có trên ảnh.\n2. Giữ đúng chính tả và đầy đủ dấu tiếng Việt, dấu câu, chữ số, ký hiệu. Không bỏ dòng, không bỏ đoạn: chép đến hết trang.\n3. Đọc theo thứ tự tự nhiên: trang nhiều cột thì chép hết cột trái từ trên xuống rồi mới sang cột phải; ảnh chụp hai trang sách cạnh nhau thì chép hết trang trái rồi đến trang phải. Chép cả tiêu đề đầu trang, chân trang, số trang, chú thích, chữ trong hình.\n4. Câu văn, tiêu đề, mục lục, chú thích, chữ trong bảng và mã nguồn phải viết dạng văn bản thường. KHÔNG đặt chữ thường vào $...$, $$...$$, \\text{} hay \\mathrm{}; không tách chữ thành từng ký tự rời.\n5. CHỈ dùng LaTeX cho biểu thức toán học, phương trình, công thức hoá học thực sự in trên ảnh: công thức trong dòng viết $...$, công thức đứng riêng viết $$...$$ trên một dòng riêng. Trang không có công thức thì không có ký hiệu $ nào. Không tự viết ra công thức không có trên ảnh.\n6. Bảng viết dạng HTML. Mã nguồn chép nguyên văn từng dòng.\n7. Trang trắng hoặc chỉ có hình mà không có chữ thì trả về chuỗi rỗng, không viết lời nhận xét.\nChỉ trả về nội dung đã chép, không có gì khác.",
+    "max_tokens": 6144,
+    "license": "Apache-2.0 (model card)",
+    "note": "GB-14 (2026-12-10): như qwen3vl_8b_mt4k nhưng mô hình Qwen3.5-9B (đa phương thức gốc, cần vLLM >= bản có Qwen3_5ForConditionalGeneration; server đang dùng 0.31.0). Tắt chế độ suy nghĩ bằng chat_template_kwargs.enable_thinking=false (khuôn chat chèn sẵn khối <think></think> rỗng) để không tốn token suy nghĩ; OpenAIEngine vẫn bỏ khối <think> nếu còn sót.",
+    "extra_body": {
+      "chat_template_kwargs": {
+        "enable_thinking": false
+      }
+    }
+  },
+  "qwen35_9b_rp110": {
+    "type": "openai",
+    "output": "markdown",
+    "model": "Qwen/Qwen3.5-9B",
+    "serve": [
+      "vllm",
+      "serve",
+      "Qwen/Qwen3.5-9B",
+      "--port",
+      "8019",
+      "--max-model-len",
+      "32768",
+      "--gpu-memory-utilization",
+      "0.9"
+    ],
+    "base_url": "http://127.0.0.1:8019/v1",
+    "prompt": "Nhiệm vụ: chép lại TOÀN BỘ chữ có trên ảnh trang sách này, đúng như bản in.\nQuy tắc bắt buộc:\n1. Chép nguyên văn, giữ nguyên ngôn ngữ gốc của trang. TUYỆT ĐỐI KHÔNG dịch sang ngôn ngữ khác (kể cả tiếng Anh), không tóm tắt, không giải thích, không thêm lời bình, không bịa nội dung không có trên ảnh.\n2. Giữ đúng chính tả và đầy đủ dấu tiếng Việt, dấu câu, chữ số, ký hiệu. Không bỏ dòng, không bỏ đoạn: chép đến hết trang.\n3. Đọc theo thứ tự tự nhiên: trang nhiều cột thì chép hết cột trái từ trên xuống rồi mới sang cột phải; ảnh chụp hai trang sách cạnh nhau thì chép hết trang trái rồi đến trang phải. Chép cả tiêu đề đầu trang, chân trang, số trang, chú thích, chữ trong hình.\n4. Câu văn, tiêu đề, mục lục, chú thích, chữ trong bảng và mã nguồn phải viết dạng văn bản thường. KHÔNG đặt chữ thường vào $...$, $$...$$, \\text{} hay \\mathrm{}; không tách chữ thành từng ký tự rời.\n5. Không dùng LaTeX và không dùng ký hiệu $. Công thức toán, hoá học chép bằng ký tự thường và ký hiệu Unicode (ví dụ x², H₂O, ≤, √, π, Σ), giữ đúng thứ tự như trên ảnh.\n6. Bảng viết dạng HTML. Mã nguồn chép nguyên văn từng dòng.\n7. Trang trắng hoặc chỉ có hình mà không có chữ thì trả về chuỗi rỗng, không viết lời nhận xét.\nChỉ trả về nội dung đã chép, không có gì khác.",
+    "max_tokens": 6144,
+    "license": "Apache-2.0 (model card)",
+    "note": "GB-14: như qwen35_9b_mt4k + repetition_penalty 1,10 (tầng chạy lại, giống qwen3vl_8b_rp110). GB-20: prompt tiếng Việt KHÔNG dùng LaTeX (công thức chép bằng Unicode) để trang tầng 1 hỏng ở chế độ LaTeX có đường lui.",
+    "extra_body": {
+      "chat_template_kwargs": {
+        "enable_thinking": false
+      },
+      "repetition_penalty": 1.1
+    }
   }
 }

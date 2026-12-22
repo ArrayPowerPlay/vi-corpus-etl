@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Báo cáo giáo trình tuần 05–11/12</title>
+<meta name="claude:search" content="Báo cáo tuần về hai nguồn giáo trình của kho ngữ liệu tiếng Việt: lọc file slide, OCR nguồn bổ sung, số trang, số ký tự, số token và độ phủ 58 môn của danh mục VMLU. Trang báo cáo dạng tờ tin số liệu với biểu đồ thanh theo ngành, dòng thời gian và lưới 58 ô môn học tô màu theo mức đủ, yếu, thiếu.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: báo cáo tuần cho chủ dự án, kiểu bàn đồ hoạ của báo tài chính
+   IDEA tờ tin số liệu của một xưởng lọc dữ liệu: vào bao nhiêu, bỏ bao nhiêu, ra bao nhiêu
+   PICTURE thanh ngang theo ngành: phần giữ (mực) + phần bỏ (hồng), và lưới 58 ô môn VMLU
+   COLOUR nền băng #dff1f7, mực #06222e, hồng #ff2e7e cho phần bỏ / thiếu, xanh lá #1f9d6b cho đủ, vàng #f2b134 cho yếu
+   TYPE Space Grotesk + Inter
+   LAYOUT tiêu đề + 4 số chính, biểu đồ ngành toàn chiều rộng; dưới là các mục; điện thoại xếp dọc */
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--panel:light-dark(#ffffff,#0c2f3d);--ink:light-dark(#06222e,#e6f4f8);--mute:light-dark(#3f5f6b,#9dbac4);--rule:light-dark(#b9d9e3,#1d4a5a);--pink:#ff2e7e;--ok:#1f9d6b;--weak:#f2b134;--keep:light-dark(#06222e,#8fd3e8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;line-height:1.08;margin:0}
+h1{font-size:clamp(30px,4.4vw,48px);text-wrap:balance;max-width:24ch}
+h2{font-size:clamp(22px,2.6vw,30px);margin-bottom:14px;text-wrap:balance}
+h3{font-size:18px;margin:18px 0 8px}
+p{margin:0 0 12px;max-width:72ch}
+.lede{font-size:17px;margin-top:14px;max-width:80ch}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:12px;margin-top:22px}
+.kpi{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:14px 16px}
+.kpi b{display:block;font:700 clamp(26px,3vw,34px)/1.1 "Space Grotesk",sans-serif;white-space:nowrap}
+.kpi span{font-size:14px;color:var(--mute)}
+.panel{background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:clamp(16px,2.4vw,28px)}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:14px;color:var(--mute);margin:4px 0 12px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.bars{display:grid;grid-template-columns:minmax(8em,15em) minmax(0,1fr) auto;gap:8px 12px;align-items:center;font-size:14px}
+.bar{display:flex;height:18px;background:light-dark(#eef7fa,#0a2632);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%}
+.val{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--mute);text-align:right}
+.tag{font-size:12px;padding:1px 7px;border-radius:9px;border:1px solid var(--rule);color:var(--mute);margin-left:6px;white-space:nowrap}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
+th{font-weight:600;color:var(--mute)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.tot td{font-weight:600;border-top:2px solid var(--ink)}
+.tl{list-style:none;margin:0;padding:0}
+.tl li{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:14px;padding:10px 0;border-bottom:1px solid var(--rule)}
+.tl time{font:700 18px "Space Grotesk",sans-serif;white-space:nowrap}
+.tl small{color:var(--mute)}
+.funnel{display:grid;gap:6px}
+.fr{display:grid;grid-template-columns:minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:14px}
+.fr div{background:var(--keep);color:var(--bg);padding:6px 10px;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.grid58{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-bottom:14px}
+.cell{border-radius:6px;padding:7px 9px;font-size:13px;line-height:1.3;border:1px solid transparent;min-height:56px}
+.cell b{font-family:"Space Grotesk",sans-serif;margin-right:4px}
+.cell.d{background:color-mix(in srgb,var(--ok) 22%,var(--panel));border-color:var(--ok)}
+.cell.y{background:color-mix(in srgb,var(--weak) 26%,var(--panel));border-color:var(--weak)}
+.cell.t{background:color-mix(in srgb,var(--pink) 14%,var(--panel));border-color:color-mix(in srgb,var(--pink) 55%,transparent)}
+.cell em{display:block;font-style:normal;font-size:12px;color:var(--mute);margin-top:2px}
+.note{font-size:14px;color:var(--mute)}
+ul{margin:0 0 12px;padding-left:20px}li{margin:3px 0}
+.nav{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;margin-top:18px}
+.nav a{color:var(--ink)}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}.bars{grid-template-columns:minmax(0,1fr) auto}.bars .bar{grid-column:1/-1;order:0}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.tl li{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>Giáo trình tuần 05–11/12: thêm nguồn bổ sung, bỏ 987 file slide, 15/58 môn VMLU đã đủ tài liệu</h1>
+<p class="lede">Nguồn <b>giao_trinh</b> cũ đã lọc 7/14 ngành: bỏ 987 file ít chữ, sạch hơn mà vẫn giữ 200,6 triệu ký tự. Nguồn mới <b>giao_trinh_bo_sung_v1</b> (khối xã hội – nhân văn) đã tải, lọc và đang OCR: còn 53.931 trang chờ GPU. Cả hai nguồn phủ đủ 15 môn VMLU, 14 môn yếu, 29 môn chưa có; lỗ lớn nhất là 17 môn phổ thông.</p>
+<div class="kpis">
+<div class="kpi"><b>~54,0 tr.</b><span>token Qwen3 của giao_trinh sau lọc (ước tính, trước lọc 63,33 tr.)</span></div>
+<div class="kpi"><b>675 file</b><span>giao_trinh còn lại, từ 1.662; 123.485 trang</span></div>
+<div class="kpi"><b>496 file</b><span>nguồn bổ sung; 42.375 trang đã có chữ, 53.931 trang chờ OCR</span></div>
+<div class="kpi"><b>15 · 14 · 29</b><span>môn VMLU đủ · yếu · thiếu (trên 58)</span></div>
+</div>
+<nav class="nav scroll"><a href="#loc">Lọc giao_trinh</a><a href="#bosung">Nguồn bổ sung</a><a href="#token">Token</a><a href="#vmlu">Độ phủ VMLU</a><a href="#tuan">Dòng thời gian</a><a href="#tiep">Việc tiếp theo</a></nav>
+</div></header>
+
+<section class="band" id="loc" style="padding-top:0"><div class="wrap panel">
+<h2>Lọc giao_trinh: bỏ 15% số ký tự, phần lớn là slide và sách tiếng Anh</h2>
+<p>Mỗi file được đo số ký tự/trang, tỉ lệ trang ngắn, trang khổ ngang, gạch đầu dòng và tỉ lệ từ tiếng Việt. Sau đó sub-agent xem trang mẫu rồi xếp giữ hoặc bỏ, và chủ dự án duyệt từng ngành (GT-19). File bị bỏ được chuyển sang <code>removed/giao_trinh/</code>, có ghi <code>moves.csv</code> nên khôi phục được.</p>
+<div class="legend"><span><i class="sw" style="background:var(--keep)"></i>giữ</span><span><i class="sw" style="background:var(--pink)"></i>bỏ</span><span>đơn vị: triệu ký tự đã trích</span></div>
+<div class="bars" id="bars"></div>
+<p class="note" style="margin-top:12px">Ngoài số trên còn 23 bản chép trong thư mục <code>.ipynb_checkpoints</code>, giống hệt file gốc, cũng đã bỏ. Riêng Du lịch bỏ cả thư mục vì toàn sách tiếng Anh; ở Hóa học và Kinh tế công nghiệp bỏ thêm sách tiếng Anh theo yêu cầu.</p>
+<div class="scroll"><table id="tbl"><thead><tr><th>Ngành</th><th class="n">File trước</th><th class="n">File bỏ</th><th class="n">File giữ</th><th class="n">Trang giữ</th><th class="n">Mc giữ</th><th class="n">% tiếng Việt</th><th>Trạng thái</th></tr></thead><tbody></tbody></table></div>
+</div></section>
+
+<section class="band" id="bosung" style="padding-top:0"><div class="wrap two">
+<div class="panel">
+<h2>Nguồn bổ sung: từ 3.328 file trên Drive còn 496 file đáng xử lý</h2>
+<div class="funnel" id="funnel"></div>
+<p class="note" style="margin-top:12px">Quy tắc bỏ (GB-10): slide, trắc nghiệm, đề ngắn, file rỗng, dữ liệu cá nhân, bản trùng, bản thảo đã có sách in, văn bản hành chính của trường. 15 file "Đông Nam Á học" không tải được vì chủ file khoá quyền tải; ta không tìm cách vượt qua.</p>
+</div>
+<div class="panel">
+<h2>Trạng thái trích chữ: 44% trang đã có chữ</h2>
+<div class="bars" id="pages"></div>
+<ul style="margin-top:14px">
+<li>235 / 496 file đã xong hẳn; 261 file còn trang chờ OCR. Hiện có 88,6 triệu ký tự đã trích, trong đó 83,5 triệu là tiếng Việt.</li>
+<li>Lượt OCR GPU đầu (10/12, 03:01–08:51, 4 GPU): 23.442 trang, khoảng 4.290 trang/giờ; 0,2% trang bị gắn cờ; tỉ lệ âm tiết lạ 0,31%. Lượt này đã dừng giữa chừng.</li>
+<li>Đã sửa để lần dừng sau không mất trang đang OCR dở: cache được ghi dần, cứ 32 trang hoặc 60 giây một lần.</li>
+<li>Mô hình OCR đổi sang Qwen3.5-9B, tắt chế độ suy nghĩ (GB-14). Còn chờ chạy mẫu trên GPU để so với Qwen3-VL-8B. Với Qwen3-VL, phần còn lại ước khoảng 14–15 giờ trên 4 GPU.</li>
+</ul>
+</div>
+</div></section>
+
+<section class="band" id="token" style="padding-top:0"><div class="wrap panel">
+<h2>Dữ liệu sạch: giao_trinh còn khoảng 54 triệu token; nguồn bổ sung mới có 13,4 triệu khi chưa OCR</h2>
+<div class="scroll"><table>
+<thead><tr><th>Lượt chạy pipeline</th><th class="n">Đoạn giữ</th><th class="n">Token tiếng Việt</th><th class="n">Token tiếng Anh</th><th class="n">Tổng token</th><th>Ghi chú</th></tr></thead>
+<tbody>
+<tr><td>giao_trinh_full_20261207</td><td class="n">54.650</td><td class="n">34,61 tr.</td><td class="n">28,72 tr.</td><td class="n">63,33 tr.</td><td>Sau OCR thêm 4.340 trang hỏng phông (GT-16); đã đăng HF (GT-18)</td></tr>
+<tr><td>giao_trinh sau lọc GT-19 (ước tính)</td><td class="n">–</td><td class="n">29,21 tr.</td><td class="n">24,75 tr.</td><td class="n">53,96 tr.</td><td>Trừ token của 987 tài liệu đã bỏ (vi 5,40 tr., en 3,97 tr.); số chính xác có sau khi chạy lại</td></tr>
+<tr><td>gtbs_cpu_20261209 (bổ sung, chưa OCR)</td><td class="n">12.019</td><td class="n">12,18 tr.</td><td class="n">1,19 tr.</td><td class="n">13,37 tr.</td><td>Chỉ lớp chữ; 78% trang còn chờ OCR (GB-12)</td></tr>
+<tr><td>gtbs_sample_ocr_20261210 (mẫu 31 file)</td><td class="n">1.645</td><td class="n">–</td><td class="n">–</td><td class="n">1,85 tr.</td><td>Mẫu sau OCR GPU; band A 1.639 / 1.645 (GB-13)</td></tr>
+</tbody></table></div>
+<p class="note" style="margin-top:10px">Token bị bỏ theo ngành: Kỹ thuật điện 3,47 tr., Du lịch 2,16 tr., CNTT 1,40 tr., Điện – Điện tử 1,15 tr., Kinh tế công nghiệp 0,56 tr., Hóa học 0,47 tr., Y học 0,16 tr. File parquet và kết quả trên HF vẫn còn chứa các file này cho đến khi xuất lại.</p>
+</div></section>
+
+<section class="band" id="vmlu" style="padding-top:0"><div class="wrap panel">
+<h2>Độ phủ 58 môn VMLU: khối đại học khá, khối phổ thông và nghề nghiệp còn trống</h2>
+<div class="legend"><span><i class="sw" style="background:var(--ok)"></i>đủ: ≥ 2 giáo trình tiếng Việt, ~1.500 trang</span><span><i class="sw" style="background:var(--weak)"></i>yếu: mỏng, chủ yếu slide hoặc tiếng Anh</span><span><i class="sw" style="background:var(--pink)"></i>thiếu</span></div>
+<div id="vm"></div>
+<h3>Ảnh hưởng của lượt lọc tuần này</h3>
+<ul>
+<li><b>Mức đánh giá không đổi</b> (15 · 14 · 29). Môn 28 và 29 tính chung là 1 môn, như trong báo cáo <code>docs/sources/GIAO_TRINH_VMLU_COVERAGE.md</code>.</li>
+<li><b>Bốn môn yếu nay còn mỏng hơn</b> vì trước đây chúng gần như chỉ có slide:
+  <ul>
+  <li>Lập trình (18): còn 1 file tiếng Việt, 0,13 triệu ký tự.</li>
+  <li>Toán rời rạc (14): còn 3 file, 0,16 triệu ký tự.</li>
+  <li>Mạng máy tính (13): toàn bộ slide CNTT đã bỏ; còn vài sách ở Điện – Điện tử.</li>
+  <li>Tin học ứng dụng (11): còn PTTK hệ thống và bài giảng đa nền tảng.</li>
+  </ul>
+  Bốn môn này cần sách mới, không thể trông vào slide.</li>
+<li><b>Hệ điều hành (20)</b> còn 2 sách tiếng Anh (4,67 triệu ký tự), không có tài liệu tiếng Việt.</li>
+<li><b>Bốn môn vẫn chắc:</b>
+  <ul>
+  <li>Kỹ thuật điện (15): 54,2 triệu ký tự sau lọc.</li>
+  <li>Đo lường (19).</li>
+  <li>Thống kê (21).</li>
+  <li>Y học nội khoa (53): 17 sách, 16,8 triệu ký tự.</li>
+  </ul></li>
+</ul>
+</div></section>
+
+<section class="band" id="tuan" style="padding-top:0"><div class="wrap two">
+<div class="panel">
+<h2>Tuần qua, theo ngày</h2>
+<ol class="tl" id="tl"></ol>
+</div>
+<div class="panel">
+<h2>Thay đổi trong code</h2>
+<ul>
+<li><code>scripts/giao_trinh/slide_filter.py</code> + <code>vi_corpus/giao_trinh/slide_filter.py</code>: ba lệnh <code>features</code>, <code>show</code>, <code>apply</code> (có <code>--dry-run</code>). Lệnh <code>apply</code> chuyển cả file lẫn checkpoint ra ngoài và ghi <code>moves.csv</code>. Test: <code>tests/test_slide_filter.py</code>.</li>
+<li>Tín hiệu "chữ giãn" cho bộ dò lớp chữ hỏng (<code>EXTRACT_VERSION</code> g5). Khôi phục chữ "ư" bị font vẽ thành "-" cho giáo trình, có bộ chặn để không sửa nhầm ký hiệu mục.</li>
+<li>Cache OCR ghi dần theo trang (<code>on_page</code> trong <code>ocr_cascade.py</code>, <code>_cache_writer</code> trong <code>pdf_text.py</code>).</li>
+<li>Engine <code>qwen35_9b_mt4k</code> và <code>qwen35_9b_rp110</code>; hàm <code>strip_think</code> bỏ phần suy nghĩ nếu mô hình vẫn trả về; launcher giáo trình mặc định dùng Qwen3.5.</li>
+<li>Test: <code>tests/test_gb12_fixes.py</code> (15 test) cùng các test liên quan, tổng 136 test chạy qua.</li>
+</ul>
+<h3>Tài liệu</h3>
+<ul>
+<li><code>docs/sources/GIAO_TRINH_VMLU_COVERAGE.md</code>: bảng 58 môn và kế hoạch bổ sung 4 bước.</li>
+<li><code>docs/project/DECISION_LOG.md</code>: GT-16 … GT-19, GB-01 … GB-15.</li>
+<li>Chưa commit phần nào của tuần này.</li>
+</ul>
+</div>
+</div></section>
+
+<section class="band" id="tiep" style="padding-top:0"><div class="wrap panel">
+<h2>Việc tiếp theo</h2>
+<ul>
+<li><b>Lọc nốt 7 ngành giao_trinh:</b> Logistic (60 file, 0% tiếng Việt), Lịch sử – Chính trị, Tiếng Anh trong KHKT (2% tiếng Việt), Toán, Truyền thông số và đa phương tiện, Tài nguyên và môi trường, Vật lý (117 file, nhiều slide). Ngoài ra cần quyết có bỏ 63 file tiếng Anh của Kỹ thuật điện không.</li>
+<li><b>Sau khi lọc xong:</b> xuất lại <code>giao_trinh.parquet</code> (<code>extract.py --export-only</code>), chạy lại pipeline, cập nhật bản trên HF.</li>
+<li><b>OCR lại một số sách giữ:</b> sách tối ưu hoá của thầy Phước có lớp chữ lỗi font cũ.</li>
+<li><b>Nguồn bổ sung:</b> chạy mẫu Qwen3.5-9B trên GPU rồi so với Qwen3-VL, sau đó chạy tiếp OCR cả nguồn (giữ <code>FORCE_OCR_LIST</code>) và chạy pipeline.</li>
+<li><b>Độ phủ VMLU:</b> chờ quyết 4 câu ở mục 6 của báo cáo độ phủ:
+  <ul>
+  <li>có gắn nhãn môn cho <code>vbpl</code> / <code>stbook</code> không;</li>
+  <li>có gửi thư xin phép NXBGD và VOER không;</li>
+  <li>tìm ngành Drive còn thiếu và sách dược lý ở đâu;</li>
+  <li>chỉ tiêu tối thiểu cho mỗi môn.</li>
+  </ul>
+  Trước khi báo điểm VMLU phải nạp VMLU vào <code>configs/benchmarks/</code> để quét nhiễm.</li>
+</ul>
+<p class="note">Nguồn số liệu: checkpoint <code>interim/giao_trinh_text</code>, <code>removed/giao_trinh_text</code>, <code>trial/gtbs_full_cpu_20261209/interim/giao_trinh_text</code>, và <code>clean.parquet</code> của lượt <code>giao_trinh_full_20261207</code>, đo ngày 11/12/2026. "Mc" là triệu ký tự đã trích, không tính trang chờ OCR.</p>
+</div></section>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(x,d=0)=>x.toLocaleString('vi-VN',{minimumFractionDigits:d,maximumFractionDigits:d});
+// ngành, file trước, file bỏ, trang giữ, Mc giữ, Mc bỏ, % vi giữ, đã lọc
+const NG=[["Điện – Điện tử",337,203,39129,65.80,3.84,33,1],["Kỹ thuật điện",622,469,33000,54.18,12.77,50,1],["Logistic",60,0,11210,23.68,0,0,0],["Lịch sử – Chính trị",21,0,10199,18.68,0,100,0],["Giáo trình y học",18,1,7891,16.84,0.49,99,1],["Công nghệ thông tin",287,254,6724,11.07,5.65,53,1],["Vật lý",117,0,7677,4.87,0,61,0],["Du lịch",6,6,0,0,9.89,0,1],["Toán",30,0,1772,1.51,0,99,0],["Truyền thông số và ĐPT",93,0,3187,1.29,0,23,0],["Kinh tế công nghiệp",56,51,702,1.08,1.88,95,1],["Tiếng Anh trong KHKT",4,0,1376,1.02,0,2,0],["Hóa học",5,3,141,0.35,1.71,99,1],["Tài nguyên và môi trường",6,0,477,0.22,0,77,0]];
+const mx=Math.max(...NG.map(r=>r[4]+r[5]));
+document.getElementById('bars').innerHTML=NG.map(r=>`<div>${esc(r[0])}${r[7]?'':'<span class="tag">chưa lọc</span>'}</div><div class="bar"><i style="width:${r[4]/mx*100}%;background:var(--keep)"></i><i style="width:${r[5]/mx*100}%;background:var(--pink)"></i></div><div class="val">${fmt(r[4],1)}${r[5]?' / −'+fmt(r[5],1):''}</div>`).join('');
+const T=NG.reduce((a,r)=>[a[0]+r[1],a[1]+r[2],a[2]+r[3],a[3]+r[4],a[4]+r[5]],[0,0,0,0,0]);
+document.querySelector('#tbl tbody').innerHTML=NG.map(r=>`<tr><td>${esc(r[0])}</td><td class="n">${fmt(r[1])}</td><td class="n">${fmt(r[2])}</td><td class="n">${fmt(r[1]-r[2])}</td><td class="n">${fmt(r[3])}</td><td class="n">${fmt(r[4],2)}</td><td class="n">${r[1]-r[2]?r[6]+'%':'–'}</td><td>${r[7]?'đã lọc':'chưa lọc'}</td></tr>`).join('')+`<tr class="tot"><td>Tổng</td><td class="n">${fmt(T[0])}</td><td class="n">${fmt(T[1])}</td><td class="n">${fmt(T[0]-T[1])}</td><td class="n">${fmt(T[2])}</td><td class="n">${fmt(T[3],2)}</td><td class="n">48%</td><td>bỏ ${fmt(T[4],1)} Mc</td></tr>`;
+const FU=[["Drive “Tài liệu đại cương”, mọi file",3328],["Chỉ pdf / docx / doc, bỏ ảnh, audio, ppt, VSTEP",646],["Bỏ trùng md5, tải về (07/12, 10,36 GiB)",554],["Chủ dự án bỏ 2 thư mục; gom thư mục “Đóng góp”",526],["+ Kỹ thuật môi trường (30), kiểm trùng nội dung",686],["Lọc từng thư mục 1–30 (GB-10)",501],["Hiện tại (sau GB-12)",496]];
+const fm=Math.max(...FU.map(r=>r[1]));
+document.getElementById('funnel').innerHTML=FU.map(r=>`<div class="fr"><div style="width:${Math.max(28,r[1]/fm*100)}%" title="${esc(r[0])}">${esc(r[0])}</div><span class="val">${fmt(r[1])}</span></div>`).join('');
+const PG=[["Lớp chữ tốt (text, tcvn3, docx, vni)",18933,'var(--keep)'],["Đã OCR GPU",23442,'var(--ok)'],["Rỗng",80,'var(--mute)'],["Chờ OCR",53931,'var(--pink)']];
+const pm=Math.max(...PG.map(r=>r[1]));
+document.getElementById('pages').innerHTML=PG.map(r=>`<div>${esc(r[0])}</div><div class="bar"><i style="width:${r[1]/pm*100}%;background:${r[2]}"></i></div><div class="val">${fmt(r[1])}</div>`).join('');
+const S={d:'Đủ',y:'Yếu',t:'Thiếu'};
+const VM=[["STEM",[[1,"Toán tiểu học","t"],[2,"Khoa học tiểu học","t"],[3,"Sinh THCS","t"],[4,"Hóa THCS","t"],[5,"Toán THCS","t"],[6,"Lý THCS","t"],[7,"Sinh THPT","t","gần: Sinh học Bộ Y tế"],[8,"Hóa THPT","t"],[9,"Toán THPT","t","gần: Giải tích ĐH"],[10,"Lý THPT","t"],[11,"Tin học ứng dụng","y","mỏng hơn sau lọc"],[12,"Kiến trúc máy tính","y"],[13,"Mạng máy tính","y","mỏng hơn sau lọc"],[14,"Toán rời rạc","y","còn 3 file"],[15,"Kỹ thuật điện","d","54 Mc"],[16,"Hóa đại cương","y"],[17,"Vật lý đại cương","y","toàn slide"],[18,"Nhập môn lập trình","y","còn 1 file vi"],[19,"Kỹ sư đo lường","d"],[20,"Hệ điều hành","y","chỉ tiếng Anh"],[21,"Xác suất thống kê","d"]]],["Khoa học xã hội",[[22,"GDCD THCS","t"],[23,"Địa THCS","t"],[24,"GDCD THPT","t"],[25,"Địa THPT","t"],[26,"Quản trị kinh doanh","y","Logistic toàn tiếng Anh"],[27,"Tư tưởng Hồ Chí Minh","d"],[28,"Kinh tế vĩ mô","d","28+29 tính 1"],[29,"Kinh tế vi mô","d","28+29 tính 1"],[30,"Nguyên lý CN Mác – Lênin","d"],[31,"Xã hội học","d"]]],["Nhân văn",[[32,"Sử tiểu học","t"],[33,"Sử THCS","t"],[34,"Văn THCS","t"],[35,"Sử THPT","d","LSVN 15 tập (ĐH)"],[36,"Văn THPT","y"],[37,"Luật hành chính","t"],[38,"Luật kinh doanh","t"],[39,"Luật dân sự","y"],[40,"Luật hình sự","y"],[41,"Luật kinh tế","t"],[42,"Luật giáo dục","t"],[43,"Lịch sử văn minh TG","d"],[44,"Tư tưởng đạo đức","t"],[45,"Pháp luật đại cương","y"],[46,"Cơ sở văn hóa VN","d","cần OCR"],[47,"Logic học","d"],[48,"Đường lối CM của ĐCSVN","d"],[49,"Tiếng Việt và văn học","d","phần văn học yếu"]]],["Khác",[[50,"Kế toán","y"],[51,"Dược lâm sàng","t"],[52,"Kỹ thuật môi trường","d"],[53,"Y học nội khoa cơ sở","d","Atlas đã bỏ"],[54,"Giáo dục mầm non","t"],[55,"Kế toán thuế","t"],[56,"Công chức thuế","t"],[57,"Công chức","t"],[58,"Bằng lái xe","t"]]]];
+document.getElementById('vm').innerHTML=VM.map(([g,rows])=>{const c={d:0,y:0,t:0};rows.forEach(r=>c[r[2]]++);return `<h3>${esc(g)} <span class="note">· đủ ${c.d} · yếu ${c.y} · thiếu ${c.t}</span></h3><div class="grid58">${rows.map(r=>`<div class="cell ${r[2]}" title="${S[r[2]]}"><b>${r[0]}</b>${esc(r[1])}${r[3]?`<em>${esc(r[3])}</em>`:`<em>${S[r[2]]}</em>`}</div>`).join('')}</div>`}).join('');
+const TL=[["07/12","Chạy pipeline giao_trinh_full_20261207: 54.650 đoạn, 63,33 triệu token (GT-16). Chọn lại mẫu S-32 (GT-17). Tải nguồn bổ sung: 554 file, 0 lỗi, md5 khớp (GB-01…GB-04)."],["07–08/12","Gom và kiểm trùng nguồn bổ sung, thêm thư mục 28–30, lọc từng thư mục 1–30, còn 501 file (GB-05…GB-10). Đăng bản giáo trình mới lên Hugging Face (GT-18)."],["09/12","Chạy thử trích mẫu 31 file, thêm tín hiệu chữ giãn (GB-11). Chạy pipeline CPU cả nguồn bổ sung khi chưa OCR: 13,37 triệu token, 78% trang chờ OCR (GB-12)."],["10/12","Đánh giá OCR GPU trên mẫu và sửa lỗi khôi phục chữ “ư”. Chạy OCR cả nguồn được 23.442 trang. Sửa cache để ghi dần. Đổi mô hình OCR sang Qwen3.5-9B (GB-13, GB-14)."],["11/12","Viết báo cáo độ phủ 58 môn VMLU (GB-15). Lọc slide và file tiếng Anh ở 7 ngành giao_trinh: bỏ 987 file và 23 bản chép Jupyter (GT-19)."]];
+document.getElementById('tl').innerHTML=TL.map(r=>`<li><time>${esc(r[0])}</time><div>${esc(r[1])}</div></li>`).join('');
+}
+</script>
+</body>
+</html>

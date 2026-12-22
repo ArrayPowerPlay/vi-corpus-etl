@@ -54,7 +54,7 @@ def survey_doc(args: tuple[str, str]) -> dict:
         n = len("".join(text.split()))
         chars += n
         vil += vi_letters(text)
-        if p.get("method") in ("text", "tcvn3") and n >= MIN_CHARS or p.get("method") == "ocr_vlm":
+        if p.get("method") in ("text", "tcvn3", "vni") and n >= MIN_CHARS or p.get("method") == "ocr_vlm":
             try:
                 cov = image_coverage(doc[i]) if doc[i].get_images() else 0.0
             except Exception:  # noqa: BLE001
@@ -64,7 +64,7 @@ def survey_doc(args: tuple[str, str]) -> dict:
                     scan_ocr += 1
                 else:
                     scan_text += 1
-    text_pages = sum(p.get("method") in ("text", "tcvn3") for p in pages)
+    text_pages = sum(p.get("method") in ("text", "tcvn3", "vni") for p in pages)
     doc.close()
     return {**out, "pages": len(pages), "text_pages": text_pages, "scan_text_pages": scan_text, "scan_ocr_pages": scan_ocr,
             "producer": (meta.get("producer") or "")[:60], "creator": (meta.get("creator") or "")[:60], "chars": chars, "vi_letters": vil}

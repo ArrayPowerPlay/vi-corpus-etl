@@ -31,7 +31,9 @@ from vi_corpus.common.batch_extract import (  # noqa: F401 — inventory, file_s
 )
 from vi_corpus.common.batch_extract import checkpoint_path as _checkpoint_path
 from vi_corpus.common.batch_extract import status as _status
-from vi_corpus.common.garbled import DEFAULT_THRESHOLDS, REASON_FORCED, Thresholds, load_unaccented, load_vocab, unaccented_tag
+from vi_corpus.common.garbled import (DEFAULT_THRESHOLDS, REASON_FORCED, REASON_PAGE, Thresholds, load_unaccented, load_vocab, page_signals,
+                                      unaccented_tag)
+from vi_corpus.common.vni import convert_vni_lines
 from vi_corpus.common.ocr_cache import OcrCache
 from vi_corpus.common.parsers import detect_format, parse_file
 
@@ -47,7 +49,10 @@ CLAIM_DIR = "state/giao_trinh_claims"
 # g3 = GT-08: trang scan bị lọt (HIDDEN_SCAN_RULES) và tài liệu chỉ định OCR cả bài (FORCE_OCR_SHA256).
 # g4 = GT-15: thêm tín hiệu "oov" (từ có dấu ngoài tập âm tiết) và "oddchar" (ký tự lạ) vào GIAO_TRINH_THRESHOLDS. Trang đã OCR được lấy lại từ cache
 # OCR theo trang khi chạy CÓ OCR; chạy --no-ocr thì cache không dùng được (chữ ký bộ OCR rỗng) nên trang đã OCR thành needs_ocr: đừng chạy --no-ocr sau g4.
-EXTRACT_VERSION = "g4"
+# g5 = GB-11: thêm tín hiệu "spaced" (lớp chữ giãn từng ký tự) vào GIAO_TRINH_THRESHOLDS; tham số force_ocr của extract_file / run_extract.
+#      GB-12 (cùng g5, chưa có checkpoint g5 nào ngoài bản chạy thử): trang docx / doc qua check_office_pages (đổi VNI sang Unicode, bộ dò chữ hỏng);
+#      trang PDF mã VNI đổi sang Unicode (method "vni", extract_pdf repair_layer) thay cho OCR.
+EXTRACT_VERSION = "g5"
 VOCAB_TAG = "+vocab"  # hậu tố extract_version khi bộ dò có tín hiệu âm tiết lạ (họ sai dấu kiểu Windows-1258)
 UNACC_TAG = "+unacc"  # hậu tố (kèm băm nội dung) khi bộ dò dùng danh sách từ không dấu sinh từ dữ liệu
 SYLLABLES_REL = "processed/ocr_bakeoff/syllables.json"
@@ -66,9 +71,9 @@ UNACCENTED_REL = "processed/ocr_bakeoff/unaccented.json"
 # tập âm tiết của trang đã OCR có p99 0,028 nên 0,03 nằm trên mức sạch thực tế; trang có >= 5 ký tự lạ một loại phần lớn là công thức vỡ. "Cả cuốn" là
 # GARBLED_DOC_SHARE sẵn có (>= 30% trang chữ bị nghi thì OCR cả bài).
 GIAO_TRINH_THRESHOLDS = DEFAULT_THRESHOLDS._replace(tone=0.10, case=0.30, foreign=0.04, unknown=0.50, nodiac=0.03, script=0.01,
-                                                    oov=0.03, oddchar=5)
+                                                    oov=0.03, oddchar=5, spaced=0.5)
 # Ngưỡng GT-07 (trước GT-15), giữ để plan_extra_ocr.py dựng lại quyết định của checkpoint g3 và so sánh.
-GIAO_TRINH_THRESHOLDS_G3 = GIAO_TRINH_THRESHOLDS._replace(oov=DEFAULT_THRESHOLDS.oov, oddchar=DEFAULT_THRESHOLDS.oddchar)
+GIAO_TRINH_THRESHOLDS_G3 = GIAO_TRINH_THRESHOLDS._replace(oov=DEFAULT_THRESHOLDS.oov, oddchar=DEFAULT_THRESHOLDS.oddchar, spaced=DEFAULT_THRESHOLDS.spaced)
 
 # GT-08: trang scan bị lọt (vi_corpus.common.pdf_text.hidden_scan_pages): (số ký tự còn lại tối đa sau khi bỏ dòng lặp, độ phủ ảnh tối thiểu). Kiểm chứng
 # OCR 920 trang (processed/giao_trinh_audit/): < 30 ký tự và ảnh >= 50% trang thì 86% trang có nội dung trong ảnh mà lớp chữ thiếu (độ trùng từ <= 0,4),
@@ -79,6 +84,34 @@ FORCE_OCR_SHA256 = {
     # "Giáo trình hệ thông tin phân tán.pdf" (Điều khiển công nghiệp): dấu rời kiểu TeX ("C´ac h.ê thô´ng"), 30 / 30 trang mẫu độ trùng từ <= 0,4.
     "c93216a835c6bdba056ac5f218657b02a92f33238125c1d3193f56475a7c6e32",
 }
+
+
+# GB-12: loại trang Word (docx; doc đổi sang docx qua LibreOffice nên cũng là "docx") được dò chữ hỏng. Không gồm pptx: trên 3.152 slide của
+# giao_trinh bộ dò gắn cờ 43 slide và gần như đều nhầm (code, slide ngắn, tên riêng), còn docx của giao_trinh_bo_sung_v1 thì 4 / 97 bị gắn cờ, cả 4 hỏng thật.
+OFFICE_CHECK_METHODS = frozenset({"docx"})
+METHOD_GARBLED = "garbled"  # trang Word chữ hỏng không sửa được: text rỗng, lớp chữ cũ ở garbled_text (không OCR được)
+
+
+def check_office_pages(pages: list[dict], vocab: frozenset[str] | None, th: Thresholds,
+                       unaccented: frozenset[str] | None = None) -> list[dict]:
+    """
+    Dò chữ hỏng trên trang Word (OFFICE_CHECK_METHODS) của một file (GB-12), sửa tại chỗ và trả lại `pages`.
+
+    Có tập âm tiết thì trước hết đổi các từ mã VNI sang Unicode (vi_corpus.common.vni.convert_vni_lines, theo từng từ; trang được đổi ghi "vni_words"
+    và giữ bản gốc ở "pre_vni_text"). Sau đó trang còn tín hiệu chữ hỏng (page_signals, ngưỡng `th`) thì thành method METHOD_GARBLED: text rỗng,
+    "reason" REASON_PAGE, "signals", "garbled_text" (lớp chữ, giữ để kiểm tra, không dùng). Docx không OCR được nên trang hỏng bị bỏ.
+    """
+    for i, page in enumerate(pages):
+        text = page.get("text") or ""
+        if page.get("method") not in OFFICE_CHECK_METHODS or not text.strip():
+            continue
+        fixed, n = convert_vni_lines(text, vocab) if vocab is not None else (text, 0)
+        signals = page_signals(fixed, th, vocab, unaccented)
+        if signals:
+            pages[i] = {"text": "", "method": METHOD_GARBLED, "reason": REASON_PAGE, "signals": signals, "garbled_text": text}
+        elif n:
+            pages[i] = {**page, "text": fixed, "vni_words": n, "pre_vni_text": text}
+    return pages
 
 
 def version_for(vocab: frozenset[str] | None, unaccented: frozenset[str] | None = None) -> str:
@@ -102,7 +135,7 @@ def checkpoint_path(data_root: Path, sha256: str) -> Path:
 
 def extract_file(path: Path, get_ocr: Callable[[], object | None], cache_root: Path | None = None,
                  vocab: frozenset[str] | None = None, th: Thresholds = GIAO_TRINH_THRESHOLDS,
-                 unaccented: frozenset[str] | None = None) -> dict:
+                 unaccented: frozenset[str] | None = None, force_ocr: frozenset[str] = frozenset()) -> dict:
     """
     Trích text một file theo định dạng nhận từ nội dung đầu file (vi_corpus.common.parsers.parse_file); không ném lỗi của file.
 
@@ -114,6 +147,7 @@ def extract_file(path: Path, get_ocr: Callable[[], object | None], cache_root: P
         vocab:      Tập âm tiết cho tín hiệu "unknown" của bộ dò chữ hỏng do font (None = bỏ tín hiệu này; checkpoint ghi extract_version không có "+vocab").
         th:         Ngưỡng của bộ dò chữ hỏng.
         unaccented: Danh sách từ không dấu cho tín hiệu "nodiac" (None = danh sách tối thiểu trong vi_corpus.common.garbled).
+        force_ocr:  sha256 của các file phải OCR lại cả bài (lý do REASON_FORCED), thêm vào FORCE_OCR_SHA256 (vd danh sách từ --force-ocr-list).
 
     Returns:
         {"format", "pages", "error", "skipped", "parser_version", "extract_version"}: định dạng không hỗ trợ thì skipped="unsupported_format",
@@ -130,9 +164,13 @@ def extract_file(path: Path, get_ocr: Callable[[], object | None], cache_root: P
     if cache_root is not None and callable(signature) and is_pdf:
         cache = OcrCache.for_pdf(cache_root, sha, signature(), OCR_CACHE_DIR)
     pdf_kwargs = {"detect_garbled": True, "garbled_vocab": vocab, "garbled_th": th, "garbled_unaccented": unaccented, "hidden_scan": HIDDEN_SCAN_RULES}
-    if sha in FORCE_OCR_SHA256:
+    if vocab is not None:  # GB-12: trang PDF mã VNI đổi sang Unicode thay cho OCR (đổi theo từng từ cần tập âm tiết)
+        pdf_kwargs["repair_layer"] = lambda text: convert_vni_lines(text, vocab)
+    if sha in FORCE_OCR_SHA256 or sha in force_ocr:
         pdf_kwargs["ocr_all_if"] = lambda layer: REASON_FORCED
     out = parse_file(path, get_ocr, ocr_cache=cache, pdf_kwargs=pdf_kwargs)
+    if not is_pdf and out.get("pages"):
+        check_office_pages(out["pages"], vocab, th, unaccented)
     out["extract_version"] = version_for(vocab, unaccented)
     return out
 
@@ -140,12 +178,14 @@ def extract_file(path: Path, get_ocr: Callable[[], object | None], cache_root: P
 def run_extract(root: Path, data_root: Path, get_ocr: Callable[[], object | None],
                 ocr_enabled: bool = True, limit_files: int | None = None, retry_skipped: bool = False,
                 multi_process: bool = False, syllables: Path | None = None, unaccented_path: Path | None = None,
-                th: Thresholds = GIAO_TRINH_THRESHOLDS) -> int:
+                th: Thresholds = GIAO_TRINH_THRESHOLDS, force_ocr: frozenset[str] = frozenset()) -> int:
     """
     Kiểm kê rồi trích text mọi file giáo trình chưa làm (xem vi_corpus.common.batch_extract.run_batch).
     retry_skipped=True thì làm lại cả file từng bị bỏ qua (vd sau khi cài LibreOffice / djvulibre).
     syllables / unaccented_path: file tập âm tiết và danh sách từ không dấu của bộ dò chữ hỏng (mặc định <data_root>/processed/ocr_bakeoff/{syllables,unaccented}.json,
     như VJOL); thiếu file thì bỏ tín hiệu tương ứng (ghi cảnh báo). Checkpoint cũ (không có extract_version khớp) bị làm lại.
+    force_ocr: sha256 các file phải OCR lại cả bài (xem extract_file). Chỉ áp cho file được trích trong lượt này: file đã có checkpoint cùng
+    extract_version thì không bị làm lại, muốn áp thì xoá checkpoint của nó (hoặc đổi EXTRACT_VERSION).
     multi_process=True khi nhiều tiến trình (mỗi GPU một tiến trình) chạy cùng lúc: các file được chia nhau bằng khoá flock (CLAIM_DIR).
 
     Ngành = thư mục cấp 1, môn = thư mục cấp 2 dưới `root`.
@@ -166,7 +206,7 @@ def run_extract(root: Path, data_root: Path, get_ocr: Callable[[], object | None
         parts = path.relative_to(root).parts
         return {"nganh": parts[0] if len(parts) > 1 else "", "mon": parts[1] if len(parts) > 2 else ""}
 
-    return run_batch(root, data_root, TEXT_DIR, partial(extract_file, cache_root=data_root, vocab=vocab, th=th, unaccented=unaccented), path_meta, get_ocr,
+    return run_batch(root, data_root, TEXT_DIR, partial(extract_file, cache_root=data_root, vocab=vocab, th=th, unaccented=unaccented, force_ocr=force_ocr), path_meta, get_ocr,
                      ocr_enabled=ocr_enabled, limit_files=limit_files, desc="Trích text giáo trình",
                      retry_skipped=retry_skipped, claim_dir=CLAIM_DIR if multi_process else None,
                      extract_versions=accepted_versions(vocab, unaccented))
