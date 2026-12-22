@@ -2,12 +2,14 @@
 
 import random
 
+import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 
 from vi_corpus.common.schema import text_sha256
+from vi_corpus.pipeline import dedup_scale
 from vi_corpus.pipeline.config import RunConfig
-from vi_corpus.pipeline.dedup import INDEX_SCHEMA, minhash_bytes
+from vi_corpus.pipeline.dedup import INDEX_SCHEMA, NUM_PERM, minhash_bytes
 from vi_corpus.pipeline.dedup_global import global_verdict, read_index
 from vi_corpus.pipeline.dedup_scale import official_files, run_scale
 
@@ -98,3 +100,18 @@ def test_van_ban_khong_chu_ky_chi_trung_y_het(tmp_path):
     assert want["finewiki_vi:A"][0] == "kept" and want["finewiki_vi:B"][0] == "kept"
     assert want["finewiki_vi:A2"] == ("duplicate", "exact", "finewiki_vi:A")
     assert want["sea_pile_v2:a"][:2] == ("duplicate", "exact") and want["sea_pile_v2:b"] == ("duplicate", "exact", "finewiki_vi:B")
+
+
+def test_fuzzy_pairs_khong_doi_theo_co_khoi(monkeypatch):
+    """Tính độ giống theo khối (VERIFY_BLOCK nhỏ, nhiều khối, khối cuối lẻ) phải ra đúng các cặp như tính một lần."""
+    rng = np.random.default_rng(0)
+    sigs = np.repeat(rng.integers(0, 2**32, size=(20, NUM_PERM), dtype=np.uint32), 4, axis=0)
+    for i in range(len(sigs)):  # mỗi hàng đổi một số vị trí khác nhau để độ giống nằm cả hai phía ngưỡng
+        sigs[i, : i % 4 * 12] = rng.integers(0, 2**32, size=i % 4 * 12, dtype=np.uint32)
+    idents = {i: f"{i // 4}|2020|01-01" for i in range(0, len(sigs), 2)}
+    args = (sigs, idents, 0.8, (0.7, 0.85, 0.99), 1)
+    one_block = dedup_scale.fuzzy_pairs(*args)
+    monkeypatch.setattr(dedup_scale, "VERIFY_BLOCK", 7)
+    many_blocks = dedup_scale.fuzzy_pairs(*args)
+    assert len(one_block) > 0
+    np.testing.assert_array_equal(many_blocks, one_block)

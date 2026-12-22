@@ -167,6 +167,14 @@ def band_pairs(band: int, sigs: np.ndarray, threshold: float) -> np.ndarray:
     return np.concatenate(found) if found else np.zeros(0, dtype=np.int64)
 
 
+def _rss_gb() -> float:
+    """Bộ nhớ thường trú (RSS) của tiến trình hiện tại, đơn vị GB (đọc /proc/self/status)."""
+    for line in open("/proc/self/status"):
+        if line.startswith("VmRSS:"):
+            return int(line.split()[1]) / 1024 / 1024
+    return 0.0
+
+
 def _band_worker(band: int) -> np.ndarray:
     """band_pairs trên mảng chữ ký chia sẻ (tiến trình con fork)."""
     return band_pairs(band, _G["sigs"], _G["threshold"])
@@ -214,7 +222,11 @@ def fuzzy_pairs(sigs: np.ndarray, idents: dict[int, str], base: float, ident_thr
     pairs = np.stack([acc // n, acc % n], axis=1)
     if not len(pairs):
         return pairs
-    sim = (sigs[pairs[:, 0]] == sigs[pairs[:, 1]]).sum(axis=1) / NUM_PERM
+    logger.info("LSH xong: %d cặp ứng viên, tính độ giống theo khối (RSS %.0f GB)", len(pairs), _rss_gb())
+    sim = np.empty(len(pairs), dtype=np.float64)
+    for s in range(0, len(pairs), VERIFY_BLOCK):  # theo khối: gather một lần cả trăm triệu cặp x 128 x 4 byte tốn hàng trăm GB RAM (nghi nguyên nhân chết 2026-12-18)
+        x, y = pairs[s:s + VERIFY_BLOCK, 0], pairs[s:s + VERIFY_BLOCK, 1]
+        sim[s:s + len(x)] = (sigs[x] == sigs[y]).sum(axis=1) / NUM_PERM
     flag = np.zeros(n, dtype=bool)
     flag[list(idents)] = True
     keep = sim >= base
