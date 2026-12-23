@@ -39,7 +39,7 @@ Stage `content` (lọc từ khoá cờ bạc / người lớn, tầng 1) đã co
 | `design/` | [`PROJECT_ARCHITECTURE.md`](design/PROJECT_ARCHITECTURE.md) | cây thư mục code, cấu trúc `data/`, luồng từng nguồn |
 | | [`PIPELINE.md`](design/PIPELINE.md) | thiết kế pipeline chung, sơ đồ, các đợt thay đổi |
 | | [`CONTENT_FILTER.md`](design/CONTENT_FILTER.md) | ý tưởng + trạng thái stage `content` (lọc rác, nhạy cảm; tầng 1 từ khoá đã code, tầng mô hình chưa; NS-91, NS-93, NS-94) |
-| | [`CONTENT_MODEL_TONG_QUAN.html`](design/CONTENT_MODEL_TONG_QUAN.html) | phân tích tổng quan tầng mô hình của `content` (2026-12-22, NS-129): danh mục loại cần lọc, đánh giá kế hoạch LLM dạy mô hình nhỏ, vòng lặp dự phòng chọn mô hình, chi phí, điểm cần chốt |
+| | [`CONTENT_MODEL.html`](design/CONTENT_MODEL.html) | tầng mô hình của stage `content` (teacher + student), thiết kế và kế hoạch trong một file (NS-136..NS-140): sơ đồ pipeline 7 bước bấm được, chi phí và số ngày node 8× B300, trang chi tiết từng bước (bước 2 chọn teacher, bước 5 chọn student) |
 | | [`QUY_TRINH_XU_LY_NGUON.md`](design/QUY_TRINH_XU_LY_NGUON.md) | **quy trình chuẩn xử lý một nguồn**: vòng lặp chạy mẫu - đọc kiểm - sửa, chạy cả kho, hỏi chủ dự án, đẩy raw + processed lên MinIO |
 | | [`FinePDFs.md`](design/FinePDFs.md), [`VJOL.md`](design/VJOL.md), [`VISTA.md`](design/VISTA.md) | pipeline chi tiết từng nguồn PDF (có sơ đồ Mermaid): FinePDFs (thiết kế + code F0–F2, đã chạy cả kho), VJOL, VISTA (đã chạy cả kho bằng CPU) |
 | `sources/` | [`SOURCES.md`](sources/SOURCES.md) | danh mục nguồn đã chọn (owner, license, domain, trạng thái) |

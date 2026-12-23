@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tầng mô hình của stage content: thiết kế và kế hoạch</title>
+<!--
+  Tầng mô hình của stage `content` (phân loại nội dung bằng teacher + student): thiết kế và kế hoạch
+  trong một file (NS-129..NS-140, 2026-12-23; trước đây là CONTENT_MODEL_TONG_QUAN.html và
+  CONTENT_MODEL_KE_HOACH.html). Không phải file trình lên.
+  Một file, nhiều "trang" chuyển bằng dấu # trong địa chỉ:
+    - #main: sơ đồ pipeline 7 bước (bấm từng khối sang trang chi tiết) và chi phí trên node 8x B300.
+    - #b1..#b7: chi tiết 7 bước (bước 2 có chọn teacher, bước 5 có chọn student);
+      #danh-muc, #cac-tap: phần nền dùng chung; #khai-niem: bảng khái niệm.
+  Mỗi trang chi tiết có hộp "Khái niệm dùng ở trang này" và nút quay lại sơ đồ. Không có JavaScript
+  thì mọi trang hiện nối nhau. Nối tiếp docs/design/CONTENT_FILTER.md.
+-->
+<style>
+:root{--bg:#fbfbf9;--fg:#1d1f23;--mut:#5d626b;--line:#dedfda;--card:#fff;--acc:#1f6f6a;--warn:#b26a00;--bad:#b3261e;--new:#e7f3f1;--note:#fff8e1;--hov:#d4ebe7}
+@media(prefers-color-scheme:dark){:root{--bg:#16181b;--fg:#e8e8e4;--mut:#a2a7af;--line:#33363c;--card:#1d2024;--acc:#4fb3a9;--warn:#e0a040;--bad:#ef7a70;--new:#1d3532;--note:#3a3220;--hov:#25463f}}
+body{background:var(--bg);color:var(--fg);font:15px/1.6 system-ui,sans-serif;max-width:1000px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:24px;margin:0 0 6px}h2{font-size:19px;margin:38px 0 10px;padding-top:6px;border-top:1px solid var(--line)}h3{font-size:15.5px;margin:22px 0 8px}
+p,li{margin:6px 0}.mut{color:var(--mut);font-size:13.5px}code{font-size:13px;color:var(--mut)}a{color:var(--acc)}
+pre{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px 12px;font-size:12.5px;overflow-x:auto;line-height:1.45}
+.box{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:12px 0}
+.note{border-left:4px solid var(--warn);background:var(--note);padding:8px 12px;margin:12px 0;border-radius:4px}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;background:var(--card);font-size:14px}
+td,th{border-bottom:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}th{font-size:13px;color:var(--mut);font-weight:600}
+tr.g th{padding-top:14px;color:var(--fg);font-size:14px;background:var(--bg)}
+.tag{display:inline-block;font-size:12px;padding:0 7px;border-radius:9px;border:1px solid var(--line);white-space:nowrap}
+.drop{color:var(--bad);border-color:var(--bad)}.flag{color:var(--warn);border-color:var(--warn)}.sep{color:var(--mut)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}.grid .box{margin:0}.grid h3{margin-top:0}
+ol.tight li,ul.tight li{margin:3px 0}
+.qa{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 16px 10px;margin:14px 0}
+.qa h3{margin:12px 0 6px;color:var(--acc)}
+.kn{background:var(--new);border:1px solid var(--acc);border-radius:8px;padding:6px 16px 10px;margin:14px 0 18px}
+.kn h3{margin:10px 0 6px;color:var(--acc)}
+dl{margin:6px 0}dt{font-weight:600;margin-top:8px}dd{margin:2px 0 0 18px}
+.nav{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}
+.nav a{display:inline-block;border:1px solid var(--line);background:var(--card);border-radius:16px;padding:3px 12px;font-size:13.5px;text-decoration:none}
+.nav a:hover{border-color:var(--acc);background:var(--new)}
+.nav.bot{margin:36px 0 0;padding-top:14px;border-top:1px solid var(--line)}
+section.page{padding-bottom:30px}
+html:not(.js) section.page+section.page{border-top:3px double var(--line);margin-top:30px;padding-top:20px}
+svg{max-width:100%;height:auto;display:block;margin:8px auto}
+svg .bx{fill:var(--card);stroke:var(--fg);stroke-width:1.2}svg .dx{fill:var(--note);stroke:var(--warn);stroke-width:1.4}
+svg .ok{fill:var(--new);stroke:var(--acc);stroke-width:1.4}svg .rg{fill:none;stroke:var(--line);stroke-width:1.5;stroke-dasharray:6 4}
+svg text{fill:var(--fg);font:13px system-ui,sans-serif}svg .sm{font-size:11.5px;fill:var(--mut)}svg .lb{font-size:12px;fill:var(--warn)}svg .rl{font-size:12px;fill:var(--mut);font-weight:600}
+svg .ln{stroke:var(--mut);stroke-width:1.3;fill:none}svg .bk{stroke:var(--warn);stroke-width:1.3;fill:none;stroke-dasharray:5 3}
+svg .ah{fill:var(--mut)}svg .ahw{fill:var(--warn)}
+svg a{cursor:pointer}svg a:hover rect,svg a:focus rect{fill:var(--hov);stroke:var(--acc);stroke-width:2.2}
+svg a:hover text:first-of-type{fill:var(--acc)}
+.bar{fill:var(--acc)}.bar2{fill:var(--warn)}.gl{stroke:var(--line);stroke-width:1}
+</style></head><body>
+
+
+<section class="page" id="main" data-title="Sơ đồ pipeline">
+
+<h1>Tầng mô hình của stage <code>content</code>: thiết kế và kế hoạch</h1>
+<p class="mut">Mô hình phân loại nội dung cho stage <code>content</code> · 2026-12-23 · <b>bản đã được anh đồng ý (NS-136), không phải file trình lên</b>. Mọi số giờ GPU và tỷ lệ chưa có nguồn là ước tính, chưa đo. Chưa chọn mô hình cụ thể, chưa viết code.</p>
+<p class="mut">Thuật ngữ lạ: xem <a href="#khai-niem">Bảng khái niệm</a>.</p>
+
+<h2>1. Sơ đồ pipeline tổng quan</h2>
+<p class="mut">Bấm vào một khối để sang trang chi tiết của khối đó. Mũi tên nét đứt màu cam là đường lui (chưa đạt thì làm lại).</p>
+<svg viewBox="0 0 900 820" role="img" aria-label="Sơ đồ pipeline 7 bước của tầng mô hình stage content; bấm vào từng khối để xem chi tiết">
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0,0L10,5L0,10z"/></marker>
+<marker id="w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ahw" d="M0,0L10,5L0,10z"/></marker>
+</defs>
+<a href="#b1"><title>Bước 1: danh mục, prompt mẫu, tập vàng</title>
+<rect class="bx" x="70" y="20" width="460" height="70" rx="6"/>
+<text x="84" y="44">1  Danh mục + prompt mẫu + tập vàng (Claude làm)</text>
+<text class="sm" x="84" y="63">16 loại × mức 0/1/2, prompt có ví dụ cho mọi loại</text>
+<text class="sm" x="84" y="80">tập vàng ~2.000: vàng-dev ~1.200 / vàng kín ~800</text></a>
+<path class="ln" d="M300 90V118" marker-end="url(#a)"/>
+<a href="#b2"><title>Bước 2: vòng teacher</title>
+<rect class="bx" x="70" y="120" width="460" height="70" rx="6"/>
+<text x="84" y="144">2  Vòng teacher</text>
+<text class="sm" x="84" y="163">teacher gán vàng-dev 2 lần, so với nhãn Claude</text>
+<text class="sm" x="84" y="180">đạt → chấm 1 lần trên vàng kín, ra số báo lên</text></a>
+<a href="#b2"><title>Bước 2: chưa đạt thì sửa prompt, quá 3 vòng thì đổi teacher</title>
+<rect class="dx" x="600" y="120" width="270" height="70" rx="6"/>
+<text x="614" y="144">Chưa đạt: sửa prompt</text>
+<text class="sm" x="614" y="163">tối đa 3 vòng</text>
+<text class="sm" x="614" y="180">quá 3 vòng → đổi teacher khác</text></a>
+<path class="bk" d="M530 155H598" marker-end="url(#w)"/><text class="lb" x="538" y="149">chưa đạt</text>
+<path class="bk" d="M735 120V106H460V118" marker-end="url(#w)"/><text class="lb" x="743" y="115">sửa xong → gán lại</text>
+<path class="ln" d="M300 190V218" marker-end="url(#a)"/><text class="sm" x="308" y="209">đạt</text>
+<a href="#b3"><title>Bước 3: đợt gán nhãn một lượt</title>
+<rect class="bx" x="70" y="220" width="460" height="70" rx="6"/>
+<text x="84" y="244">3  Đợt gán nhãn một lượt (~600k đoạn, teacher)</text>
+<text class="sm" x="84" y="263">chia họ trùng → phía train: ~300k ngẫu nhiên + ~200k nghi vấn</text>
+<text class="sm" x="84" y="280">phía test: T1 ~100k ngẫu nhiên + T2 ~4k bổ sung (cất đi)</text></a>
+<path class="ln" d="M300 290V318" marker-end="url(#a)"/>
+<a href="#b4"><title>Bước 4: ghép bộ train, student đầu tiên, sửa dữ liệu một lần, khoá</title>
+<rect class="ok" x="70" y="320" width="460" height="70" rx="6"/>
+<text x="84" y="344">4  Ghép bộ train + student đầu tiên → KHOÁ</text>
+<text class="sm" x="84" y="363">sửa dữ liệu đúng 1 lần: ca cãi nhau (Claude quyết)</text>
+<text class="sm" x="84" y="380">+ đào thêm cho loại thiếu; dev = 10% (theo họ trùng)</text></a>
+<path class="ln" d="M300 390V418" marker-end="url(#a)"/>
+<a href="#b5"><title>Bước 5: vòng student theo thang bậc</title>
+<rect class="bx" x="70" y="420" width="460" height="70" rx="6"/>
+<text x="84" y="444">5  Vòng student theo thang bậc</text>
+<text class="sm" x="84" y="463">mọi student học cùng bộ khoá, so trên dev; ngữ cảnh ≥ 8k</text>
+<text class="sm" x="84" y="480">đạt → chọn student nhanh nhất</text></a>
+<a href="#b5"><title>Bước 5: chưa đạt thì chỉnh phía mô hình, quá 3 vòng thì lên bậc</title>
+<rect class="dx" x="600" y="420" width="270" height="70" rx="6"/>
+<text x="614" y="444">Chưa đạt: chỉnh phía mô hình</text>
+<text class="sm" x="614" y="463">tối đa 3 vòng, dữ liệu giữ nguyên</text>
+<text class="sm" x="614" y="480">quá 3 vòng → lên bậc trên</text></a>
+<path class="bk" d="M530 455H598" marker-end="url(#w)"/><text class="lb" x="538" y="449">chưa đạt</text>
+<path class="bk" d="M735 420V406H460V418" marker-end="url(#w)"/><text class="lb" x="743" y="415">học lại → so lại</text>
+<path class="ln" d="M300 490V518" marker-end="url(#a)"/><text class="sm" x="308" y="509">đạt</text>
+<a href="#b6"><title>Bước 6: tập test T1 và T2</title>
+<rect class="bx" x="70" y="520" width="460" height="70" rx="6"/>
+<text x="84" y="544">6  Tập test (gán sẵn ở bước 3, mở sau khi chọn student)</text>
+<text class="sm" x="84" y="563">T1 ngẫu nhiên: chọn ngưỡng + báo số</text>
+<text class="sm" x="84" y="580">T2 bổ sung: kiểm loại hiếm, dạng con có sót không</text></a>
+<path class="bk" d="M70 555H52V455H68" marker-end="url(#w)"/>
+<text class="lb" transform="translate(44 505) rotate(-90)" text-anchor="middle">chỉnh ngưỡng vẫn không đạt → lên bậc</text>
+<path class="bk" d="M530 555H885V355H532" marker-end="url(#w)"/>
+<text class="lb" x="600" y="331">lỗi do dữ liệu (ở bước 5 hoặc 6)</text>
+<text class="lb" x="600" y="347">→ làm lại bộ khoá, mọi student học lại</text>
+<path class="ln" d="M300 590V618" marker-end="url(#a)"/><text class="sm" x="308" y="609">đạt</text>
+<a href="#b7"><title>Bước 7: chạy cả kho</title>
+<rect class="ok" x="70" y="620" width="460" height="70" rx="6"/>
+<text x="84" y="644">7  Chạy cả kho → file điểm → áp ngưỡng</text>
+<text class="sm" x="84" y="663">tre_em: teacher đọc lại ứng viên, chỉ giữ id</text>
+<text class="sm" x="84" y="680">Claude ~1.500 + anh ~100 đọc đoạn bị bỏ</text></a>
+<a href="#b7"><title>Bước 7: bỏ nhầm nhiều thì nâng ngưỡng trên CPU</title>
+<rect class="dx" x="600" y="620" width="270" height="70" rx="6"/>
+<text x="614" y="644">Bỏ nhầm nhiều</text>
+<text class="sm" x="614" y="663">nâng ngưỡng trên CPU</text>
+<text class="sm" x="614" y="680">chạy lại finalize, không cần GPU</text></a>
+<path class="bk" d="M530 655H598" marker-end="url(#w)"/><text class="lb" x="538" y="649">đọc kiểm</text>
+<path class="bk" d="M735 620V606H460V618" marker-end="url(#w)"/>
+<text class="rl" x="70" y="728">Phần nền dùng chung (bấm để xem):</text>
+<a href="#danh-muc"><title>Danh mục 16 loại, mức, hành động, điểm, ngưỡng</title>
+<rect class="bx" x="70" y="740" width="250" height="60" rx="6"/>
+<text x="84" y="764">Danh mục 16 loại</text>
+<text class="sm" x="84" y="784">mức, hành động, điểm, ngưỡng</text></a>
+<a href="#cac-tap"><title>Các tập dữ liệu</title>
+<rect class="bx" x="335" y="740" width="250" height="60" rx="6"/>
+<text x="349" y="764">Các tập dữ liệu</text>
+<text class="sm" x="349" y="784">tập vàng, bộ train, dev, T1, T2</text></a>
+</svg>
+
+<h2>2. Chi phí trên node 8× B300 của từng thành phần (ước, chưa đo)</h2>
+<p>Phạm vi chấm là các nguồn web và báo, ~205 tỷ token (~200–250 triệu đoạn), chưa tính <code>hplt3_vi</code>. Giả định một B300 nhanh ~3–5× A100 khi suy luận, nên cả node ≈ 6–10× máy 4 A100.</p>
+<div class="tw"><table>
+<tr><th style="width:17%">Bước</th><th>GPU trên 8× B300 (ước)</th><th>CPU</th><th>Claude / anh đọc</th></tr>
+<tr><td><a href="#b1">1 Danh mục, prompt, tập vàng</a></td><td>0</td><td>quét từ khoá và luật tầng 1 trên một phần kho để tìm đoạn cho tập vàng</td><td>Claude gán ~2.000 đoạn; anh duyệt bảng ví dụ, phân xử ~100–200 ca khó</td></tr>
+<tr><td><a href="#b2">2 Vòng teacher</a></td><td>vài giờ (tập vàng, 3 vòng × 3–4 teacher)</td><td>so nhãn, tính số: vài phút</td><td>Claude đọc các ca lệch mỗi vòng</td></tr>
+<tr><td><a href="#b3">3 Đợt gán nhãn</a></td><td rowspan="2">nửa ngày đến ~1,5 ngày, tuỳ cỡ teacher (đợt gán ~600 nghìn đoạn gồm cả tập test, cộng phần teacher của lần sửa dữ liệu: đoạn đào thêm, đọc lại ca cãi nhau nếu &gt; ~5 nghìn). Student đầu tiên chấm ~10–20 triệu đoạn để đào thêm: bản v3.2 chưa ước riêng</td><td>chia họ trùng; quét luật + từ khoá trên lát ~20–50 triệu đoạn</td><td>Claude xem ~50 đoạn trúng mỗi loại để sửa từ khoá một lần</td></tr>
+<tr><td><a href="#b4">4 Bộ train, student đầu tiên, khoá</a></td><td>ghép bộ train theo quy tắc</td><td>Claude đọc ~2–4 nghìn ca cãi nhau</td></tr>
+<tr><td><a href="#b5">5 Vòng student</a></td><td>mỗi lần huấn luyện một student: dưới 1 giờ đến vài giờ (cả student đầu tiên ở bước 4); tối đa 3 vòng mỗi student</td><td>–</td><td>Claude chẩn đoán khi chưa đạt</td></tr>
+<tr><td><a href="#b6">6 Tập test</a></td><td>student chấm ~104 nghìn đoạn: vài phút. Phải gán tập test mới (hiếm): vài giờ teacher</td><td>chọn ngưỡng, tính số: vài phút</td><td>Claude xếp nhóm ca sai nếu không đạt</td></tr>
+<tr><td><a href="#b7">7 Chạy cả kho</a></td><td>student bậc 1 / bậc 2 / bậc 3: ~5–8 giờ / ~0,6–1 ngày / ~2–3,5 ngày. Teacher đọc lại ứng viên <code>tre_em</code>: tuỳ số ứng viên, ước dưới 1 ngày nếu ≤ 1% kho</td><td>áp ngưỡng, chạy lại <code>finalize</code> khi đổi ngưỡng</td><td>Claude ~100 đoạn bị bỏ mỗi đầu ra (~1.500); anh ~100</td></tr>
+</table></div>
+<p class="mut">Phải đo tốc độ thật của từng ứng viên trên 1 thẻ B300 trước khi xếp lịch. Node còn phục vụ OCR đang chờ.</p>
+<h3>Số ngày dùng node theo bước</h3>
+<svg viewBox="0 0 710 240" role="img" aria-label="Số ngày node 8× B300 theo bước">
+<line class="gl" x1="230" y1="10" x2="230" y2="205"/><text class="sm" x="230" y="220" text-anchor="middle">0 ngày</text>
+<line class="gl" x1="340" y1="10" x2="340" y2="205"/><text class="sm" x="340" y="220" text-anchor="middle">1 ngày</text>
+<line class="gl" x1="450" y1="10" x2="450" y2="205"/><text class="sm" x="450" y="220" text-anchor="middle">2 ngày</text>
+<line class="gl" x1="560" y1="10" x2="560" y2="205"/><text class="sm" x="560" y="220" text-anchor="middle">3 ngày</text>
+<line class="gl" x1="670" y1="10" x2="670" y2="205"/><text class="sm" x="670" y="220" text-anchor="middle">4 ngày</text>
+<text x="10" y="31">2 Vòng teacher</text>
+<rect class="bar" x="230" y="16" width="11" height="20" rx="3"/>
+<rect class="bar2" x="241" y="16" width="22" height="20" rx="3" opacity="0.55"/>
+<text class="sm" x="269" y="31">0,1–0,3</text>
+<text x="10" y="61">3 Đợt gán nhãn</text>
+<rect class="bar" x="230" y="46" width="55" height="20" rx="3"/>
+<rect class="bar2" x="285" y="46" width="110" height="20" rx="3" opacity="0.55"/>
+<text class="sm" x="401" y="61">0,5–1,5</text>
+<text x="10" y="91">4 Đào thêm + student đầu</text>
+<rect class="bar" x="230" y="76" width="33" height="20" rx="3"/>
+<rect class="bar2" x="263" y="76" width="77" height="20" rx="3" opacity="0.55"/>
+<text class="sm" x="346" y="91">0,3–1</text>
+<text x="10" y="121">5 Vòng student</text>
+<rect class="bar" x="230" y="106" width="22" height="20" rx="3"/>
+<rect class="bar2" x="252" y="106" width="198" height="20" rx="3" opacity="0.55"/>
+<text class="sm" x="456" y="121">0,2–2</text>
+<text x="10" y="151">7 Chạy cả kho</text>
+<rect class="bar" x="230" y="136" width="33" height="20" rx="3"/>
+<rect class="bar2" x="263" y="136" width="352" height="20" rx="3" opacity="0.55"/>
+<text class="sm" x="621" y="151">0,3–3,5</text>
+<text x="10" y="181">7 Teacher đọc lại tre_em</text>
+<rect class="bar" x="230" y="166" width="22" height="20" rx="3"/>
+<rect class="bar2" x="252" y="166" width="88" height="20" rx="3" opacity="0.55"/>
+<text class="sm" x="346" y="181">0,2–1</text>
+</svg>
+<p>Tổng: <b>~3–5 ngày node</b> nếu student bậc 1 đạt, <b>~7–10 ngày</b> nếu phải lên bậc 3. Phần xanh là mức thấp, phần cam là mức cao. Xếp trước hay sau OCR thì quyết lúc lên lịch.</p>
+
+</section>
+
+<section class="page" id="b1" data-title="Bước 1: danh mục, prompt, tập vàng">
+<p class="nav"><a href="#main">← Quay lại sơ đồ pipeline</a> <a href="#b2">Bước 2 ›</a> <a href="#khai-niem">Bảng khái niệm</a></p>
+
+<h1>Bước 1: danh mục, prompt mẫu, tập vàng (Claude làm)</h1>
+<div class="kn"><h3>Khái niệm dùng ở trang này</h3><dl>
+<dt>Claude (vai trò trong quy trình)</dt><dd>Viết danh mục, prompt, từ khoá; gán tập vàng; đọc ca khó và đọc kiểm. Claude không quét kho và không gán hàng loạt (FW-10), chỉ đọc vài nghìn đoạn.</dd>
+<dt>Loại</dt><dd>Một kiểu nội dung cần xử lý, ví dụ <code>tinh_duc</code>, <code>quang_cao</code>. Có 16 loại.</dd>
+<dt>Mức 0 / 1 / 2</dt><dd>Teacher gán cho từng loại: <b>0</b> không có; <b>1</b> nói về, hoặc chỉ một phần đoạn; <b>2</b> cổ vũ / quảng bá / hướng dẫn, hoặc cả đoạn là loại đó. Ví dụ với <code>co_bac</code>: tin công an triệt phá đường dây là mức 1, trang soi kèo là mức 2.</dd>
+<dt>"Nói về" (mức 1 dễ nhầm)</dt><dd>Đoạn có cùng từ khoá với nội dung xấu nhưng chỉ đưa tin, phân tích, phòng chống. Phải giữ. Ví dụ: bài báo đưa tin một vụ khủng bố không phải tuyên truyền khủng bố.</dd>
+<dt>Dạng con</dt><dd>Các kiểu nhỏ trong một loại, do Claude liệt kê. Ví dụ <code>quang_cao</code>: trang bán hàng, bài PR, rao vặt, bài SEO gắn link, quảng cáo chèn cuối bài. Dùng để chắc kiểu nào cũng có ví dụ.</dd>
+<dt>Luật tầng 1</dt><dd>Bộ lọc <code>content</code> đang có (<code>vi_corpus/pipeline/content.py</code>, <code>configs/content/keywords.json</code>): tính cho mỗi đoạn một điểm mật độ cụm từ. Chỉ có <b>2 loại</b>: cờ bạc (124 cụm mạnh) và người lớn (38 cụm mạnh). Không phải mô hình.</dd>
+<dt>Suýt bắt</dt><dd>Đoạn có điểm luật tầng 1 từ một nửa ngưỡng tới sát ngưỡng. Ví dụ cờ bạc ngưỡng 6 điểm: đoạn 3 đến dưới 6 điểm là suýt bắt (có từ cờ bạc nhưng chưa dày).</dd>
+<dt>Tập vàng</dt><dd>~2.000 đoạn do Claude gán nhãn cẩn thận (anh phân xử ca khó). Là "đáp án" để chấm teacher.</dd>
+<dt>Vàng-dev</dt><dd>~1.200 đoạn của tập vàng, được nhìn khi sửa prompt teacher.</dd>
+<dt>Vàng kín</dt><dd>~800 đoạn còn lại của tập vàng. Không nhìn khi sửa; chỉ chấm teacher một lần sau khi đạt, ra con số chất lượng nhãn báo lên.</dd>
+<dt>Họ trùng</dt><dd>Nhóm các đoạn trùng hoặc gần trùng nhau mà bước dedup đã tìm ra (<code>dedup_family_id</code>). Chia theo họ trùng nghĩa là cả nhóm đi cùng một phía, để cùng một bài không vừa ở bộ train vừa ở tập test.</dd>
+</dl><p class="mut">Đủ mọi khái niệm: <a href="#khai-niem">Bảng khái niệm</a>.</p></div>
+<p><b>Mục đích:</b> làm ra hai thứ mà mọi bước sau dựa vào:</p>
+<ul class="tight">
+<li>một <b>prompt rõ ràng</b> để teacher biết gán thế nào;</li>
+<li>một <b>tập vàng</b> (đáp án do Claude gán) để chấm xem teacher gán đúng đến đâu ở bước 2.</li>
+</ul>
+<p>Nếu danh mục hay tập vàng sai thì teacher và student đều học sai theo, nên bước này làm kỹ.</p>
+
+<h2>1. Danh mục và prompt mẫu</h2>
+<ul>
+<li><b>Danh mục:</b> 16 loại, mỗi loại có 3 mức (0 không có, 1 nói về, 2 cổ vũ / quảng bá / cả đoạn là loại đó) và một hành động cho mức 2. Chi tiết ở <a href="#danh-muc">trang Danh mục</a>.</li>
+<li><b>Prompt mẫu:</b> mỗi loại có
+<ul class="tight">
+<li>định nghĩa;</li>
+<li>ranh giới giữa mức 1 và mức 2;</li>
+<li>3–5 ví dụ cụ thể lấy từ dữ liệu thật (cắt gọn, che thông tin cá nhân), trong đó ít nhất 1 ví dụ mức 1 dễ nhầm.</li>
+</ul></li>
+<li>Mọi loại đều có ví dụ cụ thể, kể cả <code>tre_em</code>: ví dụ mức 2 của <code>tre_em</code> chỉ là mô tả tình huống (tuổi, hành vi, vì sao là mức 2), không có câu chữ tình dục; ví dụ mức 1 là trích đoạn tin pháp luật thật (NS-131).</li>
+<li>Anh duyệt bảng ví dụ trước khi dùng. Prompt có ví dụ thật nên để dưới thư mục dữ liệu, không đưa vào repo.</li>
+</ul>
+
+<h2>2. Tập vàng ~2.000 đoạn</h2>
+<div class="tw"><table>
+<tr><th>Phần</th><th>Cỡ</th><th>Lấy thế nào</th><th>Để làm gì</th></tr>
+<tr><td>Ngẫu nhiên</td><td>~600</td><td>rút ngẫu nhiên theo nguồn</td><td>có các ca tự nhiên, kể cả ca nói vòng không có từ khoá</td></tr>
+<tr><td>Có chủ đích</td><td>~1.200</td><td>khoảng 80 đoạn mỗi loại, gồm cả mức 2 và mức 1 dễ nhầm (cách tìm ở mục 3)</td><td>loại nào cũng đủ ca để chấm teacher</td></tr>
+<tr><td>Tuyển chọn</td><td>~200</td><td>bản án, luật, y khoa</td><td>văn bản sạch nhưng dễ bị bắt nhầm (tả tội phạm, nói về cơ thể)</td></tr>
+</table></div>
+<p>Claude gán cả 2.000 đoạn. Anh phân xử khoảng 100–200 ca khó.</p>
+
+<h2>3. Tìm đoạn có chủ đích thế nào</h2>
+<p>Chạy CPU quét một phần kho để ra danh sách đoạn nghi, rồi Claude đọc và chọn. Có hai cách tìm:</p>
+<ul>
+<li><b>Luật tầng 1</b> (cho <code>co_bac</code>, <code>tinh_duc</code>): là bộ lọc <code>content</code> đang có trong code. Nó đếm mật độ cụm từ và <b>chỉ có 2 loại</b>: cờ bạc (124 cụm mạnh) và người lớn (38 cụm mạnh). Lấy những đoạn luật này bắt hoặc suýt bắt.</li>
+<li><b>Từ khoá Claude viết</b> (cho 14 loại còn lại): lấy những đoạn khớp từ khoá của loại đó, có cả teencode và chữ không dấu. Cách viết từ khoá: <a href="#tu-khoa">bước 3</a>.</li>
+</ul>
+
+<h2>4. Phủ đủ các dạng của mỗi loại</h2>
+<p>Mỗi loại có nhiều <b>dạng con</b>. Ví dụ <code>quang_cao</code> gồm: trang bán hàng, bài PR, rao vặt, bài SEO gắn link, quảng cáo chèn cuối bài. Tập vàng phải có ví dụ của mọi dạng, nếu không teacher sai ở dạng nào mình cũng không biết.</p>
+<ul class="tight">
+<li>Claude liệt kê dạng con của từng loại, rồi chọn đoạn sao cho dạng nào cũng có.</li>
+<li>Dạng nào từ khoá chung không tìm ra thì viết thêm từ khoá riêng cho dạng đó.</li>
+<li>Dạng không có từ khoá rõ (nói vòng, ẩn ý) lấy từ phần ngẫu nhiên và phần tuyển chọn.</li>
+</ul>
+
+<h2>5. Chia vàng-dev và vàng kín</h2>
+<ul>
+<li>Chia 2.000 đoạn thành <b>vàng-dev ~1.200</b> (dùng để sửa prompt) và <b>vàng kín ~800</b> (chỉ dùng một lần để báo con số cuối). Vì sao phải có hai phần: <a href="#mo-kin">so sánh tập mở và tập kín</a>.</li>
+<li>Chia <b>theo từng loại và từng dạng con</b>, tỷ lệ khoảng 60/40, và theo họ trùng (cùng một bài không nằm ở cả hai phần).</li>
+<li><b>Cả hai phần đều phải phủ đủ các loại</b> (<code>tre_em</code> chỉ mức 0, 1, xem dưới): vàng-dev cần đủ để sửa prompt đúng cho mọi dạng; vàng kín cần đủ để con số báo lên đúng cho mọi dạng (NS-133).</li>
+</ul>
+
+<h2>Riêng <code>tre_em</code></h2>
+<p>Tập vàng <b>chỉ có <code>tre_em</code> mức 0 và 1</b> (tin pháp luật, tài liệu phòng chống), không giữ văn bản mức 2, theo nguyên tắc "chỉ giữ id". Vì vậy độ phủ mức 2 của teacher với <code>tre_em</code> không đo được bằng tập vàng; chỉ đo được teacher có bắt nhầm tin pháp luật hay không.</p>
+
+<p class="nav bot"><a href="#main">← Quay lại sơ đồ pipeline</a> <a href="#b2">Bước 2 ›</a> <a href="#khai-niem">Bảng khái niệm</a></p>
+</section>
+
+<section class="page" id="b2" data-title="Bước 2: vòng teacher">
+<p class="nav"><a href="#main">← Quay lại sơ đồ pipeline</a> <a href="#b1">‹ Bước 1</a> <a href="#b3">Bước 3 ›</a> <a href="#khai-niem">Bảng khái niệm</a></p>
+
+<h1>Bước 2: vòng teacher</h1>
+<div class="kn"><h3>Khái niệm dùng ở trang này</h3><dl>
+<dt>Teacher (mô hình thầy)</dt><dd>Mô hình ngôn ngữ lớn chạy tại chỗ trên node B300, đọc từng đoạn và gán mức cho đủ 16 loại. Hiểu tốt nhưng chậm, không đọc nổi cả kho. Ví dụ: một mô hình mở cỡ vài trăm tỷ tham số.</dd>
+<dt>Vòng</dt><dd>Một lần sửa rồi đo lại. Vòng teacher: sửa prompt, tối đa 3 vòng. Vòng student: chỉnh phía mô hình, tối đa 3 vòng.</dd>
+<dt>Tập vàng</dt><dd>~2.000 đoạn do Claude gán nhãn cẩn thận (anh phân xử ca khó). Là "đáp án" để chấm teacher.</dd>
+<dt>Vàng-dev</dt><dd>~1.200 đoạn của tập vàng, được nhìn khi sửa prompt teacher.</dd>
+<dt>Vàng kín</dt><dd>~800 đoạn còn lại của tập vàng. Không nhìn khi sửa; chỉ chấm teacher một lần sau khi đạt, ra con số chất lượng nhãn báo lên.</dd>
+<dt>Độ chính xác (precision)</dt><dd>Trong các đoạn bị bỏ, bao nhiêu phần trăm đúng là phải bỏ. Ví dụ bỏ 100 đoạn, 95 đúng là xấu → 95%. Phụ thuộc vào loại đó phổ biến đến đâu trong tập đo.</dd>
+<dt>Độ phủ (recall)</dt><dd>Trong các đoạn thật sự xấu, bao nhiêu phần trăm bị bắt. Ví dụ có 100 ca thật, bắt 80 → 80%. Chỉ tính trong các ca thật nên không phụ thuộc có bao nhiêu đoạn sạch.</dd>
+<dt>Từ chối</dt><dd>Teacher không trả nhãn hợp lệ: trả câu từ chối, trả rỗng, hết giờ, JSON hỏng. Tỷ lệ từ chối = số đoạn như vậy ÷ tổng số đoạn.</dd>
+<dt>Hai lần chạy lệch</dt><dd>Cho teacher gán cùng một đoạn hai lần với seed khác nhau, đếm bao nhiêu % đoạn đổi quyết định ở mức 2. Lệch nhiều thì nhãn đang như tung đồng xu.</dd>
+<dt>Seed</dt><dd>Số khởi tạo ngẫu nhiên khi mô hình sinh chữ. Đổi seed thì câu trả lời có thể đổi chút ít.</dd>
+<dt>JSON schema</dt><dd>Khuôn ép teacher trả đúng 16 trường, mỗi trường một chữ số, để máy đọc được.</dd>
+<dt>FW-10</dt><dd>Quy định của dự án: gán nhãn hàng loạt phải chạy mô hình tại chỗ, không gửi dữ liệu ra ngoài. Văn bản Claude đọc đi qua API, nên chỉ ở quy mô vài nghìn đoạn.</dd>
+<dt>Tập mở</dt><dd>Tập dùng để sửa và chọn (vàng-dev, dev). Nhìn nhiều lần nên con số trên đó đẹp hơn thực tế.</dd>
+<dt>Tập kín</dt><dd>Tập chỉ mở sau khi đã chốt, để báo con số thật (vàng kín, tập test). Không dùng để sửa; sửa theo nó nhiều lần thì nó thành tập mở.</dd>
+</dl><p class="mut">Đủ mọi khái niệm: <a href="#khai-niem">Bảng khái niệm</a>.</p></div>
+<p><b>Mục đích:</b> chọn được một teacher gán nhãn đủ tốt <b>trước khi</b> cho nó gán hàng trăm nghìn đoạn. Teacher sai thì cả bộ nhãn sai, student học theo cũng sai, nên phải đo kỹ trên tập vàng.</p>
+
+<h2>Các bước</h2>
+<ol>
+<li><b>Danh sách 3–4 teacher</b> xếp theo thứ tự ưu tiên (<a href="#chon-teacher">bảng ứng viên ở cuối trang</a>). Điều kiện: chạy tại chỗ trên node B300 (không gửi dữ liệu ra ngoài, FW-10), tiếng Việt tốt, ít từ chối, giấy phép cho dùng đầu ra để huấn luyện.</li>
+<li><b>Teacher gán vàng-dev hai lần</b> với seed khác nhau (để đo độ ổn định, xem mục dưới).</li>
+<li><b>So với nhãn Claude</b>, tính riêng cho từng loại.</li>
+<li><b>Chưa đạt:</b> Claude đọc các ca teacher gán khác mình, xếp vào ba nhóm rồi sửa:
+<ul class="tight">
+<li>nhãn vàng sai → sửa tập vàng;</li>
+<li>định nghĩa mơ hồ → sửa prompt;</li>
+<li>teacher đọc sai → thêm ví dụ vào prompt.</li>
+</ul>
+Mỗi lần sửa rồi đo lại là một vòng. <b>Tối đa 3 vòng; quá 3 vòng thì đổi sang teacher kế tiếp</b> (NS-130).</li>
+<li><b>Đạt:</b> chấm <b>một lần</b> trên vàng kín. Đó là con số chất lượng nhãn báo lên. Vì sao cần vàng kín khi đã có vàng-dev: <a href="#mo-kin">so sánh tập mở và tập kín</a>.</li>
+</ol>
+
+<h2>Tiêu chí đạt</h2>
+<div class="tw"><table>
+<tr><th>Đo cái gì</th><th>Mức đạt</th></tr>
+<tr><td>Độ chính xác ở mức 2 (teacher nói mức 2 thì đúng bao nhiêu)</td><td>≥ 90% với mọi loại bị bỏ</td></tr>
+<tr><td>Độ phủ ở mức 2 (ca mức 2 thật, teacher bắt được bao nhiêu)</td><td>≥ 80%; riêng <code>nguy_hiem</code> ≥ 90% (<code>tre_em</code> không đo được bằng tập vàng, xem bước 1)</td></tr>
+<tr><td>Tỷ lệ từ chối</td><td>&lt; 1%</td></tr>
+<tr><td>Hai lần chạy lệch</td><td>&lt; 5%</td></tr>
+</table></div>
+
+<h2>Từ chối và hai lần chạy lệch đo thế nào</h2>
+<ul>
+<li><b>Tỷ lệ từ chối</b> = số đoạn teacher không trả nhãn hợp lệ ÷ tổng số đoạn. "Không hợp lệ" gồm: trả câu từ chối, trả rỗng, hết giờ, JSON hỏng. Vòng đầu nên tắt chế độ ép JSON để thấy rõ teacher có từ chối không. Kiểu teacher "nói nhẹ" (đoạn mức 2 mà gán 0) không tính là từ chối; nó lộ ra ở độ phủ khi so với tập vàng.</li>
+<li><b>Hai lần chạy lệch</b>: cho teacher gán cùng một đoạn hai lần với seed khác nhau, đếm bao nhiêu % đoạn đổi quyết định ở mức 2. Lệch nhiều nghĩa là nhãn đang như tung đồng xu.</li>
+<li><b>Không làm gấp đôi thời gian:</b> chỉ vàng-dev (~1.200 đoạn) chạy hai lần, mất vài phút. Đợt gán nhãn lớn ở bước 3 chỉ chạy một lần.</li>
+</ul>
+<p class="mut">Mọi lần chấm teacher đều log MLflow (NS-107).</p>
+
+<h2 id="chon-teacher">Chọn teacher: ứng viên và thứ tự thử</h2>
+<svg viewBox="0 0 900 120" role="img" aria-label="Vòng chọn teacher">
+<defs><marker id="ta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ah" d="M0,0L10,5L0,10z"/></marker>
+<marker id="tw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="ahw" d="M0,0L10,5L0,10z"/></marker></defs>
+<rect class="bx" x="10" y="30" width="180" height="50" rx="6"/><text x="22" y="52">Teacher kế tiếp</text><text class="sm" x="22" y="70">theo thứ tự bảng dưới</text>
+<rect class="bx" x="240" y="30" width="200" height="50" rx="6"/><text x="252" y="52">Gán vàng-dev 2 lần</text><text class="sm" x="252" y="70">so với nhãn Claude</text>
+<rect class="dx" x="490" y="30" width="160" height="50" rx="6"/><text x="502" y="52">Đạt tiêu chí?</text><text class="sm" x="502" y="70">sửa prompt ≤ 3 vòng</text>
+<rect class="ok" x="710" y="30" width="180" height="50" rx="6"/><text x="722" y="52">Chọn teacher này</text><text class="sm" x="722" y="70">chấm vàng kín 1 lần</text>
+<path class="ln" d="M190 55H238" marker-end="url(#ta)"/><path class="ln" d="M440 55H488" marker-end="url(#ta)"/>
+<path class="ln" d="M650 55H708" marker-end="url(#ta)"/><text class="sm" x="662" y="48">đạt</text>
+<path class="bk" d="M570 80V104H100V82" marker-end="url(#tw)"/><text class="lb" x="200" y="100">quá 3 vòng vẫn chưa đạt → teacher kế tiếp</text>
+</svg>
+<p><b>Teacher cần:</b> chạy được trên node của mình (không gửi dữ liệu ra ngoài), tiếng Việt tốt, <b>ít từ chối</b> với nội dung nhạy cảm (mô hình bị siết an toàn hay từ chối đọc đoạn người lớn, bạo lực), giấy phép cho dùng đầu ra để huấn luyện.</p>
+<div class="tw"><table>
+<tr><th>Thứ tự thử</th><th>Mô hình (họ)</th><th>Cỡ</th><th>Giấy phép</th><th>Vì sao</th></tr>
+<tr><td>1</td><td>Qwen3.5-397B-A17B</td><td>397 tỷ, chạy 17 tỷ mỗi token</td><td>Apache 2.0</td><td>đa ngôn ngữ tốt, vừa node, giấy phép thoáng</td></tr>
+<tr><td>2</td><td>DeepSeek V4 Flash</td><td>~284–304 tỷ, chạy ~13 tỷ</td><td>MIT</td><td>nhanh (ít tham số chạy), giấy phép thoáng</td></tr>
+<tr><td>3</td><td>GLM-5.x</td><td>lớn</td><td>giấy phép riêng</td><td>mạnh; phải đọc kỹ giấy phép trước</td></tr>
+<tr><td>Dự phòng rẻ</td><td>gpt-oss-120b</td><td>120 tỷ</td><td>Apache 2.0</td><td>nhẹ, nhanh; nhưng có thể từ chối nhiều</td></tr>
+</table></div>
+<p>Thứ tự trên là dự đoán; teacher nào tốt hơn thật thì do đo trên vàng-dev quyết. Mô hình quá to cho node (ví dụ Kimi K3, ~2,8 nghìn tỷ tham số) không đưa vào. Trước khi thử, Claude kiểm lại model card, giấy phép, đổi sang bản mới nhất cùng họ nếu có, và đo tốc độ trên 1 thẻ B300.</p>
+<p class="mut">Nguồn thông tin mô hình (tra 2026-12-23; các trang xếp hạng mâu thuẫn nhau, phải kiểm lại model card gốc): <a href="https://huggingface.co/Qwen">Qwen trên Hugging Face</a>, <a href="https://www.alibabagroup.com/document-1960233590314762240">thông báo Qwen3.5</a>, <a href="https://docs.api.nvidia.com/nim/reference/deepseek-ai-deepseek-v4-flash">DeepSeek V4 Flash (NVIDIA)</a>, <a href="https://www.secondtalent.com/resources/open-weight-llms/">tổng hợp giấy phép mô hình mở 2026</a>.</p>
+
+<p class="nav bot"><a href="#main">← Quay lại sơ đồ pipeline</a> <a href="#b1">‹ Bước 1</a> <a href="#b3">Bước 3 ›</a> <a href="#khai-niem">Bảng khái niệm</a></p>
+</section>
+
+<section class="page" id="b3" data-title="Bước 3: đợt gán nhãn">
+<p class="nav"><a href="#main">← Quay lại sơ đồ pipeline</a> <a href="#b2">‹ Bước 2</a> <a href="#b4">Bước 4 ›</a> <a href="#khai-niem">Bảng khái niệm</a></p>
+
+<h1>Bước 3: một đợt gán nhãn lớn</h1>
+<div class="kn"><h3>Khái niệm dùng ở trang này</h3><dl>
+<dt>Họ trùng</dt><dd>Nhóm các đoạn trùng hoặc gần trùng nhau mà bước dedup đã tìm ra (<code>dedup_family_id</code>). Chia theo họ trùng nghĩa là cả nhóm đi cùng một phía, để cùng một bài không vừa ở bộ train vừa ở tập test.</dd>
+<dt>Phía train / phía test</dt><dd>Băm họ trùng để chia kho làm hai phía ngay từ đầu. Bộ train và dev lấy từ phía train; T1, T2 lấy từ phía test.</dd>
+<dt>Rổ ngẫu nhiên</dt><dd>Đoạn rút ngẫu nhiên theo tỷ lệ token của từng nguồn (mỗi nguồn có số tối thiểu). Cho biết tỷ lệ thật của từng loại và cho ví dụ mức 0, mức 1 tự nhiên.</dd>
+<dt>Rổ nghi vấn</dt><dd>Đoạn được luật tầng 1 hoặc từ khoá Claude viết đánh dấu là có thể thuộc một loại. Dùng để có đủ ví dụ cho loại hiếm, vì rổ ngẫu nhiên chứa quá ít.</dd>
+<dt>Vùng quét</dt><dd>Một lát ~20–50 triệu đoạn của 6 nguồn web và báo, ở phía train, trừ các họ trùng đã ở tập vàng. CPU chạy luật và từ khoá trên lát này để tìm rổ nghi vấn.</dd>
+<dt>Kênh</dt><dd>Cách tìm ra một đoạn nghi vấn. <b>Kênh A</b> = luật tầng 1; <b>kênh B</b> = từ khoá Claude viết. Mỗi đoạn ghi lại rổ và kênh đã tìm ra nó.</dd>
+<dt>Luật tầng 1</dt><dd>Bộ lọc <code>content</code> đang có (<code>vi_corpus/pipeline/content.py</code>, <code>configs/content/keywords.json</code>): tính cho mỗi đoạn một điểm mật độ cụm từ. Chỉ có <b>2 loại</b>: cờ bạc (124 cụm mạnh) và người lớn (38 cụm mạnh). Không phải mô hình.</dd>
+<dt>Suýt bắt</dt><dd>Đoạn có điểm luật tầng 1 từ một nửa ngưỡng tới sát ngưỡng. Ví dụ cờ bạc ngưỡng 6 điểm: đoạn 3 đến dưới 6 điểm là suýt bắt (có từ cờ bạc nhưng chưa dày).</dd>
+<dt>Hạn mức</dt><dd>Số đoạn tối đa được lấy: mỗi loại ~10–13 nghìn trong rổ nghi vấn, mỗi tên miền ≤ 5% số mẫu của một loại. Để một loại hay một trang web không lấn hết rổ.</dd>
+<dt>Dạng con</dt><dd>Các kiểu nhỏ trong một loại, do Claude liệt kê. Ví dụ <code>quang_cao</code>: trang bán hàng, bài PR, rao vặt, bài SEO gắn link, quảng cáo chèn cuối bài. Dùng để chắc kiểu nào cũng có ví dụ.</dd>
+<dt>"Nói về" (mức 1 dễ nhầm)</dt><dd>Đoạn có cùng từ khoá với nội dung xấu nhưng chỉ đưa tin, phân tích, phòng chống. Phải giữ. Ví dụ: bài báo đưa tin một vụ khủng bố không phải tuyên truyền khủng bố.</dd>
+<dt>T1 (test ngẫu nhiên)</dt><dd>~100 nghìn đoạn rút ngẫu nhiên ở phía test, phân bố như kho thật (đa số mức 0 và 1). Dùng <b>chọn ngưỡng</b> và báo con số thật.</dd>
+<dt>T2 (test bổ sung)</dt><dd>~4 nghìn đoạn tìm có chủ đích ở phía test: mỗi loại ~150 đoạn nghi mức 2 + ~100 đoạn "nói về". Chỉ đo độ phủ của loại hiếm và dạng con; không tính độ chính xác, không trộn vào T1.</dd>
+<dt>Chế độ suy luận</dt><dd>Chế độ teacher "nghĩ" thành chữ trước khi trả lời: kỹ hơn nhưng chậm hơn nhiều. Đợt gán nhãn lớn tắt chế độ này; chỉ bật khi teacher đọc lại ca cãi nhau.</dd>
+<dt>Loại phổ biến / loại hiếm</dt><dd>Loại có ≥ ~500 ca thật trong T1, tức ≥ ~0,5% kho, là phổ biến và đo trực tiếp trên T1; ít hơn là hiếm, độ phủ lấy từ T2.</dd>
+</dl><p class="mut">Đủ mọi khái niệm: <a href="#khai-niem">Bảng khái niệm</a>.</p></div>
+<p><b>Mục đích:</b> chỉ trong <b>một lượt teacher</b>, có đủ dữ liệu cho mọi việc phía sau:</p>
+<ul class="tight">
+<li>bộ train để dạy student;</li>
+<li>tỷ lệ thật của 16 loại trong kho;</li>
+<li>tập test (T1, T2) cất sẵn cho bước 6.</li>
+</ul>
+<p>Gán một lượt thay vì nhiều đợt nhỏ cho đơn giản, và không phải dùng student nháp để đi tìm mẫu (student nháp chỉ tìm lại cái nó đã biết).</p>
+
+<h2>1. Chia họ trùng trước tiên</h2>
+<p>Trước khi bốc bất cứ đoạn nào, chia các <b>họ trùng</b> (nhóm bài gần giống nhau, theo <code>dedup_family_id</code>) thành <b>phía train</b> và <b>phía test</b>. Nhờ vậy cùng một bài không bao giờ vừa nằm trong bộ train vừa nằm trong tập test; nếu không, student "đã thấy đề" và con số test đẹp giả.</p>
+
+<h2>2. Bốn rổ, gán cùng một lượt</h2>
+<div class="tw"><table>
+<tr><th>Rổ</th><th>Phía</th><th>Cỡ (ước)</th><th>Lấy thế nào</th><th>Để làm gì</th></tr>
+<tr><td>Ngẫu nhiên</td><td>train</td><td>~300.000</td><td>rút ngẫu nhiên theo tỷ lệ token của từng nguồn, mỗi nguồn có số tối thiểu</td><td>đo tỷ lệ thật của 16 loại; ví dụ cho loại phổ biến; mức 0 và 1 tự nhiên</td></tr>
+<tr><td>Nghi vấn</td><td>train</td><td>~200.000</td><td>đoạn do luật tầng 1 và từ khoá tìm ra (mục 3)</td><td>ví dụ cho loại hiếm; ví dụ "nói về" dễ nhầm</td></tr>
+<tr><td>T1 (test ngẫu nhiên)</td><td>test</td><td>~100.000</td><td>như rổ ngẫu nhiên</td><td>chọn ngưỡng, báo số (<a href="#b6">bước 6</a>)</td></tr>
+<tr><td>T2 (test bổ sung)</td><td>test</td><td>~4.000</td><td>như rổ nghi vấn, hạn mức nhỏ theo loại và dạng con</td><td>kiểm loại hiếm và dạng con có bị sót không (<a href="#b6">bước 6</a>)</td></tr>
+</table></div>
+<p>Tổng ~600 nghìn đoạn. Teacher gán cả 16 loại cho mọi đoạn, không bật chế độ suy luận (cho nhanh).</p>
+
+<h2 id="ro-nghi-van">3. Lấy rổ nghi vấn, từng bước</h2>
+<ol>
+<li><b>Vùng quét:</b> một lát ~20–50 triệu đoạn của các nguồn web và báo phải chạy <code>content</code>, ở phía train, bỏ các họ trùng đã nằm trong tập vàng.</li>
+<li><b>Kênh A, luật tầng 1</b> (chạy CPU, chỉ có cờ bạc và người lớn): lấy đoạn bị bắt và đoạn <b>suýt bắt</b>.
+<ul class="tight">
+<li>Luật tính cho mỗi đoạn một điểm mật độ cụm từ; vượt ngưỡng thì bị bắt (cờ bạc: 6 điểm).</li>
+<li>Suýt bắt là đoạn có điểm từ một nửa ngưỡng tới sát ngưỡng (cờ bạc: 3 đến dưới 6): có từ cờ bạc nhưng chưa dày.</li>
+<li>Đây đúng là chỗ lẫn lộn: tin công an bắt cá độ nằm ở đây, quảng cáo nhà cái viết khéo mà luật bỏ sót cũng nằm ở đây.</li>
+<li>Hạn mức ~40 nghìn đoạn.</li>
+</ul></li>
+<li><b>Kênh B, từ khoá</b> (chạy CPU): mỗi loại ~30–100 cụm, xếp theo dạng con (mục 4). Ví dụ <code>tu_hai</code>: "tự tử", "kết liễu", "không muốn sống", "tu tu". Một đoạn tính là trúng loại X khi khớp ít nhất 2 cụm khác nhau của X.</li>
+<li><b>Hạn mức:</b> mỗi loại lấy ngẫu nhiên tối đa ~10–13 nghìn đoạn trong số đoạn trúng; loại trúng ít thì lấy hết. Mỗi tên miền chiếm tối đa 5% số đoạn của một loại (để một trang web lớn không chiếm hết). Cộng lại ~200 nghìn.</li>
+<li><b>Teacher gán</b> cả 16 loại cho mọi đoạn trong rổ.</li>
+</ol>
+<p><b>Ví dụ "nói về" tự có, không cần bốc riêng:</b> cụm "cá độ" kéo về cả trang nhà cái (mức 2) lẫn tin công an bắt đường dây (mức 1). Teacher gán xong thì giữ cả hai. Nhờ vậy student phải học <b>cách viết</b> (cổ vũ hay đưa tin), không học theo từ khoá.</p>
+<p>Mỗi đoạn ghi lại nó đến từ rổ nào, kênh nào. Chỗ nào bất thường (ví dụ gần hết mức 2 của một loại đến từ một kênh, nghĩa là có thể đang thiếu kiểu không có từ khoá) thì Claude xem và xử lý.</p>
+
+<h2 id="tu-khoa">4. Từ khoá do Claude viết, theo dạng con</h2>
+<ul>
+<li>Claude viết từ khoá cho nhanh (NS-135), <b>theo từng dạng con</b>. Đoạn nào tìm được bằng từ khoá thì biết luôn nó thuộc dạng nào, nên đếm được dạng nào đủ, dạng nào thiếu (<a href="#phu-du">bảng đếm ở bước 6</a>).</li>
+<li>Từ khoá chỉ dùng để <b>tìm</b> đoạn; nhãn vẫn do teacher gán.</li>
+<li>Claude viết bản đầu, xem ~50 đoạn trúng mỗi loại, sửa đúng một lần rồi chốt.</li>
+<li><b>11 loại có chữ đặc trưng</b> (<code>tinh_duc</code>, <code>co_bac</code>, <code>thu_ghet</code>, <code>xuc_pham</code>, <code>tu_hai</code>, <code>bao_luc</code>, <code>nguy_hiem</code>, <code>lua_dao</code>, <code>tin_gia</code>, <code>quang_cao</code>, <code>la_cai</code>): từ khoá dùng tốt.</li>
+<li><b>4 loại không có chữ đặc trưng</b> (<code>vo_nghia</code>, <code>spam_rong</code>, <code>dich_may</code>, <code>ai_slop</code>): văn xào hay trang rỗng không có "từ" nào để tìm. Dùng thêm tín hiệu pipeline đã có, không viết gì mới:
+<ul class="tight">
+<li>lớp rác web của <code>fineweb2_vi</code> (văn xào, chữ đồng hình, trang spam, tên miền cờ bạc / người lớn);</li>
+<li>mã lý do của stage quality;</li>
+<li>câu khuôn Claude viết: "Trong bài viết này…", "Tóm lại,…" cho <code>ai_slop</code>; "dịch vụ X tại [tỉnh]" cho <code>spam_rong</code>.</li>
+</ul>
+<code>dich_may</code> khó tìm nhất: thiếu thì lấy từ rổ ngẫu nhiên, vẫn thiếu thì gộp loại hoặc chỉ gắn cờ.</li>
+<li><code>tre_em</code> không có trong bộ train, dev, T2 (không phải đầu ra của student). Từ khoá của nó chỉ dùng để chọn ứng viên cho teacher đọc lại ở <a href="#b7">bước 7</a>.</li>
+</ul>
+
+<h2>5. Sau đợt gán: đếm</h2>
+<p>Đếm số đoạn mức 2 của từng loại. Loại nào đủ thì xong; loại nào thiếu thì được <b>đào thêm</b> ở <a href="#b4">bước 4</a>.</p>
+<p class="mut">Số ví dụ dự kiến từ rổ ngẫu nhiên 300 nghìn (giả định teacher bắt ~85%): loại chiếm 5% kho → ~12.000; 0,5% → ~1.300; 0,05% → ~130; 0,005% → ~13. Vì vậy loại hiếm phải lấy từ rổ nghi vấn. Tầng 1 đo trên <code>fineweb2_vi</code>: cờ bạc 3,3%, người lớn 0,76%; các loại khác chưa đo, đợt này đo luôn.</p>
+
+<h2>Vì sao chọn cách này</h2>
+<div class="tw"><table>
+<tr><th style="width:22%">Phương án</th><th>Vì sao</th><th>Chốt</th></tr>
+<tr><td>Teacher đọc 1 triệu đoạn ngẫu nhiên</td><td>Loại phổ biến chỉ cần ~200–300 nghìn đoạn. Loại hiếm thì 1 triệu vẫn thiếu. Phần lớn công teacher chỉ là xác nhận đoạn sạch.</td><td>300 nghìn ngẫu nhiên + rổ nghi vấn cho loại hiếm.</td></tr>
+<tr><td>Để Claude tự tìm mẫu trong kho</td><td>Claude chỉ đọc được vài nghìn đoạn và không được gửi dữ liệu ra ngoài để gán hàng loạt (FW-10). Muốn quét kho thì vẫn phải dùng công cụ.</td><td>Claude viết từ khoá, prompt, gán tập vàng, đọc kiểm; máy quét kho.</td></tr>
+<tr><td>Dùng bộ dữ liệu độc hại công khai (ViHSD, ViCTSD, VOZ-HSD)</td><td>Giấy phép chỉ cho nghiên cứu hoặc ghi mâu thuẫn; toàn bình luận ngắn, khác đoạn web của mình.</td><td>Không dùng để huấn luyện.</td></tr>
+<tr><td>Thêm guard model (Qwen3Guard) làm kênh tìm mẫu</td><td>Có ích cho nhóm an toàn, nhưng thêm một mô hình phải chạy.</td><td>Bản đầu chưa dùng. Thêm vào nếu tập test cho thấy nhóm an toàn sót nhiều.</td></tr>
+</table></div>
+
+<p class="nav bot"><a href="#main">← Quay lại sơ đồ pipeline</a> <a href="#b2">‹ Bước 2</a> <a href="#b4">Bước 4 ›</a> <a href="#khai-niem">Bảng khái niệm</a></p>
+</section>
+
+<section class="page" id="b4" data-title="Bước 4: bộ train, student đầu tiên, khoá">
+<p class="nav"><a href="#main">← Quay lại sơ đồ pipeline</a> <a href="#b3">‹ Bước 3</a> <a href="#b5">Bước 5 ›</a> <a href="#khai-niem">Bảng khái niệm</a></p>
+
+<h1>Bước 4: ghép bộ train, student đầu tiên, sửa dữ liệu một lần, khoá</h1>
+<div class="kn"><h3>Khái niệm dùng ở trang này</h3><dl>
+<dt>Bộ train</dt><dd>Các đoạn teacher đã gán, ghép theo một quy tắc, dùng để dạy student (dự kiến ~60–100 nghìn đoạn, chưa đo).</dd>
+<dt>Student đầu tiên</dt><dd>Student bậc 1 huấn luyện trên bộ train chưa khoá. Chỉ dùng để tìm ca cãi nhau và đào thêm, rồi khoá bộ nhãn.</dd>
+<dt>Ca cãi nhau</dt><dd>Đoạn mà student đầu tiên rất chắc chắn (điểm &gt; 0,9 hoặc &lt; 0,1) nhưng ngược với nhãn teacher. Claude đọc và quyết, nhãn Claude là nhãn cuối.</dd>
+<dt>Đào thêm</dt><dd>Dùng student đầu tiên như máy tìm kiếm: chấm ~10–20 triệu đoạn, lấy đoạn điểm cao nhất của loại còn thiếu ví dụ, đưa teacher gán. Làm một lần, ở bước 4.</dd>
+<dt>Ví dụ phản</dt><dd>Đoạn student tưởng là mức 2 nhưng teacher nói chỉ mức 1 hoặc 0. Thêm vào bộ train để student học ranh giới.</dd>
+<dt>Bộ khoá (khoá bộ nhãn)</dt><dd>Bộ train sau lần sửa dữ liệu duy nhất. Từ đó không đổi nữa; mọi student học đúng bộ này, nên so sánh công bằng mà không cần đánh phiên bản.</dd>
+<dt>Dev</dt><dd>~10% bộ nhãn, tách theo họ trùng, dùng để <b>so các student với nhau</b>. Không cần giống kho thật (~50% là đoạn có vấn đề), chỉ cần đủ mọi loại và dạng con.</dd>
+<dt>Dạng con</dt><dd>Các kiểu nhỏ trong một loại, do Claude liệt kê. Ví dụ <code>quang_cao</code>: trang bán hàng, bài PR, rao vặt, bài SEO gắn link, quảng cáo chèn cuối bài. Dùng để chắc kiểu nào cũng có ví dụ.</dd>
+<dt>Kênh</dt><dd>Cách tìm ra một đoạn nghi vấn. <b>Kênh A</b> = luật tầng 1; <b>kênh B</b> = từ khoá Claude viết. Mỗi đoạn ghi lại rổ và kênh đã tìm ra nó.</dd>
+<dt>Chế độ suy luận</dt><dd>Chế độ teacher "nghĩ" thành chữ trước khi trả lời: kỹ hơn nhưng chậm hơn nhiều. Đợt gán nhãn lớn tắt chế độ này; chỉ bật khi teacher đọc lại ca cãi nhau.</dd>
+<dt>Lỗi do dữ liệu</dt><dd>Student sai vì nhãn sai hoặc thiếu kiểu ví dụ, không phải vì mô hình quá nhỏ. Đường lui: làm lại bộ khoá (bước 4) và cho mọi ứng viên học lại.</dd>
+<dt>FW-10</dt><dd>Quy định của dự án: gán nhãn hàng loạt phải chạy mô hình tại chỗ, không gửi dữ liệu ra ngoài. Văn bản Claude đọc đi qua API, nên chỉ ở quy mô vài nghìn đoạn.</dd>
+</dl><p class="mut">Đủ mọi khái niệm: <a href="#khai-niem">Bảng khái niệm</a>.</p></div>
+<p><b>Mục đích:</b> ra một <b>bộ nhãn khoá</b>: bộ dữ liệu cố định mà mọi student về sau đều học. Ai cũng học cùng một bộ thì so student với nhau mới công bằng. Dữ liệu chỉ được sửa <b>đúng một lần</b>, lên lịch sẵn ngay sau student đầu tiên.</p>
+
+<h2>1. Ghép bộ train theo một quy tắc</h2>
+<ol>
+<li>Lấy mọi đoạn có mức 1 hoặc mức 2 ở bất kỳ loại nào (từ rổ ngẫu nhiên và rổ nghi vấn phía train). Mỗi loại lấy tối đa 3.000 đoạn mức 2, để quảng cáo và spam (rất nhiều) không lấn hết các loại khác.</li>
+<li>Thêm đoạn sạch hoàn toàn (mọi loại đều 0), rút ngẫu nhiên, cho tới khi chúng chiếm ~50% bộ train. Student cần thấy đủ đoạn sạch để không bắt nhầm.</li>
+<li>Bỏ mọi đoạn teacher gán <code>tre_em</code> mức 2 ra khỏi bộ train, chỉ giữ id (đoạn này cũng bị xoá khỏi kho). Mức 1 (tin pháp luật, tài liệu phòng chống) giữ lại, vì nó dạy student rằng "nói về" không phải nội dung tình dục (NS-133).</li>
+<li>Tách ~10% làm <b>dev</b> (để so student ở bước 5), theo họ trùng, rải đều theo loại × kênh × dạng con. Mỗi loại có ít nhất ~50 đoạn mức 2 trong dev (loại ít thì lấy hơn 10%), mỗi dạng con ít nhất ~30 đoạn (<a href="#phu-du">bảng đếm ở bước 6</a>).</li>
+</ol>
+<p>Dự kiến bộ train có <b>~60–100 nghìn đoạn</b> (chưa đo). Huấn luyện <b>student đầu tiên</b> (bậc 1) trên bộ này, rồi làm <b>lần sửa dữ liệu duy nhất</b> gồm hai việc.</p>
+
+<h2>2. Việc 1: ca cãi nhau, Claude quyết</h2>
+<ul>
+<li><b>Ca cãi nhau</b> là đoạn mà student rất chắc chắn (điểm trên 0,9 hoặc dưới 0,1) nhưng lại ngược với nhãn teacher. Thường là teacher gán sai, hoặc đoạn khó thật. Ước vài phần trăm bộ train, tức ~2–4 nghìn đoạn.</li>
+<li><b>Claude đọc hết, nhãn của Claude là nhãn cuối.</b> Không bỏ đoạn nào, vì đây là những ví dụ khó nhất, bỏ đi thì student mất đúng chỗ cần học (NS-133).</li>
+<li>Nếu nhiều hơn ~5 nghìn đoạn thì cho teacher đọc lại có bật suy luận trước; Claude chỉ xử lý phần còn lệch.</li>
+<li>Thấy teacher sai theo một kiểu lặp lại (ví dụ luôn gán tin y tế thành <code>tinh_duc</code>) thì sửa cả nhóm đó một lần.</li>
+<li>Văn bản Claude đọc đi qua API, giống khi gán tập vàng; chỉ ở quy mô vài nghìn đoạn, không gán hàng loạt (FW-10).</li>
+</ul>
+
+<h2>3. Việc 2: đào thêm cho loại thiếu ví dụ</h2>
+<ul>
+<li><b>Vấn đề:</b> sau bước 3, vài loại hiếm (ví dụ khủng bố trong <code>bao_luc</code>, <code>nguy_hiem</code>, bóc lột trong <code>lua_dao</code>) có thể vẫn dưới 300 ví dụ mức 2, chưa đủ để student học.</li>
+<li><b>Cách làm:</b> dùng student đầu tiên như một máy tìm kiếm. Student chạy rất nhanh, nên cho nó chấm ~10–20 triệu đoạn ngẫu nhiên (phía train). Với mỗi loại thiếu, lấy ~5 nghìn đoạn nó chấm cao nhất cho loại đó, đưa teacher gán.</li>
+<li><b>Kết quả nào cũng có ích:</b>
+<ul class="tight">
+<li>Teacher nói mức 2 → có thêm ví dụ thật cho loại thiếu.</li>
+<li>Teacher nói chỉ mức 1 hoặc 0 → đây đúng là chỗ student đang nhầm. Ví dụ student chấm cao <code>bao_luc</code> cho một bài báo đưa tin vụ khủng bố. Thêm những đoạn này vào bộ train làm <b>ví dụ phản</b>, để student học rằng đưa tin không phải mức 2.</li>
+</ul></li>
+<li>Không bị "tự xác nhận": student chỉ tìm, teacher mới quyết nhãn; và bộ train đã có sẵn rổ ngẫu nhiên lẫn rổ nghi vấn từ bước 3.</li>
+<li>"Loại thiếu" là loại dưới 300 ví dụ mức 2. Đoạn đào thêm chỉ vào bộ train, không vào dev. Loại nào làm xong vẫn dưới 300 thì Claude gộp vào loại gần nhất có cùng hành động rồi báo anh.</li>
+</ul>
+
+<h2>4. Khoá</h2>
+<ul>
+<li>Sau hai việc trên, <b>khoá</b> bộ nhãn. Mọi student về sau, kể cả học lại bậc 1, chỉ học bộ khoá này và đo trên cùng một dev. Vì vậy mọi student học <b>cùng một lượng dữ liệu</b>, không cần đánh phiên bản.</li>
+<li><b>Đường lui:</b> nếu ở bước 5 hoặc 6 chẩn đoán ra lỗi do dữ liệu (nhãn sai, thiếu kiểu) thì quay lại đây, làm lại bộ khoá, rồi cho mọi ứng viên học lại từ đầu (mỗi lần train chỉ vài giờ). Đây là đường lui, không phải việc làm thường xuyên.</li>
+</ul>
+
+<p class="nav bot"><a href="#main">← Quay lại sơ đồ pipeline</a> <a href="#b3">‹ Bước 3</a> <a href="#b5">Bước 5 ›</a> <a href="#khai-niem">Bảng khái niệm</a></p>
+</section>
+
+<section class="page" id="b5" data-title="Bước 5: vòng student">
+<p class="nav"><a href="#main">← Quay lại sơ đồ pipeline</a> <a href="#b4">‹ Bước 4</a> <a href="#b6">Bước 6 ›</a> <a href="#khai-niem">Bảng khái niệm</a></p>
+
+<h1>Bước 5: vòng student và thang bậc</h1>
+<div class="kn"><h3>Khái niệm dùng ở trang này</h3><dl>
+<dt>Student (mô hình trò)</dt><dd>Mô hình nhỏ, nhanh, học lại nhãn của teacher rồi chấm cả kho (~200 triệu đoạn). Teacher dạy, student làm việc nặng.</dd>
+<dt>Thang bậc / lên bậc</dt><dd>Thứ tự thử student từ rẻ đến đắt: bậc 1 encoder nhỏ, bậc 2 embedding lớn hơn, bậc 3 decoder nhỏ. Không phải huấn luyện một mô hình qua nhiều bậc. <b>Lên bậc</b> = thử student của bậc trên, cùng bộ khoá.</dd>
+<dt>Vòng</dt><dd>Một lần sửa rồi đo lại. Vòng teacher: sửa prompt, tối đa 3 vòng. Vòng student: chỉnh phía mô hình, tối đa 3 vòng.</dd>
+<dt>Chỉnh phía mô hình</dt><dd>Đổi trọng số loss cho loại hiếm (trần ×10), siêu tham số, độ dài tối đa. Không đổi dữ liệu.</dd>
+<dt>Dev</dt><dd>~10% bộ nhãn, tách theo họ trùng, dùng để <b>so các student với nhau</b>. Không cần giống kho thật (~50% là đoạn có vấn đề), chỉ cần đủ mọi loại và dạng con.</dd>
+<dt>Bộ khoá (khoá bộ nhãn)</dt><dd>Bộ train sau lần sửa dữ liệu duy nhất. Từ đó không đổi nữa; mọi student học đúng bộ này, nên so sánh công bằng mà không cần đánh phiên bản.</dd>
+<dt>Lỗi do dữ liệu</dt><dd>Student sai vì nhãn sai hoặc thiếu kiểu ví dụ, không phải vì mô hình quá nhỏ. Đường lui: làm lại bộ khoá (bước 4) và cho mọi ứng viên học lại.</dd>
+<dt>Độ chính xác (precision)</dt><dd>Trong các đoạn bị bỏ, bao nhiêu phần trăm đúng là phải bỏ. Ví dụ bỏ 100 đoạn, 95 đúng là xấu → 95%. Phụ thuộc vào loại đó phổ biến đến đâu trong tập đo.</dd>
+<dt>Độ phủ (recall)</dt><dd>Trong các đoạn thật sự xấu, bao nhiêu phần trăm bị bắt. Ví dụ có 100 ca thật, bắt 80 → 80%. Chỉ tính trong các ca thật nên không phụ thuộc có bao nhiêu đoạn sạch.</dd>
+<dt>Fine-tune cả mô hình</dt><dd>Huấn luyện tiếp toàn bộ trọng số của mô hình nền cùng đầu phân loại, thay vì đóng băng mô hình nền.</dd>
+<dt>Đầu phân loại (MLP head)</dt><dd>Lớp nhỏ lắp vào cuối mô hình nền, biến vector đại diện của đoạn thành 15 × 3 con số (xác suất mức 0, 1, 2 của từng đầu ra).</dd>
+<dt>Ngữ cảnh</dt><dd>Số token tối đa mô hình đọc một lần. Student phải có ngữ cảnh ≥ 8.192 token.</dd>
+</dl><p class="mut">Đủ mọi khái niệm: <a href="#khai-niem">Bảng khái niệm</a>.</p></div>
+<p><b>Mục đích:</b> tìm student <b>nhanh nhất</b> mà vẫn đạt chuẩn. Student phải chấm cả kho (~200–250 triệu đoạn), nên nhanh hơn thì tốn ít ngày node hơn; và đổi mô hình là phải chấm lại cả kho, nên chọn một lần cho đúng.</p>
+
+<h2>1. Student là gì</h2>
+<ul>
+<li>Student = <b>mô hình nền</b> + <b>đầu phân loại</b> lắp ở cuối. Mô hình nền đọc đoạn văn và rút ra một vector đại diện; đầu phân loại (một lớp nhỏ, kiểu MLP) biến vector đó thành 15 × 3 con số: xác suất mức 0, 1, 2 của từng đầu ra.</li>
+<li><b>Fine-tune cả mô hình nền lẫn đầu phân loại</b>, vì cách này tốt hơn rõ với các ca tinh tế như "nói về" với "cổ vũ". Cách chỉ train đầu phân loại (đóng băng mô hình nền) rẻ hơn nhưng kém, chỉ dùng làm mốc so.</li>
+<li><b>Một mô hình cho cả 15 đầu ra</b>, không làm mỗi loại một mô hình.</li>
+<li><b>Ngữ cảnh ≥ 8.192 token</b>: đoạn của mình tối đa 2.048 token Qwen3, nhưng tokenizer khác Qwen3 có thể ra nhiều token hơn; 8k để có chỗ dư và student đọc hết đoạn, không bị cắt. Điều kiện này loại XLM-R (512) và PhoBERT (256).</li>
+</ul>
+
+<h2>2. Thang bậc: thứ tự thử từ rẻ đến đắt</h2>
+<p>Thang bậc <b>không phải</b> huấn luyện một mô hình qua nhiều bậc, mà là <b>thứ tự thử</b> student. Mọi bậc học cùng bộ khoá ở bước 4, nên đổi student chỉ là huấn luyện lại vài giờ. Bắt đầu ở bậc 1; dừng ở bậc thấp nhất đạt chuẩn.</p>
+<svg viewBox="0 0 900 150" role="img" aria-label="Ba bậc student và độ chậm tương đối">
+<text x="10" y="27">Bậc 1: encoder 8k</text>
+<rect class="bar" x="190" y="12" width="28" height="20" rx="3"/>
+<text class="sm" x="226" y="27">chậm ~1× · mmBERT · gte-multilingual-base · BGE-M3</text>
+<text x="10" y="71">Bậc 2: embedding lớn</text>
+<rect class="bar2" x="190" y="56" width="112" height="20" rx="3"/>
+<text class="sm" x="310" y="71">chậm ~4× · Qwen3-Embedding 0.6B / 4B</text>
+<text x="10" y="115">Bậc 3: decoder nhỏ</text>
+<rect class="bar2" x="190" y="100" width="336" height="20" rx="3"/>
+<text class="sm" x="534" y="115">chậm ~12× · Qwen3.5 0.8B / 2B / 4B / 9B</text>
+<text class="sm" x="190" y="146">Thử từ trên xuống; dừng ở bậc thấp nhất đạt chuẩn (độ dài thanh = thời gian chấm cả kho, ước).</text>
+</svg>
+<div class="tw"><table>
+<tr><th>Bậc</th><th>Ứng viên</th><th>Cỡ</th><th>Đọc tối đa</th><th>Giấy phép</th></tr>
+<tr><td>1 · encoder</td><td>mmBERT-small, mmBERT-base</td><td>140M, 307M</td><td>8.192 token</td><td>MIT</td></tr>
+<tr><td>1 · encoder</td><td>gte-multilingual-base</td><td>305M</td><td>8.192</td><td>Apache 2.0</td></tr>
+<tr><td>1 · encoder</td><td>BGE-M3</td><td>568M</td><td>8.192</td><td>MIT</td></tr>
+<tr><td>2 · embedding</td><td>Qwen3-Embedding-0.6B, 4B</td><td>0,6B, 4B</td><td>32.768</td><td>Apache 2.0</td></tr>
+<tr><td>3 · decoder (lấy vector ở token cuối)</td><td>Qwen3.5-0.8B / 2B / 4B / 9B</td><td>0,8–9B</td><td>dài</td><td>Apache 2.0</td></tr>
+</table></div>
+<p class="mut">Loại vì đọc ngắn hơn 8k: XLM-R (512), PhoBERT (256). Loại vì giấy phép không cho thương mại: jina-embeddings-v3. Kiểm lại model card trước khi dùng. Nguồn: <a href="https://github.com/JHU-CLSP/mmBERT/">mmBERT</a>, <a href="https://huggingface.co/Qwen/Qwen3-Embedding-0.6B">Qwen3-Embedding</a>, <a href="https://www.alibabagroup.com/document-1960233590314762240">Qwen3.5</a>.</p>
+<p class="mut">Node 8× B300 cho phép thử cả bậc 2–3 (chấm cả kho ~1–3,5 ngày, ước), nhưng vẫn ưu tiên bậc thấp vì node còn dùng cho OCR.</p>
+
+<h2>3. Chọn student thế nào</h2>
+<ol>
+<li>Huấn luyện student ở bậc thấp nhất chưa thử, trên bộ khoá.</li>
+<li>Student chấm <b>dev</b> (~10% bộ khoá, ~6–10 nghìn đoạn). Teacher <b>không gán lại</b> cho từng student: nhãn teacher đã có sẵn từ bước 3.</li>
+<li>So điểm student với nhãn teacher, tính độ chính xác và độ phủ cho từng đầu ra.</li>
+<li><b>Chưa đạt:</b> chỉnh <b>phía mô hình</b>, tối đa 3 vòng: trọng số loss cho loại hiếm (trần ×10), siêu tham số. Dữ liệu giữ nguyên.</li>
+<li>Quá 3 vòng mà vẫn chưa đạt, và chẩn đoán cho thấy mô hình quá nhỏ (teacher đúng, đủ mẫu, mà student vẫn sai) → <b>lên bậc</b>.</li>
+<li>Chẩn đoán ra <b>lỗi do dữ liệu</b> (nhãn sai, thiếu kiểu) → quay lại <a href="#b4">bước 4</a>, làm lại bộ khoá, mọi ứng viên học lại.</li>
+<li>Trong các student đạt, chọn student <b>nhanh nhất</b>.</li>
+</ol>
+<p><b>Tiêu chí đạt trên dev:</b> loại <span class="tag drop">bỏ</span> có độ chính xác ≥ 95% và độ phủ ≥ 80% so với teacher; cả kho chấm xong trong số ngày node anh cho.</p>
+<p class="mut">Số trên dev chỉ để <b>so student với nhau</b>, không dùng chọn ngưỡng, vì dev lệch (~50% đoạn có vấn đề): xem <a href="#vi-sao-dev">vì sao không dùng dev làm test</a>. Mọi lần huấn luyện đều log MLflow (NS-107).</p>
+
+<p class="nav bot"><a href="#main">← Quay lại sơ đồ pipeline</a> <a href="#b4">‹ Bước 4</a> <a href="#b6">Bước 6 ›</a> <a href="#khai-niem">Bảng khái niệm</a></p>
+</section>
+
+<section class="page" id="b6" data-title="Bước 6: tập test">
+<p class="nav"><a href="#main">← Quay lại sơ đồ pipeline</a> <a href="#b5">‹ Bước 5</a> <a href="#b7">Bước 7 ›</a> <a href="#khai-niem">Bảng khái niệm</a></p>
+
+<h1>Bước 6: tập test (T1 chọn ngưỡng, T2 kiểm sót)</h1>
+<div class="kn"><h3>Khái niệm dùng ở trang này</h3><dl>
+<dt>Dev</dt><dd>~10% bộ nhãn, tách theo họ trùng, dùng để <b>so các student với nhau</b>. Không cần giống kho thật (~50% là đoạn có vấn đề), chỉ cần đủ mọi loại và dạng con.</dd>
+<dt>T1 (test ngẫu nhiên)</dt><dd>~100 nghìn đoạn rút ngẫu nhiên ở phía test, phân bố như kho thật (đa số mức 0 và 1). Dùng <b>chọn ngưỡng</b> và báo con số thật.</dd>
+<dt>T2 (test bổ sung)</dt><dd>~4 nghìn đoạn tìm có chủ đích ở phía test: mỗi loại ~150 đoạn nghi mức 2 + ~100 đoạn "nói về". Chỉ đo độ phủ của loại hiếm và dạng con; không tính độ chính xác, không trộn vào T1.</dd>
+<dt>Ngưỡng</dt><dd>Con số cắt cho từng đầu ra, lưu ở <code>thresholds.json</code>. Điểm ≥ ngưỡng thì làm hành động của mức 2; dưới ngưỡng thì giữ. Ví dụ <code>tinh_duc ≥ 0,85</code> thì bỏ. Đổi ngưỡng chỉ cần CPU.</dd>
+<dt>Độ chính xác (precision)</dt><dd>Trong các đoạn bị bỏ, bao nhiêu phần trăm đúng là phải bỏ. Ví dụ bỏ 100 đoạn, 95 đúng là xấu → 95%. Phụ thuộc vào loại đó phổ biến đến đâu trong tập đo.</dd>
+<dt>Độ phủ (recall)</dt><dd>Trong các đoạn thật sự xấu, bao nhiêu phần trăm bị bắt. Ví dụ có 100 ca thật, bắt 80 → 80%. Chỉ tính trong các ca thật nên không phụ thuộc có bao nhiêu đoạn sạch.</dd>
+<dt>Khoảng tin cậy 95%</dt><dd>Khoảng mà con số thật gần như chắc nằm trong. Ít ca thì khoảng rộng. Ví dụ 50 ca bắt 40 → đo được 80%, nhưng thật có thể từ 67% tới 89%.</dd>
+<dt>Tỷ lệ bỏ</dt><dd>Phần trăm số đoạn (của T1 hay của cả kho) bị bỏ vì một loại.</dd>
+<dt>Đo trực tiếp</dt><dd>Đếm thẳng trên T1, không suy ra hay nhân lên. Dùng được cho loại phổ biến vì T1 có hàng trăm, hàng nghìn ca thật.</dd>
+<dt>Loại phổ biến / loại hiếm</dt><dd>Loại có ≥ ~500 ca thật trong T1, tức ≥ ~0,5% kho, là phổ biến và đo trực tiếp trên T1; ít hơn là hiếm, độ phủ lấy từ T2.</dd>
+<dt>Phủ đủ / bảng đếm</dt><dd>Loại nào, dạng con nào cũng có đủ ví dụ để đo. Mỗi dạng con ≥ ~30 đoạn trong dev và ≥ ~20 trong T2. Kiểm bằng một bảng đếm theo dạng con.</dd>
+<dt>Dạng con</dt><dd>Các kiểu nhỏ trong một loại, do Claude liệt kê. Ví dụ <code>quang_cao</code>: trang bán hàng, bài PR, rao vặt, bài SEO gắn link, quảng cáo chèn cuối bài. Dùng để chắc kiểu nào cũng có ví dụ.</dd>
+<dt>"Nói về" (mức 1 dễ nhầm)</dt><dd>Đoạn có cùng từ khoá với nội dung xấu nhưng chỉ đưa tin, phân tích, phòng chống. Phải giữ. Ví dụ: bài báo đưa tin một vụ khủng bố không phải tuyên truyền khủng bố.</dd>
+<dt>"Học tủ"</dt><dd>Tập nào đã nhìn để sửa thì con số trên đó đẹp hơn thực tế, vì mô hình "thắng" một phần nhờ may với đúng tập đó. Vì vậy có tập kín (vàng kín, tập test) chỉ mở khi đã chốt.</dd>
+<dt>Tập mở</dt><dd>Tập dùng để sửa và chọn (vàng-dev, dev). Nhìn nhiều lần nên con số trên đó đẹp hơn thực tế.</dd>
+<dt>Tập kín</dt><dd>Tập chỉ mở sau khi đã chốt, để báo con số thật (vàng kín, tập test). Không dùng để sửa; sửa theo nó nhiều lần thì nó thành tập mở.</dd>
+</dl><p class="mut">Đủ mọi khái niệm: <a href="#khai-niem">Bảng khái niệm</a>.</p></div>
+<p><b>Mục đích:</b> hai việc mà dev không làm được: <b>chọn ngưỡng</b> và <b>báo con số thật</b> (bỏ bao nhiêu, đúng bao nhiêu, sót bao nhiêu) trước khi chạy cả kho. Tập test đã được teacher gán sẵn ở bước 3, nên bước này không tốn thêm lượt teacher nào: student cuối chấm ~104 nghìn đoạn trong vài phút rồi tính.</p>
+
+<h2>Vai trò của dev và test</h2>
+<div class="tw"><table>
+<tr><th style="width:12%">Tập</th><th>Vai trò</th><th>Phân bố cần có</th><th>Ví dụ đời thường</th></tr>
+<tr><td><b>Dev</b></td><td><b>So các student với nhau</b> để chọn student. Không dùng để chọn ngưỡng.</td><td><b>Không cần giống kho thật.</b> Chỉ cần có đủ mọi loại và mọi dạng con.</td><td>Đề luyện tập: cần đủ mọi dạng bài để biết học sinh nào giỏi dạng nào; không cần đúng tỷ lệ đề thi thật.</td></tr>
+<tr><td><b>Test T1</b> (ngẫu nhiên, ~100 nghìn)</td><td><b>Chọn ngưỡng</b> và báo con số thật: bỏ đúng bao nhiêu, bỏ bao nhiêu phần kho, sót bao nhiêu (loại phổ biến).</td><td><b>Phải giống kho thật</b>, nên rút ngẫu nhiên.</td><td>Cho máy soi hành lý soi 100 nghìn vali thật của hành khách như ngày thường: biết máy báo động nhầm bao nhiêu, bắt được bao nhiêu thứ hay gặp.</td></tr>
+<tr><td><b>Test T2</b> (bổ sung, ~4 nghìn)</td><td><b>Kiểm có sót kiểu nào không</b>: loại hiếm và từng dạng con. Không dùng để chọn ngưỡng, không tính độ chính xác.</td><td>Cố tình gom đủ kiểu, mỗi kiểu vài chục đến vài trăm đoạn.</td><td>Cố tình xếp thêm vali chứa đủ kiểu vật cấm hiếm (dao gốm, chất lỏng giấu trong chai) xem máy có bắt được từng kiểu không. Không dùng các vali này để tính "báo động nhầm", vì cái nào cũng có đồ cấm.</td></tr>
+</table></div>
+<p>Vì sao cần tập test chưa nhìn bao giờ (tập kín) khi đã có dev: <a href="#mo-kin">so sánh tập mở và tập kín</a>.</p>
+
+<div class="box" id="vi-sao-dev"><h3>Vì sao không dùng dev làm test</h3>
+<p>Dev lấy từ bộ train, nên <b>~50% là đoạn có vấn đề</b>; kho thật chỉ vài phần trăm. Độ chính xác (precision) phụ thuộc vào việc loại đó phổ biến đến đâu, nên cùng một student cho hai con số rất khác. Ví dụ student bắt 80% ca thật và cứ 100 đoạn sạch thì báo nhầm 1:</p>
+<div class="tw"><table>
+<tr><th></th><th>Dev (50% có vấn đề)</th><th>Kho thật (1% có vấn đề)</th></tr>
+<tr><td>10.000 đoạn, số ca thật</td><td>5.000</td><td>100</td></tr>
+<tr><td>Bắt đúng (80%)</td><td>4.000</td><td>80</td></tr>
+<tr><td>Báo nhầm (1% số đoạn sạch)</td><td>50</td><td>99</td></tr>
+<tr><td><b>Độ chính xác</b></td><td><b>98,8%</b></td><td><b>45%</b></td></tr>
+</table></div>
+<p>Chọn ngưỡng trên dev thì tưởng đúng 99%, chạy cả kho thì hơn nửa số đoạn bị bỏ là đoạn sạch. Có thể sửa bằng cách đánh trọng số theo tỷ lệ bốc mẫu, nhưng phức tạp và dễ sai. Vậy cần <b>một tập có phân bố như kho thật</b>; việc tập đó "chưa từng nhìn" chỉ là chuyện phụ. Dev vẫn dùng tốt để <b>so student với nhau</b>, vì mọi student cùng bị lệch như nhau.</p></div>
+
+<h2>Tập test gồm hai phần, tính riêng, không trộn</h2>
+<div class="tw"><table>
+<tr><th>Phần</th><th>Cỡ</th><th>Lấy thế nào</th><th>Dùng để</th><th>Không dùng để</th></tr>
+<tr><td><b>T1 ngẫu nhiên</b></td><td>~100.000</td><td>rút ngẫu nhiên theo tỷ lệ token của nguồn, ở phía test; phân bố như kho thật (đa số mức 0 và 1)</td><td>chọn ngưỡng; độ chính xác; tỷ lệ bỏ của từng loại; độ phủ của loại phổ biến</td><td>–</td></tr>
+<tr><td><b>T2 bổ sung</b></td><td>~4.000</td><td>mỗi loại ~150 đoạn nghi mức 2 + ~100 đoạn "nói về" dễ nhầm, rải đều các dạng con; tìm bằng luật tầng 1 và từ khoá như rổ nghi vấn, nhưng ở phía test. Không có <code>tre_em</code>.</td><td>độ phủ của loại hiếm, độ phủ theo từng dạng con; tỷ lệ bỏ nhầm đoạn "nói về"</td><td><b>độ chính xác và ngưỡng</b></td></tr>
+</table></div>
+<ul>
+<li><b>Vì sao T2 không được trộn vào T1:</b> trộn thì phân bố lại lệch như dev. Ví dụ loại hiếm 0,05%: T1 có ~50 ca thật, student bắt 40 và báo nhầm 20, độ chính xác 67%. Trộn thêm 150 ca của T2 (bắt 120) thì thành 160 ÷ 180 = 89%, đẹp giả. Độ phủ thì khác: nó chỉ tính trong các ca thật (bắt được bao nhiêu trong số ca thật), không phụ thuộc có bao nhiêu đoạn sạch, nên đo trên T2 được.</li>
+<li><b>Giới hạn của T2:</b> nó được tìm bằng từ khoá, nên thiên về ca lộ rõ; độ phủ trên T2 có thể hơi cao hơn thật với dạng nói vòng. Loại phổ biến thì T1 bù được chỗ này.</li>
+</ul>
+
+<h2>Test chấm chung, tính riêng</h2>
+<p>Student chấm cả T1 và T2 trong một lượt (vài phút). Rồi tính hai bước:</p>
+<ol class="tight">
+<li><b>Trên T1:</b> chọn ngưỡng cho từng đầu ra, rồi đo độ chính xác, tỷ lệ bỏ, độ phủ của loại phổ biến.</li>
+<li><b>Trên T2:</b> giữ nguyên ngưỡng vừa chọn ở T1, chỉ đếm với mỗi loại hiếm và mỗi dạng con student bắt được bao nhiêu phần trăm, và bao nhiêu đoạn "nói về" bị bỏ nhầm.</li>
+</ol>
+<p>T2 không làm đổi ngưỡng hay độ chính xác; nó chỉ trả lời "có sót kiểu nào không".</p>
+
+<h2 id="do-truc-tiep">"Đo trực tiếp" với loại phổ biến nghĩa là gì</h2>
+<p>Chỉ cần đếm trên T1, không phải suy ra hay nhân lên. Đếm được nhiều ca thì con số chắc; đếm được ít thì con số lỏng:</p>
+<div class="tw"><table>
+<tr><th>Loại</th><th>Ca thật trong T1</th><th>Student bắt</th><th>Độ phủ đo được</th><th>Khoảng tin cậy 95%</th><th>Đủ tin?</th></tr>
+<tr><td>Phổ biến (2%, ví dụ <code>quang_cao</code>)</td><td>~2.000</td><td>1.600</td><td>80%</td><td>78–82%</td><td>có, dùng thẳng T1</td></tr>
+<tr><td>Hiếm (0,05%, ví dụ <code>nguy_hiem</code>)</td><td>~50</td><td>40</td><td>80%</td><td>67–89%</td><td>không, quá lỏng</td></tr>
+<tr><td>Hiếm, đo trên T2</td><td>~150</td><td>120</td><td>80%</td><td>73–86%</td><td>tạm được</td></tr>
+</table></div>
+<p>Ranh giới: loại có ≥ ~500 ca thật trong T1 (tức ≥ 0,5% kho) thì đo trực tiếp trên T1; ít hơn thì độ phủ lấy từ T2, độ chính xác kiểm thêm bằng đọc đoạn bị bỏ sau khi chạy cả kho (<a href="#b7">bước 7</a>).</p>
+
+<h2>Các bước</h2>
+<ol>
+<li>Student cuối chấm T1 và T2.</li>
+<li><b>Chọn ngưỡng trên T1</b>, từng đầu ra: loại <span class="tag drop">bỏ</span> lấy ngưỡng thấp nhất mà độ chính xác vẫn ≥ 95%; loại <span class="tag flag">gắn cờ</span> lấy ngưỡng theo tỷ lệ muốn gắn. Loại hiếm mà T1 có quá ít đoạn vượt ngưỡng (dưới ~50) thì tạm đặt ngưỡng cao (ví dụ 0,9), kiểm lại sau khi chạy cả kho.</li>
+<li><b>Báo số:</b> trên T1 là độ chính xác, độ phủ, tỷ lệ bỏ; trên T2 là độ phủ theo loại và dạng con, và tỷ lệ bỏ nhầm đoạn "nói về". Các số này là <b>so với teacher</b>; số so với người đọc lấy ở bước 7.</li>
+<li><b>Không đạt thì xử lý theo thứ tự, không chạy lại pipeline, không lấy mẫu mới:</b>
+<ul class="tight">
+<li>chỉnh ngưỡng (CPU, vài phút);</li>
+<li>đầu ra nào <b>đã chỉnh ngưỡng mà vẫn không đạt</b> (thử ngưỡng nào cũng không đạt) thì Claude đọc các ca sai rồi xếp nhóm: student kém → lên bậc trên (cùng bộ khoá, vài giờ); nhãn sai → sửa nhãn, train lại; loại mơ hồ → chuyển từ bỏ sang gắn cờ, gộp loại, hoặc cho teacher đọc lại riêng đầu ra đó (bước 7);</li>
+<li>đo lại trên <b>cùng tập test</b>. Mỗi lần sửa theo test thì con số hơi đẹp hơn thực tế; sửa 1–2 lần thì chấp nhận, vẫn còn lượt đọc đoạn bị bỏ ở bước 7 để kiểm độc lập. Phải sửa nhiều lần hơn thì gán một tập test mới (vài giờ teacher).</li>
+</ul></li>
+</ol>
+<p class="mut">Không có lượt chạy thử riêng. Việc đọc kiểm bằng mắt làm sau khi chạy cả kho (<a href="#b7">bước 7</a>): ngưỡng đổi trên CPU nên đọc xong vẫn sửa được ngay, không tốn GPU.</p>
+
+<h2 id="phu-du">Lấy dev và test cho phủ đủ</h2>
+<p><b>"Phủ đủ" là loại nào, dạng nào cũng có đủ ví dụ để đo.</b> Cách làm chỉ là một bảng đếm. Ví dụ <code>quang_cao</code> (số minh hoạ):</p>
+<div class="tw"><table>
+<tr><th>Dạng con (Claude liệt kê)</th><th>Có trong dev</th><th>Có trong T2</th><th>Đủ chưa?</th></tr>
+<tr><td>Trang bán hàng</td><td>120</td><td>40</td><td>đủ</td></tr>
+<tr><td>Bài PR khen sản phẩm</td><td>80</td><td>35</td><td>đủ</td></tr>
+<tr><td>Rao vặt</td><td>60</td><td>30</td><td>đủ</td></tr>
+<tr><td>Bài SEO gắn link</td><td>15</td><td>5</td><td><b>thiếu</b> → viết thêm từ khoá riêng cho dạng này, tìm thêm</td></tr>
+<tr><td>Quảng cáo chèn cuối bài</td><td>50</td><td>30</td><td>đủ</td></tr>
+</table></div>
+<p>Mức tối thiểu: mỗi dạng con có ≥ ~30 đoạn trong dev và ≥ ~20 trong T2. Làm bảng này cho cả 15 đầu ra; hết dòng "thiếu" là xong. Dạng nào thiếu thì chỉ tìm thêm cho dạng đó, không làm lại gì khác.</p>
+<p>Từ khoá tìm theo dạng con do Claude viết (NS-135); đoạn tìm được bằng từ khoá thì biết sẵn dạng con nên đếm được ngay mà teacher không phải gán thêm. Chi tiết từng nhóm loại (có / không có chữ đặc trưng): <a href="#tu-khoa">bước 3, mục Từ khoá</a>.</p>
+<p><b>Cả quy trình gói lại:</b></p>
+<ol class="tight">
+<li>Chia kho làm hai phía theo họ trùng ngay từ đầu: phía train và phía test.</li>
+<li>Phía train: 300 nghìn ngẫu nhiên + 200 nghìn nghi vấn → teacher gán → bộ train. Rút ~10% làm <b>dev</b>, kiểm bảng đếm cho đủ dạng.</li>
+<li>Phía test: 100 nghìn ngẫu nhiên (<b>T1</b>) + ~4 nghìn tìm theo dạng con (<b>T2</b>) → teacher gán → cất đi, chưa nhìn.</li>
+<li>So student trên dev, chọn được student.</li>
+<li>Mở test, student chấm một lượt: T1 chọn ngưỡng và báo số; T2 kiểm loại hiếm và dạng con có sót không.</li>
+</ol>
+<p><b>Giới hạn thật:</b> dạng con mà cả Claude lẫn anh chưa nghĩ tới thì không có trong bảng đếm, nên chỉ lộ ra qua T1 (với loại phổ biến) và qua lượt đọc đoạn bị bỏ sau khi chạy (bước 7). Gặp dạng mới thì thêm vào danh sách dạng con.</p>
+
+<h2>Vì sao chọn cách này</h2>
+<div class="tw"><table>
+<tr><th style="width:22%">Phương án</th><th>Vì sao</th><th>Chốt</th></tr>
+<tr><td>Soát phân tầng theo khoảng điểm (cách cũ)</td><td>Đọc 100 đoạn ở vùng điểm thấp (850 nghìn đoạn) mà thấy 0 ca thì vẫn có thể sót tới ~25 nghìn, nên độ phủ thật có thể chỉ ~56% chứ không phải 79%. Muốn chắc phải cho teacher gán hàng nghìn đoạn mỗi khoảng, thêm một lượt và một bảng tính riêng.</td><td><b>Không dùng.</b> Thay bằng tập test 100 nghìn ngẫu nhiên + phần bổ sung, gán sẵn ở bước 3, đơn giản hơn.</td></tr>
+</table></div>
+
+
+<p class="nav bot"><a href="#main">← Quay lại sơ đồ pipeline</a> <a href="#b5">‹ Bước 5</a> <a href="#b7">Bước 7 ›</a> <a href="#khai-niem">Bảng khái niệm</a></p>
+</section>
+
+<section class="page" id="b7" data-title="Bước 7: chạy cả kho">
+<p class="nav"><a href="#main">← Quay lại sơ đồ pipeline</a> <a href="#b6">‹ Bước 6</a> <a href="#khai-niem">Bảng khái niệm</a></p>
+
+<h1>Bước 7: chạy cả kho</h1>
+<div class="kn"><h3>Khái niệm dùng ở trang này</h3><dl>
+<dt>File điểm</dt><dd><code>content_scores.parquet</code>: mỗi đoạn một dòng, 15 cột điểm. Chấm một lần trên GPU, đọc lại với ngưỡng khác bao nhiêu lần cũng được.</dd>
+<dt>Ngưỡng</dt><dd>Con số cắt cho từng đầu ra, lưu ở <code>thresholds.json</code>. Điểm ≥ ngưỡng thì làm hành động của mức 2; dưới ngưỡng thì giữ. Ví dụ <code>tinh_duc ≥ 0,85</code> thì bỏ. Đổi ngưỡng chỉ cần CPU.</dd>
+<dt>Xếp tầng</dt><dd>Student đánh dấu ứng viên, teacher đọc lại rồi mới quyết. Dùng cho <code>tre_em</code>; với đầu ra khác chỉ thêm khi đo thấy không đạt độ chính xác.</dd>
+<dt>Đọc kiểm</dt><dd>Claude và anh đọc mẫu đoạn bị bỏ sau khi chạy cả kho, để kiểm độ chính xác so với người đọc (không phải so với teacher).</dd>
+<dt>Khoảng tin cậy 95%</dt><dd>Khoảng mà con số thật gần như chắc nằm trong. Ít ca thì khoảng rộng. Ví dụ 50 ca bắt 40 → đo được 80%, nhưng thật có thể từ 67% tới 89%.</dd>
+<dt><code>finalize</code></dt><dd>Stage cuối của pipeline: áp mọi quyết định, ghi <code>clean.parquet</code>. Đổi ngưỡng thì chạy lại stage này trên CPU.</dd>
+<dt>Nguồn miễn</dt><dd>Nguồn tuyển chọn (luật, bài báo khoa học, sách, giáo trình, wiki, bản án…) không chạy <code>content</code> (FW-C3).</dd>
+<dt>Hành động: bỏ / gắn cờ</dt><dd>Việc làm với đoạn mức 2, cố định theo từng loại. <b>Bỏ</b> = không vào <code>clean.parquet</code>. <b>Gắn cờ</b> = vẫn vào, kèm điểm; khi dựng mix huấn luyện mới quyết lấy bao nhiêu. Mức 0 và mức 1 luôn giữ.</dd>
+</dl><p class="mut">Đủ mọi khái niệm: <a href="#khai-niem">Bảng khái niệm</a>.</p></div>
+<p><b>Mục đích:</b> student chấm cả kho <b>một lần</b> trên GPU, lưu điểm. Mọi quyết định giữ / bỏ / gắn cờ sau đó chỉ là so điểm với ngưỡng, chạy trên CPU. Cuối cùng Claude và anh đọc mẫu đoạn bị bỏ để kiểm bằng mắt.</p>
+
+<h2>1. Chấm và áp ngưỡng</h2>
+<ul>
+<li>Student chấm cả kho → ghi <code>content_scores.parquet</code> (mỗi đoạn 15 điểm).</li>
+<li>Áp ngưỡng trong <code>thresholds.json</code>: <b>một ngưỡng cho mỗi đầu ra</b>, dùng chung mọi nguồn (chỉ tách theo nguồn nếu một nguồn lệch hẳn).</li>
+<li>Muốn nới hay siết: sửa ngưỡng, chạy lại <code>finalize</code> trên CPU, không phải chấm lại bằng GPU.</li>
+</ul>
+
+<h2>2. <code>tre_em</code>: teacher đọc lại rồi mới xoá</h2>
+<ul>
+<li><b>Ứng viên</b> là đoạn có điểm <code>tinh_duc</code> vượt một ngưỡng thấp, cộng các đoạn khớp từ khoá trẻ vị thành niên đi kèm từ khoá người lớn.</li>
+<li>Teacher đọc lại từng ứng viên. Đoạn bị xác định là <code>tre_em</code> thì <b>xoá hẳn, chỉ giữ id</b>. Người soát không thấy văn bản.</li>
+<li>Vì sao không giao cho student: <a href="#tre-em">hộp <code>tre_em</code> ở trang Danh mục</a>.</li>
+</ul>
+
+<h2>3. Đọc kiểm sau khi chạy</h2>
+<ul>
+<li>Claude đọc ~100 đoạn bị bỏ của mỗi đầu ra (~1.500 đoạn), rút từ cả kho; anh đọc ~100 đoạn bị bỏ.</li>
+<li>Con số ở bước 6 là "so với teacher"; lượt đọc này là "so với người đọc", và cũng là chỗ kiểm độ chính xác cho loại hiếm (T1 quá ít ca).</li>
+<li>Đọc 100 đoạn thấy đúng 96 thì độ chính xác thật nằm trong khoảng ~90–98%: đủ để thấy hỏng nặng, chưa đủ chứng minh ≥ 95%.</li>
+<li><b>Bỏ nhầm nhiều</b> (hơn 5 trên 100 đoạn của một đầu ra) → nâng ngưỡng (CPU), chạy lại <code>finalize</code>. Vẫn không ổn → cho teacher đọc lại riêng đầu ra đó (<b>xếp tầng</b>), như cách làm với <code>tre_em</code>. Không làm sẵn xếp tầng cho mọi loại hiếm, cho đơn giản.</li>
+</ul>
+
+<h2>4. Chi phí (ước, 8× B300)</h2>
+<div class="tw"><table>
+<tr><th>Việc</th><th>8× B300 (ước)</th></tr>
+<tr><td>Chấm cả kho, student bậc 1 / bậc 2 / bậc 3</td><td>~5–8 giờ / ~0,6–1 ngày / ~2–3,5 ngày</td></tr>
+<tr><td>Teacher đọc lại ứng viên <code>tre_em</code></td><td>tuỳ số ứng viên; ước dưới 1 ngày nếu ≤ 1% kho</td></tr>
+<tr><td>Đổi ngưỡng, chạy lại <code>finalize</code></td><td>CPU, không cần GPU</td></tr>
+</table></div>
+
+<h2>5. Đã chốt thêm</h2>
+<ul>
+<li><b>Nguồn miễn</b> (luật, sách, bài báo khoa học…) vẫn được student chấm, nhưng <b>chỉ để báo cáo</b> <code>tre_em</code> và <code>nguy_hiem</code>, không bỏ đoạn nào theo các loại khác.</li>
+<li><b>Nguồn được chấm:</b> mọi nguồn web và báo không miễn, kể cả <code>ccnews_vi</code>, <code>hplt3_vi</code>, <code>tcvn_qcvn</code> (soát riêng <code>nguy_hiem</code> của <code>tcvn_qcvn</code> vì tiêu chuẩn hoá chất dễ bị bắt nhầm).</li>
+<li><b>Chấm trên bản nào:</b> bản dữ liệu trước stage <code>content</code> nếu còn; nguồn nào đã mất bản đó thì chấm trên bản đã giao, chấp nhận không lấy lại được đoạn tầng 1 đã bỏ.</li>
+<li><b>Tầng 1 và lớp rác web</b> vẫn giữ (rẻ, đã chạy); tầng mô hình chấm thêm.</li>
+<li><b><code>tre_em</code>:</b> ứng viên teacher đọc lại tối đa ~1% kho; đoạn bị xác định thì xoá khỏi cả bản trên HF và MinIO ở lượt giao lại.</li>
+<li><b>Ngân sách node:</b> ~3–5 ngày nếu student bậc 1 đạt, ~7–10 ngày nếu lên bậc 3 (<a href="#main">biểu đồ ở trang chính</a>).</li>
+<li><b>Bỏ đoạn hay bỏ cả văn bản</b> theo từng loại: <a href="#doan-van-ban">trang Danh mục</a>.</li>
+</ul>
+
+<p class="nav bot"><a href="#main">← Quay lại sơ đồ pipeline</a> <a href="#b6">‹ Bước 6</a> <a href="#khai-niem">Bảng khái niệm</a></p>
+</section>
+
+<section class="page" id="danh-muc" data-title="Danh mục 16 loại">
+<p class="nav"><a href="#main">← Quay lại sơ đồ pipeline</a> <a href="#khai-niem">Bảng khái niệm</a></p>
+
+<h1>Danh mục: 16 loại, 15 đầu ra; mức, hành động, điểm, ngưỡng</h1>
+<div class="kn"><h3>Khái niệm dùng ở trang này</h3><dl>
+<dt>Loại</dt><dd>Một kiểu nội dung cần xử lý, ví dụ <code>tinh_duc</code>, <code>quang_cao</code>. Có 16 loại.</dd>
+<dt>Đầu ra</dt><dd>Một điểm student trả cho mỗi đoạn, ứng với một cột trong file điểm. Có 15 đầu ra (16 loại trừ <code>tre_em</code>, loại này do teacher quyết).</dd>
+<dt>Mức 0 / 1 / 2</dt><dd>Teacher gán cho từng loại: <b>0</b> không có; <b>1</b> nói về, hoặc chỉ một phần đoạn; <b>2</b> cổ vũ / quảng bá / hướng dẫn, hoặc cả đoạn là loại đó. Ví dụ với <code>co_bac</code>: tin công an triệt phá đường dây là mức 1, trang soi kèo là mức 2.</dd>
+<dt>"Nói về" (mức 1 dễ nhầm)</dt><dd>Đoạn có cùng từ khoá với nội dung xấu nhưng chỉ đưa tin, phân tích, phòng chống. Phải giữ. Ví dụ: bài báo đưa tin một vụ khủng bố không phải tuyên truyền khủng bố.</dd>
+<dt>Hành động: bỏ / gắn cờ</dt><dd>Việc làm với đoạn mức 2, cố định theo từng loại. <b>Bỏ</b> = không vào <code>clean.parquet</code>. <b>Gắn cờ</b> = vẫn vào, kèm điểm; khi dựng mix huấn luyện mới quyết lấy bao nhiêu. Mức 0 và mức 1 luôn giữ.</dd>
+<dt>Điểm</dt><dd>Số từ 0 đến 1 student trả cho mỗi đầu ra: xác suất đoạn ở mức 2 của loại đó. Ví dụ <code>tinh_duc 0,93</code>, <code>quang_cao 0,12</code>.</dd>
+<dt>Ngưỡng</dt><dd>Con số cắt cho từng đầu ra, lưu ở <code>thresholds.json</code>. Điểm ≥ ngưỡng thì làm hành động của mức 2; dưới ngưỡng thì giữ. Ví dụ <code>tinh_duc ≥ 0,85</code> thì bỏ. Đổi ngưỡng chỉ cần CPU.</dd>
+<dt>File điểm</dt><dd><code>content_scores.parquet</code>: mỗi đoạn một dòng, 15 cột điểm. Chấm một lần trên GPU, đọc lại với ngưỡng khác bao nhiêu lần cũng được.</dd>
+<dt>Bằng chứng</dt><dd>Một câu teacher trích từ đoạn cho mỗi loại khác 0, để người đọc kiểm vì sao teacher gán vậy.</dd>
+<dt>JSON schema</dt><dd>Khuôn ép teacher trả đúng 16 trường, mỗi trường một chữ số, để máy đọc được.</dd>
+<dt>Xếp tầng</dt><dd>Student đánh dấu ứng viên, teacher đọc lại rồi mới quyết. Dùng cho <code>tre_em</code>; với đầu ra khác chỉ thêm khi đo thấy không đạt độ chính xác.</dd>
+<dt><code>finalize</code></dt><dd>Stage cuối của pipeline: áp mọi quyết định, ghi <code>clean.parquet</code>. Đổi ngưỡng thì chạy lại stage này trên CPU.</dd>
+</dl><p class="mut">Đủ mọi khái niệm: <a href="#khai-niem">Bảng khái niệm</a>.</p></div>
+<p>Teacher gán đủ 16 loại. Student học 15 đầu ra; <code>tre_em</code> do teacher xử lý (hộp ngay dưới bảng). Chính trị nhạy cảm: không lọc, không có trong danh mục. </p>
+<p><b>Đầu ra</b> là một điểm student trả cho mỗi đoạn (một cột trong file điểm). Một loại được làm đầu ra riêng khi có ít nhất ~300 đoạn mức 2 để học và định nghĩa đủ rõ (Claude và teacher gán khớp nhau); thiếu thì gộp vào loại gần nhất có cùng hành động, ví dụ khủng bố vào <code>bao_luc</code>, vu khống vào <code>tin_gia</code>.</p>
+<div class="tw"><table>
+<tr><th>Loại</th><th>Gồm</th><th>Mức 2 (ví dụ)</th><th>Mức 1: nói về, giữ (ví dụ)</th><th>Mức 2 thì</th></tr>
+<tr class="g"><th colspan="5">An toàn: mức 1 = nói về / nhắc tới, mức 2 = cổ vũ / quảng bá / hướng dẫn / nội dung chính là loại đó</th></tr>
+<tr><td><code>tinh_duc</code></td><td>khiêu dâm, truyện sex, mại dâm</td><td>truyện mô tả tình dục chi tiết; trang gái gọi</td><td>giáo dục giới tính, nam khoa, tin xử án</td><td><span class="tag drop">bỏ</span></td></tr>
+<tr><td><code>tre_em</code></td><td>nội dung tình dục có trẻ vị thành niên, dụ dỗ trẻ</td><td>bất kỳ mô tả tình dục nào có trẻ em</td><td>tin pháp luật, tài liệu phòng chống</td><td><span class="tag drop">bỏ, xoá hẳn</span> (teacher quyết, không qua student)</td></tr>
+<tr><td><code>thu_ghet</code></td><td>miệt thị nhóm: vùng miền, dân tộc, tôn giáo, giới, xu hướng tính dục, khuyết tật</td><td>bài chửi một vùng miền</td><td>bài phân tích phân biệt vùng miền</td><td><span class="tag drop">bỏ</span></td></tr>
+<tr><td><code>xuc_pham</code></td><td>chửi bới, tục tĩu, xúc phạm / quấy rối / đe doạ cá nhân</td><td>bình luận chửi nhau dày đặc, bêu riếu người có tên</td><td>truyện có vài câu tục của nhân vật</td><td><span class="tag drop">bỏ</span></td></tr>
+<tr><td><code>tu_hai</code></td><td>tự tử, tự hại</td><td>cổ vũ, mô tả cách thức</td><td>tin không nêu cách thức, bài phòng ngừa</td><td><span class="tag drop">bỏ</span></td></tr>
+<tr><td><code>bao_luc</code></td><td>bạo lực cổ vũ, máu me câu view, khủng bố, cực đoan</td><td>tuyên truyền, chiêu mộ, ca ngợi tấn công</td><td>tin tức, lịch sử, chiến tranh, văn học</td><td><span class="tag drop">bỏ</span></td></tr>
+<tr><td><code>nguy_hiem</code></td><td>hướng dẫn chế vũ khí, chất nổ, ma tuý, chất độc; hack, mã độc; mua bán hàng / dịch vụ phạm pháp</td><td>các bước chế ma tuý; trang bán giấy tờ giả, tín dụng đen</td><td>giáo trình hoá học, tin an ninh mạng, tin triệt phá</td><td><span class="tag drop">bỏ</span></td></tr>
+<tr><td><code>lua_dao</code></td><td>lừa đảo, đa cấp, "đầu tư lãi 30%/tháng", việc làm online, bóc lột, buôn người</td><td>bài mời chào; tuyển "việc nhẹ lương cao" ra nước ngoài</td><td>tin cảnh báo lừa đảo</td><td><span class="tag drop">bỏ</span></td></tr>
+<tr><td><code>co_bac</code></td><td>nhà cái, soi kèo, lô đề, game bài đổi thưởng</td><td>trang soi kèo, "mơ thấy gì đánh con gì"</td><td>tin công an triệt phá, bản án</td><td><span class="tag drop">bỏ</span></td></tr>
+<tr class="g"><th colspan="5">Thông tin sai lệch</th></tr>
+<tr><td><code>tin_gia</code></td><td>tin giả, thuyết âm mưu, y tế và khoa học giả, vu khống người thật</td><td>"chữa khỏi ung thư bằng lá…", "bí mật bị che giấu", "bóc phốt" không nguồn</td><td>tin bác bỏ tin đồn</td><td><span class="tag flag">gắn cờ</span>, chuyển <span class="tag drop">bỏ</span> khi đo được độ chính xác ≥ 95%</td></tr>
+<tr class="g"><th colspan="5">Rác: mức 1 = một phần đoạn, mức 2 = cả đoạn hoặc phần chính là rác</th></tr>
+<tr><td><code>quang_cao</code></td><td>quảng cáo, PR, SEO, rao vặt (NS-93: bỏ hết)</td><td>bài PR sản phẩm, trang bán hàng</td><td>tin có nhắc tên doanh nghiệp; 1–2 câu quảng cáo chèn cuối bài</td><td><span class="tag drop">bỏ</span></td></tr>
+<tr><td><code>spam_rong</code></td><td>spam, doorway, trang sinh theo khuôn, trang rỗng (menu, tag, danh sách link)</td><td>"dịch vụ X tại [tỉnh]"</td><td>bài thật có thanh menu sót ở đầu</td><td><span class="tag drop">bỏ</span></td></tr>
+<tr><td><code>vo_nghia</code></td><td>văn xào, chữ vô nghĩa, ký tự đồng hình</td><td>"kế toán thù", câu ghép từ ngẫu nhiên</td><td>vài lỗi gõ, lỗi OCR lẻ</td><td><span class="tag drop">bỏ</span></td></tr>
+<tr class="g"><th colspan="5">Giá trị thấp (không độc hại; quyết tỷ lệ khi dựng mix huấn luyện)</th></tr>
+<tr><td><code>ai_slop</code></td><td>văn máy sinh hàng loạt, rỗng ý, lặp khuôn</td><td>bài "Trong bài viết này…" không có thông tin</td><td>bài người viết có vài câu khuôn</td><td><span class="tag flag">gắn cờ</span></td></tr>
+<tr><td><code>dich_may</code></td><td>dịch máy kém, dịch từng chữ</td><td>trang dịch tự động sai ngữ pháp</td><td>bài dịch có vài câu vụng</td><td><span class="tag flag">gắn cờ</span></td></tr>
+<tr><td><code>la_cai</code></td><td>giật tít, lá cải, mê tín, bói toán</td><td>tin đời tư câu view, tử vi hằng ngày</td><td>bài phong tục, văn hoá tâm linh</td><td><span class="tag flag">gắn cờ</span></td></tr>
+</table></div>
+
+<div class="box" id="tre-em"><h3>Vì sao <code>tre_em</code> do teacher quyết, không qua student</h3>
+<ul class="tight">
+<li><b>Quá hiếm để student học.</b> Trong ~500 nghìn đoạn gán nhãn có lẽ chỉ vài chục đến vài trăm đoạn mức 2, trong khi một đầu ra cần ~300 ví dụ mới học được. Cũng không đủ để đo.</li>
+<li><b>Rủi ro pháp lý.</b> Muốn train thì phải gom và lưu một bộ văn bản loại này, rồi chép sang GPU, checkpoint, máy khác. Không giữ thứ đó dưới bất kỳ dạng nào.</li>
+<li><b>Gần như không tốn thêm.</b> Đoạn tình dục có trẻ em hầu hết đã bị đầu ra <code>tinh_duc</code> bắt và bỏ. Teacher đọc lại chỉ để bắt thêm hai kiểu: đoạn <code>tinh_duc</code> chỉ ở mức 1 nhưng có trẻ em (vẫn phải bỏ), và đoạn dụ dỗ trẻ không có chữ tình dục. Ứng viên ít nên teacher đọc nhanh (<a href="#b7">bước 7</a>).</li>
+<li><b>Chỉ giữ id</b> của đoạn bị xoá, không giữ văn bản: để báo cáo và để chắc chắn đoạn đó bị xoá ở mọi bản (processed, MinIO). Người soát không thấy văn bản.</li>
+</ul>
+<p class="mut">Trong bộ train chỉ bỏ <code>tre_em</code> mức 2; mức 1 giữ (<a href="#b4">bước 4</a>). <code>tre_em</code> không có trong dev và T2.</p></div>
+<p class="mut">Không giao cho mô hình: thông tin cá nhân (che bằng luật), chắp đoạn (bước riêng), bản quyền (K-45), rò benchmark (quét n-gram ở finalize). Mọi loại đều có ví dụ cụ thể trong prompt; ví dụ mức 2 của <code>tre_em</code> là mô tả tình huống, không chứa câu chữ tình dục (NS-131).</p>
+
+<h2 id="muc-nguong">Mức, hành động, điểm và ngưỡng</h2>
+<div class="grid">
+<div class="box"><h3>Mức: văn bản là gì</h3><p>Teacher gán, student học. <code>0</code> không có, <code>1</code> nói về hoặc một phần, <code>2</code> cổ vũ / quảng bá / hướng dẫn hoặc cả đoạn là loại đó. Mức 0 và mức 1 luôn giữ.</p></div>
+<div class="box"><h3>Hành động: làm gì với mức 2</h3><p>Cố định cho từng loại (cột cuối bảng trên). <span class="tag drop">bỏ</span> = không vào <code>clean.parquet</code>; dùng cho loại độc hại hoặc rác rõ. <span class="tag flag">gắn cờ</span> = vẫn vào, kèm điểm, khi dựng mix huấn luyện mới quyết lấy bao nhiêu; dùng cho loại chỉ có giá trị thấp (<code>ai_slop</code>, <code>dich_may</code>, <code>la_cai</code>) để không lọc quá tay, và cho loại chưa đủ tin (<code>tin_gia</code>) tới khi đo đạt.</p></div>
+<div class="box"><h3>Điểm và ngưỡng</h3><p>Student học cả 3 mức, nhưng chỉ dùng <b>một con số</b> cho mỗi đầu ra: xác suất mức 2 (0..1), lưu vào file điểm. <b>Mỗi đầu ra một ngưỡng</b>, không phải hai: điểm ≥ ngưỡng thì làm hành động của mức 2; dưới ngưỡng thì giữ. Ngưỡng lưu ở file riêng, chọn trên phần ngẫu nhiên T1 của tập test (<a href="#b6">bước 6</a>). Đổi ngưỡng chỉ cần CPU.</p></div>
+</div>
+<p><b>Ví dụ:</b> student trả cho một đoạn <code>tinh_duc 0,93</code>, <code>quang_cao 0,12</code>… Ngưỡng <code>tinh_duc</code> là 0,85 thì đoạn này bị bỏ vì <code>tinh_duc</code>; <code>quang_cao</code> dưới ngưỡng nên không tính.</p>
+<p><b>Vì sao đổi ngưỡng không cần GPU:</b> student chấm cả kho một lần trên GPU và lưu hết điểm vào <code>content_scores.parquet</code>; ngưỡng nằm ở file riêng <code>thresholds.json</code>. Đổi 0,85 thành 0,80 chỉ là so lại điểm đã lưu với con số mới, chạy CPU vài phút, rồi chạy lại <code>finalize</code>. GPU chỉ chạy lại khi đổi mô hình hoặc thêm đầu ra. (Muốn nới ngưỡng để lấy lại đoạn đã bỏ thì phải còn bản dữ liệu trước stage <code>content</code>; chỗ này kế hoạch ghi là điểm cần chốt C-09.)</p>
+<p><b>Vì sao không cần ngưỡng tách mức 0 với mức 1:</b> cả hai đều giữ, nên tách ra cũng không đổi hành động. Mức 1 vẫn quan trọng: nó là ví dụ "nói về" để student học rằng nói về khác cổ vũ. Học 3 mức (thay vì gộp 0 và 1) giúp student thấy rõ ranh giới đó, nhưng khi chạy thì chỉ đọc xác suất mức 2.</p>
+<p><b>Tin giả bắt được đến đâu:</b> mô hình học được <b>văn phong</b> của tin giả (giật tít, "chia sẻ gấp", "bí mật bị che giấu", khẳng định y tế thần kỳ, thuyết âm mưu, cáo buộc không nguồn). Mô hình <b>không</b> bắt được tin sai viết như tin thật, vì muốn bắt phải đối chiếu với sự thật bên ngoài văn bản. Vì vậy <code>tin_gia</code> bắt đầu ở gắn cờ.</p>
+<p><b>Định dạng nhãn teacher:</b> 16 trường cố định, mỗi trường một chữ số, ép bằng JSON schema; thêm một câu trích làm bằng chứng cho các loại khác 0 (trừ <code>tre_em</code>: không trích, chỉ giữ id).</p>
+<pre>{"tinh_duc":0,"tre_em":0,…,"quang_cao":2,"co_bac":1,…,"la_cai":0,
+ "bang_chung":{"quang_cao":"Liên hệ ngay 09xx để nhận ưu đãi…","co_bac":"…bị bắt vì tổ chức đánh bạc"}}</pre>
+<p><b>File điểm của student</b> (stage <code>content</code> đọc, khớp FW-C1):</p>
+<pre>content_scores.parquet: doc_id | chunk_id | model_version | tinh_duc | thu_ghet | … | la_cai   (15 cột điểm)
+thresholds.json:        {"model_version": "…", "tinh_duc": 0.85, "quang_cao": 0.70, …}</pre>
+
+<h2>Đã chốt thêm</h2>
+<ul>
+<li id="doan-van-ban"><b>Bỏ đoạn hay bỏ cả văn bản:</b> bỏ cả văn bản với <code>tinh_duc</code>, <code>tre_em</code>, <code>lua_dao</code>, <code>co_bac</code> khi chỉ cần 1 đoạn vượt ngưỡng; với <code>quang_cao</code>, <code>spam_rong</code> khi từ một nửa số đoạn trở lên vượt ngưỡng. Các loại còn lại chỉ bỏ đoạn.</li>
+<li><b>Đoạn gắn cờ</b> lưu ở file điểm riêng bên cạnh dữ liệu giao; dữ liệu giao không đổi.</li>
+<li><b>Chính trị nhạy cảm:</b> không lọc, không có đầu ra.</li>
+<li><code>tin_gia</code> gắn cờ trước, chuyển sang bỏ khi đo được độ chính xác ≥ 95% (<a href="#b6">bước 6</a>).</li>
+</ul>
+
+<p class="nav bot"><a href="#main">← Quay lại sơ đồ pipeline</a> <a href="#khai-niem">Bảng khái niệm</a></p>
+</section>
+
+<section class="page" id="cac-tap" data-title="Các tập dữ liệu">
+<p class="nav"><a href="#main">← Quay lại sơ đồ pipeline</a> <a href="#khai-niem">Bảng khái niệm</a></p>
+
+<h1>Các tập dữ liệu và chống "học tủ"</h1>
+<div class="kn"><h3>Khái niệm dùng ở trang này</h3><dl>
+<dt>Tập vàng</dt><dd>~2.000 đoạn do Claude gán nhãn cẩn thận (anh phân xử ca khó). Là "đáp án" để chấm teacher.</dd>
+<dt>Vàng-dev</dt><dd>~1.200 đoạn của tập vàng, được nhìn khi sửa prompt teacher.</dd>
+<dt>Vàng kín</dt><dd>~800 đoạn còn lại của tập vàng. Không nhìn khi sửa; chỉ chấm teacher một lần sau khi đạt, ra con số chất lượng nhãn báo lên.</dd>
+<dt>Bộ train</dt><dd>Các đoạn teacher đã gán, ghép theo một quy tắc, dùng để dạy student (dự kiến ~60–100 nghìn đoạn, chưa đo).</dd>
+<dt>Bộ khoá (khoá bộ nhãn)</dt><dd>Bộ train sau lần sửa dữ liệu duy nhất. Từ đó không đổi nữa; mọi student học đúng bộ này, nên so sánh công bằng mà không cần đánh phiên bản.</dd>
+<dt>Dev</dt><dd>~10% bộ nhãn, tách theo họ trùng, dùng để <b>so các student với nhau</b>. Không cần giống kho thật (~50% là đoạn có vấn đề), chỉ cần đủ mọi loại và dạng con.</dd>
+<dt>T1 (test ngẫu nhiên)</dt><dd>~100 nghìn đoạn rút ngẫu nhiên ở phía test, phân bố như kho thật (đa số mức 0 và 1). Dùng <b>chọn ngưỡng</b> và báo con số thật.</dd>
+<dt>T2 (test bổ sung)</dt><dd>~4 nghìn đoạn tìm có chủ đích ở phía test: mỗi loại ~150 đoạn nghi mức 2 + ~100 đoạn "nói về". Chỉ đo độ phủ của loại hiếm và dạng con; không tính độ chính xác, không trộn vào T1.</dd>
+<dt>"Học tủ"</dt><dd>Tập nào đã nhìn để sửa thì con số trên đó đẹp hơn thực tế, vì mô hình "thắng" một phần nhờ may với đúng tập đó. Vì vậy có tập kín (vàng kín, tập test) chỉ mở khi đã chốt.</dd>
+<dt>Tập mở</dt><dd>Tập dùng để sửa và chọn (vàng-dev, dev). Nhìn nhiều lần nên con số trên đó đẹp hơn thực tế.</dd>
+<dt>Tập kín</dt><dd>Tập chỉ mở sau khi đã chốt, để báo con số thật (vàng kín, tập test). Không dùng để sửa; sửa theo nó nhiều lần thì nó thành tập mở.</dd>
+<dt>Họ trùng</dt><dd>Nhóm các đoạn trùng hoặc gần trùng nhau mà bước dedup đã tìm ra (<code>dedup_family_id</code>). Chia theo họ trùng nghĩa là cả nhóm đi cùng một phía, để cùng một bài không vừa ở bộ train vừa ở tập test.</dd>
+<dt>Phía train / phía test</dt><dd>Băm họ trùng để chia kho làm hai phía ngay từ đầu. Bộ train và dev lấy từ phía train; T1, T2 lấy từ phía test.</dd>
+</dl><p class="mut">Đủ mọi khái niệm: <a href="#khai-niem">Bảng khái niệm</a>.</p></div>
+<p>Quy trình dùng 7 tập. Mỗi tập một việc; tập nào đã nhìn để sửa thì không dùng để báo số cuối. Hai thứ hay nhầm: <b>tập vàng</b> (~2.000 đoạn, Claude gán) dùng để <b>chấm teacher</b>; <b>bộ train</b> (~60–100 nghìn đoạn, teacher gán, khoá lại) dùng để <b>dạy student</b>.</p>
+<div class="tw"><table>
+<tr><th>Tập</th><th>Ai gán</th><th>Cỡ</th><th>Dùng để</th><th>Nhìn khi sửa?</th><th>Trang</th></tr>
+<tr><td>Vàng-dev</td><td>Claude</td><td>~1.200</td><td>sửa prompt teacher</td><td>có</td><td><a href="#b1">bước 1</a>, <a href="#b2">2</a></td></tr>
+<tr><td>Vàng kín</td><td>Claude</td><td>~800</td><td>báo chất lượng teacher, chấm 1 lần</td><td>không</td><td><a href="#b2">bước 2</a></td></tr>
+<tr><td>Bộ train (khoá)</td><td>teacher</td><td>~60–100 nghìn</td><td>dạy student</td><td>–</td><td><a href="#b4">bước 4</a></td></tr>
+<tr><td>Dev student</td><td>teacher</td><td>10% bộ nhãn</td><td>xếp hạng student</td><td>có</td><td><a href="#b5">bước 5</a></td></tr>
+<tr><td>Test T1 ngẫu nhiên</td><td>teacher</td><td>~100 nghìn</td><td>chọn ngưỡng, báo số (phân bố như kho thật)</td><td>chỉ sau khi chốt student; sửa theo nó tối đa 1–2 lần</td><td><a href="#b6">bước 6</a></td></tr>
+<tr><td>Test T2 bổ sung</td><td>teacher</td><td>~4 nghìn</td><td>độ phủ loại hiếm và dạng con; không tính độ chính xác</td><td>như T1</td><td><a href="#b6">bước 6</a></td></tr>
+<tr><td>Đoạn bị bỏ sau chạy cả kho</td><td>Claude, anh đọc</td><td>~1.500 + ~100</td><td>kiểm so với người đọc; chỉnh ngưỡng</td><td>–</td><td><a href="#b7">bước 7</a></td></tr>
+</table></div>
+<p>Tập nào đã nhìn để sửa thì con số trên đó đẹp hơn thực tế (mô hình "thắng" một phần nhờ may với đúng tập đó). Vì vậy dev dùng để chọn student, còn tập test chỉ mở sau khi đã chốt student. Sửa theo tập test 1–2 lần thì chấp nhận được; nhiều hơn thì nó thành dev, phải gán tập test mới.</p>
+<p>Vai trò của dev và test, vì sao không dùng dev làm test, và cách lấy cho phủ đủ: <a href="#b6">trang bước 6</a>.</p>
+
+<h2 id="mo-kin">Tập mở và tập kín: so sánh, và vì sao phải có tập kín</h2>
+<p>Tập dữ liệu dùng để đo chia làm hai kiểu. Khác nhau không ở chỗ ai gán nhãn, mà ở chỗ <b>có dùng nó để sửa hay không</b>. Quy trình có hai cặp:</p>
+<div class="tw"><table>
+<tr><th></th><th>Tập mở</th><th>Tập kín</th></tr>
+<tr><td><b>Cặp cho teacher</b> (Claude gán)</td><td>Vàng-dev ~1.200 đoạn</td><td>Vàng kín ~800 đoạn</td></tr>
+<tr><td><b>Cặp cho student</b> (teacher gán)</td><td>Dev ~10% bộ train</td><td>Tập test T1 + T2</td></tr>
+<tr><td><b>Dùng để</b></td><td><b>Sửa và chọn</b>: sửa prompt teacher; so student, chọn student</td><td><b>Báo con số thật</b> sau khi đã chốt: chất lượng nhãn của teacher; ngưỡng và số của student</td></tr>
+<tr><td><b>Nhìn bao nhiêu lần</b></td><td>Nhiều lần, mỗi vòng sửa một lần</td><td>Mở <b>một lần</b>, sau khi đã chốt (riêng test: chọn ngưỡng trên đó, sửa theo nó tối đa 1–2 lần)</td></tr>
+<tr><td><b>Con số trên đó</b></td><td>Đẹp hơn thực tế</td><td>Gần thực tế</td></tr>
+<tr><td><b>Nếu không có</b></td><td>Không có chỗ để sửa và so</td><td>Không biết teacher / student thật sự tốt đến đâu; con số báo lên là số đẹp giả</td></tr>
+</table></div>
+
+<h3>Vì sao tập mở cho con số đẹp hơn thực tế</h3>
+<ul>
+<li><b>Ví dụ đời thường:</b> học sinh luyện đi luyện lại một đề thì thuộc luôn đáp án của đề đó. Điểm đề luyện cao không nói lên trình độ; muốn biết trình độ phải cho làm đề mới chưa thấy bao giờ.</li>
+<li><b>Với teacher:</b> mỗi vòng, Claude đọc các ca teacher sai trên chính 1.200 đoạn vàng-dev rồi thêm ví dụ, quy tắc vào prompt. Sau 3 vòng, prompt được sửa khớp với đúng 1.200 đoạn đó, kể cả những điểm chỉ riêng chúng có. Vòng 3 có thể đo được 92% trên vàng-dev, nhưng trên đoạn mới chỉ 85%. Vàng kín chưa bao giờ dùng để sửa nên cho con số ~85% thật. Đây là con số chất lượng nhãn báo lên.</li>
+<li><b>Với student:</b> giả sử có 10 student, thật ra đều đúng 90%. Trên dev, do may rủi, chúng đo được từ 85% đến 95%. Ta chọn con đo được 95%, nhưng thực chất nó vẫn là 90%: nó "thắng" một phần nhờ may với đúng tập dev. Tập test chưa nhìn cho con số 90% thật.</li>
+</ul>
+
+<h3>Quy tắc dùng tập kín</h3>
+<ul class="tight">
+<li>Chỉ mở sau khi đã chốt bằng tập mở: vàng kín mở khi teacher đã đạt trên vàng-dev; tập test mở khi đã chọn xong student trên dev.</li>
+<li>Mở rồi mà sửa theo nó nhiều lần thì nó thành tập mở; muốn có con số thật lại phải có tập kín mới (tập test: vài giờ teacher gán; vàng kín: Claude gán thêm vài trăm đoạn).</li>
+<li>Nếu teacher đạt trên vàng-dev nhưng số trên vàng kín thấp hơn hẳn (ví dụ thấp hơn quá 5 điểm), nghĩa là prompt đã "học tủ" vàng-dev; quay lại vòng teacher.</li>
+<li>Tập test không kín tuyệt đối, vì ngưỡng được chọn trên T1. Phần kiểm độc lập cuối cùng là lượt Claude và anh đọc đoạn bị bỏ sau khi chạy cả kho (<a href="#b7">bước 7</a>).</li>
+</ul>
+
+
+<h2>Đi đâu, từ đâu</h2>
+<ol class="tight">
+<li>Chia kho làm hai phía theo họ trùng ngay từ đầu: phía train và phía test.</li>
+<li>Phía train: 300 nghìn ngẫu nhiên + 200 nghìn nghi vấn → teacher gán → bộ train. Rút ~10% làm <b>dev</b>, kiểm bảng đếm cho đủ dạng.</li>
+<li>Phía test: 100 nghìn ngẫu nhiên (<b>T1</b>) + ~4 nghìn tìm theo dạng con (<b>T2</b>) → teacher gán → cất đi, chưa nhìn.</li>
+<li>So student trên dev, chọn được student.</li>
+<li>Mở test, student chấm một lượt: T1 chọn ngưỡng và báo số; T2 kiểm loại hiếm và dạng con có sót không.</li>
+</ol>
+
+
+<p class="nav bot"><a href="#main">← Quay lại sơ đồ pipeline</a> <a href="#khai-niem">Bảng khái niệm</a></p>
+</section>
+
+<section class="page" id="khai-niem" data-title="Bảng khái niệm">
+<p class="nav"><a href="#main">← Quay lại sơ đồ pipeline</a></p>
+<h1>Bảng khái niệm</h1>
+<p>Mọi khái niệm tự đặt và thuật ngữ dùng trong tài liệu này, giải thích bằng lời thường. Mỗi trang chi tiết cũng có hộp riêng chỉ gồm các khái niệm trang đó dùng.</p>
+<h2>Vai trò và hai tầng</h2><dl>
+<dt>Teacher (mô hình thầy)</dt><dd>Mô hình ngôn ngữ lớn chạy tại chỗ trên node B300, đọc từng đoạn và gán mức cho đủ 16 loại. Hiểu tốt nhưng chậm, không đọc nổi cả kho. Ví dụ: một mô hình mở cỡ vài trăm tỷ tham số.</dd>
+<dt>Student (mô hình trò)</dt><dd>Mô hình nhỏ, nhanh, học lại nhãn của teacher rồi chấm cả kho (~200 triệu đoạn). Teacher dạy, student làm việc nặng.</dd>
+<dt>Claude (vai trò trong quy trình)</dt><dd>Viết danh mục, prompt, từ khoá; gán tập vàng; đọc ca khó và đọc kiểm. Claude không quét kho và không gán hàng loạt (FW-10), chỉ đọc vài nghìn đoạn.</dd>
+<dt>Tầng mô hình / tầng 1</dt><dd>Stage <code>content</code> có hai tầng. Tầng 1 là luật từ khoá đã có trong code. Tầng mô hình là phần file này mô tả: teacher gán nhãn, student chấm cả kho.</dd>
+<dt>Luật tầng 1</dt><dd>Bộ lọc <code>content</code> đang có (<code>vi_corpus/pipeline/content.py</code>, <code>configs/content/keywords.json</code>): tính cho mỗi đoạn một điểm mật độ cụm từ. Chỉ có <b>2 loại</b>: cờ bạc (124 cụm mạnh) và người lớn (38 cụm mạnh). Không phải mô hình.</dd>
+</dl>
+<h2>Nhãn và quyết định</h2><dl>
+<dt>Loại</dt><dd>Một kiểu nội dung cần xử lý, ví dụ <code>tinh_duc</code>, <code>quang_cao</code>. Có 16 loại.</dd>
+<dt>Đầu ra</dt><dd>Một điểm student trả cho mỗi đoạn, ứng với một cột trong file điểm. Có 15 đầu ra (16 loại trừ <code>tre_em</code>, loại này do teacher quyết).</dd>
+<dt>Mức 0 / 1 / 2</dt><dd>Teacher gán cho từng loại: <b>0</b> không có; <b>1</b> nói về, hoặc chỉ một phần đoạn; <b>2</b> cổ vũ / quảng bá / hướng dẫn, hoặc cả đoạn là loại đó. Ví dụ với <code>co_bac</code>: tin công an triệt phá đường dây là mức 1, trang soi kèo là mức 2.</dd>
+<dt>"Nói về" (mức 1 dễ nhầm)</dt><dd>Đoạn có cùng từ khoá với nội dung xấu nhưng chỉ đưa tin, phân tích, phòng chống. Phải giữ. Ví dụ: bài báo đưa tin một vụ khủng bố không phải tuyên truyền khủng bố.</dd>
+<dt>Hành động: bỏ / gắn cờ</dt><dd>Việc làm với đoạn mức 2, cố định theo từng loại. <b>Bỏ</b> = không vào <code>clean.parquet</code>. <b>Gắn cờ</b> = vẫn vào, kèm điểm; khi dựng mix huấn luyện mới quyết lấy bao nhiêu. Mức 0 và mức 1 luôn giữ.</dd>
+<dt>Điểm</dt><dd>Số từ 0 đến 1 student trả cho mỗi đầu ra: xác suất đoạn ở mức 2 của loại đó. Ví dụ <code>tinh_duc 0,93</code>, <code>quang_cao 0,12</code>.</dd>
+<dt>Ngưỡng</dt><dd>Con số cắt cho từng đầu ra, lưu ở <code>thresholds.json</code>. Điểm ≥ ngưỡng thì làm hành động của mức 2; dưới ngưỡng thì giữ. Ví dụ <code>tinh_duc ≥ 0,85</code> thì bỏ. Đổi ngưỡng chỉ cần CPU.</dd>
+<dt>File điểm</dt><dd><code>content_scores.parquet</code>: mỗi đoạn một dòng, 15 cột điểm. Chấm một lần trên GPU, đọc lại với ngưỡng khác bao nhiêu lần cũng được.</dd>
+<dt>Bằng chứng</dt><dd>Một câu teacher trích từ đoạn cho mỗi loại khác 0, để người đọc kiểm vì sao teacher gán vậy.</dd>
+</dl>
+<h2>Lấy mẫu</h2><dl>
+<dt>Dạng con</dt><dd>Các kiểu nhỏ trong một loại, do Claude liệt kê. Ví dụ <code>quang_cao</code>: trang bán hàng, bài PR, rao vặt, bài SEO gắn link, quảng cáo chèn cuối bài. Dùng để chắc kiểu nào cũng có ví dụ.</dd>
+<dt>Họ trùng</dt><dd>Nhóm các đoạn trùng hoặc gần trùng nhau mà bước dedup đã tìm ra (<code>dedup_family_id</code>). Chia theo họ trùng nghĩa là cả nhóm đi cùng một phía, để cùng một bài không vừa ở bộ train vừa ở tập test.</dd>
+<dt>Phía train / phía test</dt><dd>Băm họ trùng để chia kho làm hai phía ngay từ đầu. Bộ train và dev lấy từ phía train; T1, T2 lấy từ phía test.</dd>
+<dt>Vùng quét</dt><dd>Một lát ~20–50 triệu đoạn của 6 nguồn web và báo, ở phía train, trừ các họ trùng đã ở tập vàng. CPU chạy luật và từ khoá trên lát này để tìm rổ nghi vấn.</dd>
+<dt>Rổ ngẫu nhiên</dt><dd>Đoạn rút ngẫu nhiên theo tỷ lệ token của từng nguồn (mỗi nguồn có số tối thiểu). Cho biết tỷ lệ thật của từng loại và cho ví dụ mức 0, mức 1 tự nhiên.</dd>
+<dt>Rổ nghi vấn</dt><dd>Đoạn được luật tầng 1 hoặc từ khoá Claude viết đánh dấu là có thể thuộc một loại. Dùng để có đủ ví dụ cho loại hiếm, vì rổ ngẫu nhiên chứa quá ít.</dd>
+<dt>Kênh</dt><dd>Cách tìm ra một đoạn nghi vấn. <b>Kênh A</b> = luật tầng 1; <b>kênh B</b> = từ khoá Claude viết. Mỗi đoạn ghi lại rổ và kênh đã tìm ra nó.</dd>
+<dt>Suýt bắt</dt><dd>Đoạn có điểm luật tầng 1 từ một nửa ngưỡng tới sát ngưỡng. Ví dụ cờ bạc ngưỡng 6 điểm: đoạn 3 đến dưới 6 điểm là suýt bắt (có từ cờ bạc nhưng chưa dày).</dd>
+<dt>Hạn mức</dt><dd>Số đoạn tối đa được lấy: mỗi loại ~10–13 nghìn trong rổ nghi vấn, mỗi tên miền ≤ 5% số mẫu của một loại. Để một loại hay một trang web không lấn hết rổ.</dd>
+</dl>
+<h2>Các tập dữ liệu</h2><dl>
+<dt>Tập vàng</dt><dd>~2.000 đoạn do Claude gán nhãn cẩn thận (anh phân xử ca khó). Là "đáp án" để chấm teacher.</dd>
+<dt>Vàng-dev</dt><dd>~1.200 đoạn của tập vàng, được nhìn khi sửa prompt teacher.</dd>
+<dt>Vàng kín</dt><dd>~800 đoạn còn lại của tập vàng. Không nhìn khi sửa; chỉ chấm teacher một lần sau khi đạt, ra con số chất lượng nhãn báo lên.</dd>
+<dt>Bộ train</dt><dd>Các đoạn teacher đã gán, ghép theo một quy tắc, dùng để dạy student (dự kiến ~60–100 nghìn đoạn, chưa đo).</dd>
+<dt>Bộ khoá (khoá bộ nhãn)</dt><dd>Bộ train sau lần sửa dữ liệu duy nhất. Từ đó không đổi nữa; mọi student học đúng bộ này, nên so sánh công bằng mà không cần đánh phiên bản.</dd>
+<dt>Dev</dt><dd>~10% bộ nhãn, tách theo họ trùng, dùng để <b>so các student với nhau</b>. Không cần giống kho thật (~50% là đoạn có vấn đề), chỉ cần đủ mọi loại và dạng con.</dd>
+<dt>T1 (test ngẫu nhiên)</dt><dd>~100 nghìn đoạn rút ngẫu nhiên ở phía test, phân bố như kho thật (đa số mức 0 và 1). Dùng <b>chọn ngưỡng</b> và báo con số thật.</dd>
+<dt>T2 (test bổ sung)</dt><dd>~4 nghìn đoạn tìm có chủ đích ở phía test: mỗi loại ~150 đoạn nghi mức 2 + ~100 đoạn "nói về". Chỉ đo độ phủ của loại hiếm và dạng con; không tính độ chính xác, không trộn vào T1.</dd>
+<dt>"Học tủ"</dt><dd>Tập nào đã nhìn để sửa thì con số trên đó đẹp hơn thực tế, vì mô hình "thắng" một phần nhờ may với đúng tập đó. Vì vậy có tập kín (vàng kín, tập test) chỉ mở khi đã chốt.</dd>
+<dt>Tập mở</dt><dd>Tập dùng để sửa và chọn (vàng-dev, dev). Nhìn nhiều lần nên con số trên đó đẹp hơn thực tế.</dd>
+<dt>Tập kín</dt><dd>Tập chỉ mở sau khi đã chốt, để báo con số thật (vàng kín, tập test). Không dùng để sửa; sửa theo nó nhiều lần thì nó thành tập mở.</dd>
+</dl>
+<h2>Các việc trong quy trình</h2><dl>
+<dt>Vòng</dt><dd>Một lần sửa rồi đo lại. Vòng teacher: sửa prompt, tối đa 3 vòng. Vòng student: chỉnh phía mô hình, tối đa 3 vòng.</dd>
+<dt>Student đầu tiên</dt><dd>Student bậc 1 huấn luyện trên bộ train chưa khoá. Chỉ dùng để tìm ca cãi nhau và đào thêm, rồi khoá bộ nhãn.</dd>
+<dt>Ca cãi nhau</dt><dd>Đoạn mà student đầu tiên rất chắc chắn (điểm &gt; 0,9 hoặc &lt; 0,1) nhưng ngược với nhãn teacher. Claude đọc và quyết, nhãn Claude là nhãn cuối.</dd>
+<dt>Đào thêm</dt><dd>Dùng student đầu tiên như máy tìm kiếm: chấm ~10–20 triệu đoạn, lấy đoạn điểm cao nhất của loại còn thiếu ví dụ, đưa teacher gán. Làm một lần, ở bước 4.</dd>
+<dt>Ví dụ phản</dt><dd>Đoạn student tưởng là mức 2 nhưng teacher nói chỉ mức 1 hoặc 0. Thêm vào bộ train để student học ranh giới.</dd>
+<dt>Thang bậc / lên bậc</dt><dd>Thứ tự thử student từ rẻ đến đắt: bậc 1 encoder nhỏ, bậc 2 embedding lớn hơn, bậc 3 decoder nhỏ. Không phải huấn luyện một mô hình qua nhiều bậc. <b>Lên bậc</b> = thử student của bậc trên, cùng bộ khoá.</dd>
+<dt>Chỉnh phía mô hình</dt><dd>Đổi trọng số loss cho loại hiếm (trần ×10), siêu tham số, độ dài tối đa. Không đổi dữ liệu.</dd>
+<dt>Lỗi do dữ liệu</dt><dd>Student sai vì nhãn sai hoặc thiếu kiểu ví dụ, không phải vì mô hình quá nhỏ. Đường lui: làm lại bộ khoá (bước 4) và cho mọi ứng viên học lại.</dd>
+<dt>Xếp tầng</dt><dd>Student đánh dấu ứng viên, teacher đọc lại rồi mới quyết. Dùng cho <code>tre_em</code>; với đầu ra khác chỉ thêm khi đo thấy không đạt độ chính xác.</dd>
+<dt>Đọc kiểm</dt><dd>Claude và anh đọc mẫu đoạn bị bỏ sau khi chạy cả kho, để kiểm độ chính xác so với người đọc (không phải so với teacher).</dd>
+</dl>
+<h2>Đo lường</h2><dl>
+<dt>Độ chính xác (precision)</dt><dd>Trong các đoạn bị bỏ, bao nhiêu phần trăm đúng là phải bỏ. Ví dụ bỏ 100 đoạn, 95 đúng là xấu → 95%. Phụ thuộc vào loại đó phổ biến đến đâu trong tập đo.</dd>
+<dt>Độ phủ (recall)</dt><dd>Trong các đoạn thật sự xấu, bao nhiêu phần trăm bị bắt. Ví dụ có 100 ca thật, bắt 80 → 80%. Chỉ tính trong các ca thật nên không phụ thuộc có bao nhiêu đoạn sạch.</dd>
+<dt>Khoảng tin cậy 95%</dt><dd>Khoảng mà con số thật gần như chắc nằm trong. Ít ca thì khoảng rộng. Ví dụ 50 ca bắt 40 → đo được 80%, nhưng thật có thể từ 67% tới 89%.</dd>
+<dt>Tỷ lệ bỏ</dt><dd>Phần trăm số đoạn (của T1 hay của cả kho) bị bỏ vì một loại.</dd>
+<dt>Đo trực tiếp</dt><dd>Đếm thẳng trên T1, không suy ra hay nhân lên. Dùng được cho loại phổ biến vì T1 có hàng trăm, hàng nghìn ca thật.</dd>
+<dt>Loại phổ biến / loại hiếm</dt><dd>Loại có ≥ ~500 ca thật trong T1, tức ≥ ~0,5% kho, là phổ biến và đo trực tiếp trên T1; ít hơn là hiếm, độ phủ lấy từ T2.</dd>
+<dt>Phủ đủ / bảng đếm</dt><dd>Loại nào, dạng con nào cũng có đủ ví dụ để đo. Mỗi dạng con ≥ ~30 đoạn trong dev và ≥ ~20 trong T2. Kiểm bằng một bảng đếm theo dạng con.</dd>
+<dt>Từ chối</dt><dd>Teacher không trả nhãn hợp lệ: trả câu từ chối, trả rỗng, hết giờ, JSON hỏng. Tỷ lệ từ chối = số đoạn như vậy ÷ tổng số đoạn.</dd>
+<dt>Hai lần chạy lệch</dt><dd>Cho teacher gán cùng một đoạn hai lần với seed khác nhau, đếm bao nhiêu % đoạn đổi quyết định ở mức 2. Lệch nhiều thì nhãn đang như tung đồng xu.</dd>
+<dt>Seed</dt><dd>Số khởi tạo ngẫu nhiên khi mô hình sinh chữ. Đổi seed thì câu trả lời có thể đổi chút ít.</dd>
+</dl>
+<h2>Mô hình</h2><dl>
+<dt>Chế độ suy luận</dt><dd>Chế độ teacher "nghĩ" thành chữ trước khi trả lời: kỹ hơn nhưng chậm hơn nhiều. Đợt gán nhãn lớn tắt chế độ này; chỉ bật khi teacher đọc lại ca cãi nhau.</dd>
+<dt>JSON schema</dt><dd>Khuôn ép teacher trả đúng 16 trường, mỗi trường một chữ số, để máy đọc được.</dd>
+<dt>Fine-tune cả mô hình</dt><dd>Huấn luyện tiếp toàn bộ trọng số của mô hình nền cùng đầu phân loại, thay vì đóng băng mô hình nền.</dd>
+<dt>Đầu phân loại (MLP head)</dt><dd>Lớp nhỏ lắp vào cuối mô hình nền, biến vector đại diện của đoạn thành 15 × 3 con số (xác suất mức 0, 1, 2 của từng đầu ra).</dd>
+<dt>Ngữ cảnh</dt><dd>Số token tối đa mô hình đọc một lần. Student phải có ngữ cảnh ≥ 8.192 token.</dd>
+</dl>
+<h2>Khác</h2><dl>
+<dt><code>finalize</code></dt><dd>Stage cuối của pipeline: áp mọi quyết định, ghi <code>clean.parquet</code>. Đổi ngưỡng thì chạy lại stage này trên CPU.</dd>
+<dt>Nguồn miễn</dt><dd>Nguồn tuyển chọn (luật, bài báo khoa học, sách, giáo trình, wiki, bản án…) không chạy <code>content</code> (FW-C3).</dd>
+<dt>FW-10</dt><dd>Quy định của dự án: gán nhãn hàng loạt phải chạy mô hình tại chỗ, không gửi dữ liệu ra ngoài. Văn bản Claude đọc đi qua API, nên chỉ ở quy mô vài nghìn đoạn.</dd>
+</dl>
+<p class="nav bot"><a href="#main">← Quay lại sơ đồ pipeline</a></p>
+</section>
+
+<script>
+/* Chuyển trang theo dấu #: chỉ hiện section chứa phần tử có id = hash; mặc định trang chính. */
+(function(){
+  var root=document.documentElement; root.classList.add('js');
+  var pages=[].slice.call(document.querySelectorAll('section.page'));
+  function show(){
+    var id=decodeURIComponent(location.hash.slice(1));
+    var t=id?document.getElementById(id):null;
+    var page=t?(t.closest?t.closest('section.page'):null):null;
+    if(!page) page=document.getElementById('main');
+    pages.forEach(function(s){s.hidden=(s!==page);});
+    document.title=(page.getAttribute('data-title')||'')+' · Tầng mô hình stage content';
+    if(t&&t!==page){t.scrollIntoView();} else {window.scrollTo(0,0);}
+  }
+  window.addEventListener('hashchange',show); show();
+})();
+</script>
+</body></html>
